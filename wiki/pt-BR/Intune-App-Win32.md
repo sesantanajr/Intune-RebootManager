@@ -2,7 +2,7 @@
 
 English: [Intune Win32 App](Intune-Win32-App)
 
-Os arquivos prontos (`Intune-RebootManager-<versão>-win-x64.intunewin`, a variante `win-arm64` e `Detect-win-x64.ps1`) estão anexados à [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest). Esta página explica como implantar o Reboot Manager como **app Win32** no Microsoft Intune: gerar o `.intunewin`, preencher os comandos de instalação e desinstalação, configurar a detecção e atribuir o app. O app instala os binários, o serviço e o agente; **as políticas são enviadas à parte** (veja [Intune: importação de ADMX](Intune-Importacao-ADMX)). Uma instalação nova apenas audita e não notifica nem reinicia ninguém.
+Os arquivos prontos (`Intune-RebootManager-<versão>-x64-Intel-AMD.intunewin`, a variante `ARM64` para dispositivos Arm e o `Intune-RebootManager-<versão>-Intune-files.zip`, com o script de detecção em `Win32-app\Detect.ps1`) estão anexados à [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest). Esta página explica como implantar o Reboot Manager como **app Win32** no Microsoft Intune: gerar o `.intunewin`, preencher os comandos de instalação e desinstalação, configurar a detecção e atribuir o app. O app instala os binários, o serviço e o agente; **as políticas são enviadas à parte** (veja [Intune: importação de ADMX](Intune-Importacao-ADMX)). Uma instalação nova apenas audita e não notifica nem reinicia ninguém.
 
 ## Antes de começar
 

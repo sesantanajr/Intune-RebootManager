@@ -55,30 +55,43 @@ jobs:
         shell: powershell
         run: |
           $v = '${{ inputs.version }}'
+          New-Item -ItemType Directory out/release -Force | Out-Null
+          # Asset names say which devices they are for: x64 = Intel/AMD (amd64), ARM64 = Snapdragon and other Arm devices
+          $label = @{ 'win-x64' = 'x64-Intel-AMD'; 'win-arm64' = 'ARM64' }
           foreach ($rid in 'win-x64', 'win-arm64') {
             .\build\Build-IntunePackage.ps1 -Runtime $rid -IntuneWinAppUtilPath $env:RM_CONTENTPREP
             if ($LASTEXITCODE -ne 0) { throw "Packaging failed for $rid" }
-            Copy-Item "out/intune-$rid/Install.intunewin" "out/Intune-RebootManager-$v-$rid.intunewin"
-            Copy-Item "out/intune-$rid/Detect.ps1" "out/Detect-$rid.ps1"
-            Compress-Archive -Path "out/package-$rid/*" -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-package.zip"
-            $scripts = Get-ChildItem "out/intune-$rid" -File | Where-Object { $_.Extension -ne '.intunewin' } | ForEach-Object FullName
-            Compress-Archive -LiteralPath $scripts -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-intune-scripts.zip"
+            Copy-Item "out/intune-$rid/Install.intunewin" ("out/release/Intune-RebootManager-$v-{0}.intunewin" -f $label[$rid])
           }
-          Compress-Archive -Path policies/* -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-ADMX.zip"
-          # Standalone Intune scripts (identical for both runtimes), attached individually for direct download
-          foreach ($f in 'Discovery-RebootCompliance.ps1', 'RebootCompliance.json', 'Detect-RebootCompliance.ps1', 'Remediate-RebootCompliance.ps1',
-                         'Detect-RebootManagerHealth.ps1', 'Remediate-RebootManagerHealth.ps1') {
-            Copy-Item "out/intune-win-x64/$f" "out/$f"
+          # The Intune scripts are the same for both runtimes: ship them once
+          foreach ($f in Get-ChildItem out/intune-win-x64 -File | Where-Object Extension -ne '.intunewin') {
+            $other = Join-Path out/intune-win-arm64 $f.Name
+            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash $other).Hash) { throw "$($f.Name) differs between win-x64 and win-arm64" }
           }
-          Copy-Item policies/Intune-RebootManager.admx out/
-          # en-US ADML with its original name (Intune accepts only en-US); pt-BR is in the ADMX zip for the Central Store
-          Copy-Item policies/en-US/Intune-RebootManager.adml out/Intune-RebootManager.adml
-          Get-ChildItem out -File | Where-Object { $_.Extension -in '.zip', '.intunewin', '.ps1', '.json', '.admx', '.adml' } | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
-            Set-Content out/SHA256SUMS.txt -Encoding ascii
+          $stage = 'out/intune-files'
+          foreach ($d in 'ADMX/en-US', 'ADMX/pt-BR', 'Win32-app', 'Compliance', 'Remediations') { New-Item -ItemType Directory "$stage/$d" -Force | Out-Null }
+          Copy-Item build/Intune-files-README.txt "$stage/README.txt"
+          Copy-Item policies/Intune-RebootManager.admx "$stage/ADMX/"
+          Copy-Item policies/en-US/Intune-RebootManager.adml "$stage/ADMX/en-US/"
+          Copy-Item policies/pt-BR/Intune-RebootManager.adml "$stage/ADMX/pt-BR/"
+          Copy-Item out/intune-win-x64/Detect.ps1 "$stage/Win32-app/"
+          Copy-Item out/intune-win-x64/Discovery-RebootCompliance.ps1, out/intune-win-x64/RebootCompliance.json "$stage/Compliance/"
+          foreach ($f in 'Detect-RebootManagerHealth.ps1', 'Remediate-RebootManagerHealth.ps1', 'Detect-RebootCompliance.ps1', 'Remediate-RebootCompliance.ps1') {
+            Copy-Item "out/intune-win-x64/$f" "$stage/Remediations/"
+          }
+      - name: Zip Intune files and checksums
+        # .NET ZipFile writes entries with forward slashes (Compress-Archive in Windows PowerShell 5.1 writes backslashes)
+        shell: pwsh
+        run: |
+          $v = '${{ inputs.version }}'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path out/intune-files).Path, (Join-Path (Resolve-Path out/release).Path "Intune-RebootManager-$v-Intune-files.zip"))
+          Get-ChildItem out/release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
+            Set-Content out/release/SHA256SUMS.txt -Encoding ascii
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $files = Get-ChildItem out -File | Where-Object { $_.Extension -in '.zip', '.intunewin', '.ps1', '.json', '.admx', '.adml' } | ForEach-Object FullName
-          gh release create "v${{ inputs.version }}" @files out/SHA256SUMS.txt --draft --title "Intune-RebootManager ${{ inputs.version }}" --notes-file .github/release-notes.md --target "${{ github.sha }}"
+          $files = Get-ChildItem out/release -File | ForEach-Object FullName
+          gh release create "v${{ inputs.version }}" @files --draft --title "Intune-RebootManager ${{ inputs.version }}" --notes-file .github/release-notes.md --target "${{ github.sha }}"

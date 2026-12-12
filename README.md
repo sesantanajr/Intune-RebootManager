@@ -78,10 +78,11 @@ is involved in preview mode.
 
 <p align="center"><img src="docs/images/intune/10-profile-review.png" width="780" alt="Intune configuration profile created from the imported ADMX (Balanced values)"></p>
 
-1. **Download** the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest): the `.intunewin`,
-   the ADMX/ADML and the Intune scripts are attached as separate files (or build from source, see the wiki).
-2. **Policies**: in *Devices > Configuration > Import ADMX*, upload `policies/Intune-RebootManager.admx` with
-   `policies/en-US/Intune-RebootManager.adml`, then create a profile from the imported template.
+1. **Download** the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest): one `.intunewin`
+   (`x64-Intel-AMD` for almost every PC, `ARM64` for Arm devices) and `Intune-files.zip` with the ADMX/ADML and the Intune
+   scripts (or build from source, see the wiki).
+2. **Policies**: in *Devices > Configuration > Import ADMX*, upload `ADMX\Intune-RebootManager.admx` with
+   `ADMX\en-US\Intune-RebootManager.adml` from the zip, then create a profile from the imported template.
 3. **App**: add a Win32 app with the `.intunewin`. Install command
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1`, uninstall command
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1`, install behavior *System*, detection script
