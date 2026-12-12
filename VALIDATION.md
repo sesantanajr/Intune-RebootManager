@@ -13,6 +13,8 @@ Environments:
 * **CI Windows**: GitHub-hosted `windows-2025` runner (Windows Server 2025, Windows PowerShell 5.1), run
   [49000456734](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/49000456734) on commit `d735dbe`, plus the earlier
   runs listed under *Defects found*. A CI runner is a server SKU without an interactive user session.
+* The branch history was later rewritten only to correct the commit author; every tree is identical. The CI runs keep the
+  original hashes: `d735dbe` is now `ba70aaa`, and the run numbers below refer to the original commits.
 * **CI Linux**: `ubuntu-24.04` runner, same run.
 
 ## Results
@@ -56,14 +58,14 @@ No check is currently **FAILED**.
 
 | Defect | Found by | Fix |
 |---|---|---|
-| The pipe server impersonated the client before reading, which Windows does not allow: every connection was dropped | E2E, run 48997031465 | `c0b81c0` |
-| LSA name lookup inside Identification-level impersonation threw outside the catch filter: empty response, nothing logged | E2E, run 48998331746 | `f194c31` |
-| `icacls /inheritance:r ... /T` left files with an empty DACL: after Repair or reinstall even SYSTEM could not read the state | E2E, run 48997031465 | `393fc83` |
-| `$version` and the validated `-Version` parameter are the same variable in PowerShell | CI, run 48995998584 | `476b5cf` |
-| Traceability matrix depended on local `bin`/`obj` folders | CI Linux, run 48995998584 | `476b5cf` |
-| `Invoke-ScriptAnalyzer -Path` accepts one path | CI, run 48996358494 | `04afd90` |
+| The pipe server impersonated the client before reading, which Windows does not allow: every connection was dropped | E2E, run 48997031465 | `9e8e563` |
+| LSA name lookup inside Identification-level impersonation threw outside the catch filter: empty response, nothing logged | E2E, run 48998331746 | `baf07f2` |
+| `icacls /inheritance:r ... /T` left files with an empty DACL: after Repair or reinstall even SYSTEM could not read the state | E2E, run 48997031465 | `8f3ee83` |
+| `$version` and the validated `-Version` parameter are the same variable in PowerShell | CI, run 48995998584 | `245ff8e` |
+| Traceability matrix depended on local `bin`/`obj` folders | CI Linux, run 48995998584 | `245ff8e` |
+| `Invoke-ScriptAnalyzer -Path` accepts one path | CI, run 48996358494 | `bccefa5` |
 
-A review of the documentation against the code (`55fa9d4`, `b021a44`) also corrected the ADMX/ADML explanations (dialog
+A review of the documentation against the code (`91a8a08`, `f3f668e`) also corrected the ADMX/ADML explanations (dialog
 position, final countdown visibility, meeting and presentation detection, toast priority, banner, icon, duplicate notifications,
 snooze persistence, supported-on text) and aligned two behaviors with the documented intent: the final countdown always opens
 the window, and toasts disabled by policy fall back to the window.
