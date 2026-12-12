@@ -2,7 +2,7 @@
 
 Português (Brasil): [Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo)
 
-This guide deploys Intune Reboot Manager with Microsoft Intune, using screenshots taken in a real tenant on 12 December 2026.
+This guide deploys Intune Reboot Manager with Microsoft Intune, using 29 screenshots taken in a real tenant on 12 December 2026.
 The objects in the screenshots were created **without any assignment**, so they reached no device. The account, tenant name
 and unrelated objects of that tenant are blurred or replaced.
 
@@ -118,28 +118,67 @@ are in [Reference profiles](Reference-Profiles).
 
 ## Step 3: add the Win32 app
 
-*Apps > Windows > Create > Windows app (Win32)*, then select `Install.intunewin`.
+*Apps > Windows > Create*, app type **Windows app (Win32)**, then **Select**.
 
-> The documentation tenant has no screenshot of this step yet: the package is 82 MB and could not be uploaded by the
-> capture tool. The values below are the ones tested in the CI end-to-end run on Windows Server 2025.
+![Select app type: Windows app (Win32)](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/19-win32-app-type.png)
+
+**App information**: select **Select app package file** and choose the `.intunewin` of the device architecture
+(`Intune-RebootManager-1.0.0-win-x64.intunewin` or `-win-arm64`). Intune reads the setup file (`Install.ps1`) and the size.
+The screenshots use the arm64 package.
+
+![App package file: Intune-RebootManager-1.0.0-win-arm64.intunewin](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/20-win32-package-file.png)
+
+Fill in the name, description, publisher (*Jornada 365* or your organization) and version. The information URL and the
+logo are optional; the logo is `assets/branding/app-icon-256.png`.
+
+![App information](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/21-win32-app-information.png)
+
+![Developer and logo](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/22-win32-app-information-logo.png)
+
+**Program**:
 
 | Field | Value |
 |---|---|
-| Name / Publisher | Intune Reboot Manager / Jornada 365 (or your organization) |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
-| Installation time required | 30 minutes (default) |
+| Installation time required | 60 minutes (default) |
 | Install behavior | **System** |
-| Device restart behavior | No specific action (the installer never restarts the device) |
-| Return codes | Default list. The scripts return 0 (success), 1 (failure) and 1603 (package verification failed) |
-| Operating system architecture | x64 (use the arm64 package for Arm devices) |
-| Minimum operating system | Windows 10 1809 |
-| Detection rules | Use a custom detection script: `Detect.ps1` from the same artifact. *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script signature check* = No unless you sign it |
-| Dependencies / Supersedence | None for 1.0.0 |
-| Assignments | **Required** for the pilot device group |
+| Device restart behavior | **No specific action** (the installer never restarts the device; the default is *App install may force a device restart*) |
+| Return codes | Keep the default list. The scripts return 0 (success), 1 (failure) and 1603 (package verification failed) |
 
 `-ExecutionPolicy Bypass` applies to that one process only; the product never changes the machine execution policy.
-More details: [Intune Win32 app](Intune-Win32-App).
+
+![Program: install and uninstall commands, System, No specific action](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
+
+![Default return codes](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/24-win32-return-codes.png)
+
+**Requirements**: *Check operating system architecture* = **Yes**, then tick the architecture of the package
+(**x64** for the x64 package, **ARM64** for the arm64 package). Minimum operating system **Windows 10 1809**.
+
+![Requirements: ARM64 and Windows 10 1809](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/25-win32-requirements.png)
+
+**Detection rules**: *Rules format* = **Use a custom detection script**, script file `Detect-win-x64.ps1` (or
+`Detect-win-arm64.ps1`) from the release. *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
+signature check* = **No** unless you sign the script. The script reports "detected" only when the service and binaries
+exist and the installed version is 1.0.0 or newer.
+
+![Detection rules: custom detection script](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/26-win32-detection-script.png)
+
+**Dependencies** and **Supersedence**: none for 1.0.0.
+
+**Assignments**: add the pilot device group under **Required**. The screenshot shows the documentation app with **no
+assignment**.
+
+![Assignments: no assignments](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/27-win32-assignments-none.png)
+
+**Review + create**: check the summary and select **Create**. Intune uploads the package (about a minute for 75-80 MB);
+keep the page open until the notification says the upload is complete.
+
+![Review + create](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/28-win32-review.png)
+
+![The app created: Assigned = No](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/29-win32-created.png)
+
+More details (return codes, what the installer does, updates): [Intune Win32 app](Intune-Win32-App).
 
 ## Step 4 (optional): custom compliance
 
