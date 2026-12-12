@@ -32,10 +32,16 @@ Em consequência, o ADML pt-BR **não** deve ser enviado ao Intune. Os textos em
 
 ## Importar
 
+Passo a passo com capturas de tela: passos 1 e 2 do [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo).
+
+![ADMX importado com status Available](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/03-admx-imported-available.png)
+
 1. No Intune, abra *Dispositivos > Configuração > Importar ADMX* (nome do menu conforme o README do projeto; o portal pode reorganizá-lo, por ser uma prévia).
-2. Envie `policies/Intune-RebootManager.admx` e, junto, `policies/en-US/Intune-RebootManager.adml`.
+2. Envie `ADMX\Intune-RebootManager.admx` e, junto, `ADMX\en-US\Intune-RebootManager.adml`, ambos do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (no repositório, ficam em `policies/`). O passo a passo com capturas de tela está no [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo).
 3. Aguarde o status da importação ficar disponível. Se falhar, veja a mensagem e confira a tabela de limites acima.
 4. Crie um perfil de configuração a partir do modelo importado, selecione as políticas desejadas, defina os valores e atribua a um grupo de **dispositivos**.
+
+> **Desabilitado não é o mesmo que Não configurado.** Em uma política de liga/desliga, *Disabled* grava 0: por exemplo, *Enable Audit Mode* = Disabled grava `AuditMode` = 0 e **desliga** o modo de auditoria. *Not configured* não grava nada, e vale o padrão do produto.
 
 > O Intune não tem uma lista de políticas "recomendadas" para este produto. Use um dos [Perfis de referência](Perfis-de-Referencia) como guia e configure só o que for necessário: tudo o que não é configurado usa o padrão do produto, que **apenas audita**.
 
@@ -87,7 +93,7 @@ O serviço observa a chave `HKLM\SOFTWARE\Policies` e relê a política cerca de
 
 ## Nota sobre testes
 
-Os testes do repositório validam o XML dos arquivos ADMX/ADML (tamanho, namespace, classe, nomes únicos, referências de texto nos dois idiomas e ausência de `comboBox`), mas **isso não comprova a importação no Intune**. Valide a importação em um tenant de teste antes da produção. Veja [Testes e simulação](Testes-e-Simulacao).
+Os testes do repositório validam o XML dos arquivos ADMX/ADML (tamanho, namespace, classe, nomes únicos, referências de texto nos dois idiomas e ausência de `comboBox`), e os arquivos da 1.0.0 foram importados em um tenant real em 12/12/2026 (status *Available*). Como a importação de ADMX é uma prévia que a Microsoft pode mudar, valide a importação em um tenant ou grupo de teste antes da produção. Veja [Testes e simulação](Testes-e-Simulacao).
 
 ## Veja também
 

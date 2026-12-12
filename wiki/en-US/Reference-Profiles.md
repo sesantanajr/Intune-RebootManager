@@ -2,7 +2,7 @@
 
 Português (Brasil): [Perfis de referência](Perfis-de-Referencia)
 
-Seven reference profiles give you tested starting points. Each is a short list of policy values; everything not listed keeps its default. This page shows the values of each profile, what they mean in practice and how to apply them. The profiles are documentation: they are not Intune import files, and the JSON and `.reg` files are meant for reading and for lab testing.
+Seven reference profiles give you starting points. Each is a short list of policy values; everything not listed keeps its default. This page shows the values of each profile, what they mean in practice and how to apply them. The profiles are documentation: they are not Intune import files, and the JSON and `.reg` files are meant for reading and for lab testing.
 
 ## Files
 

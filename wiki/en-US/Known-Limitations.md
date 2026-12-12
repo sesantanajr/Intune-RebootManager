@@ -36,7 +36,7 @@ The Portuguese (Brazil) ADML works with Group Policy (Central Store or local `Po
 
 ### 3. Intune ADMX import is a preview feature
 
-Re-uploading the same namespace fails while it is in use: delete the old file or use a new namespace version. The XML validation in CI does not prove that a given tenant accepts the file ([Testing and simulation](Testing-and-Simulation)). Test the import in a pilot tenant or group.
+Re-uploading the same namespace fails while it is in use: delete the old file or use a new namespace version. The 1.0.0 files were imported into a real tenant on 2026-12-12, but Microsoft can change the preview feature: test the import in a pilot tenant or group.
 
 ### 4. Fast Startup detection depends on Kernel-Boot event 27
 
@@ -84,7 +84,7 @@ ARM64 builds are produced by the release workflow but have not been tested on AR
 
 ### 15. Windows Server and Windows 10 LTSC 2019 or older
 
-They are not tested. The supported target is Windows 10 22H2 and Windows 11 ([Requirements](Requirements)). The supported-on text inside the ADMX mentions Windows 10 version 1809 or later and Windows Server 2019 or later; the platforms the project actually targets and tests are Windows 10 22H2 and Windows 11.
+They are not tested. The supported target is Windows 10 22H2 and Windows 11 ([Requirements](Requirements)). The supported-on text inside the ADMX mentions Windows 10 version 1809 or later and Windows Server 2019 or later; the platforms the project targets are Windows 10 22H2 and Windows 11 (automated tests run on Windows Server 2025 in CI; see [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
 ## Related behavior that is by design
 

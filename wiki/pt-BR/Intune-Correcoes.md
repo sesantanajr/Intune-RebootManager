@@ -4,6 +4,8 @@ English: [Intune Remediations](Intune-Remediations)
 
 O repositório inclui dois pares de scripts de detecção e correção para o recurso **Remediations** do Intune (em português, "Correções"): um para a **saúde do produto** e outro para dispositivos **vencidos**. Esta página explica o que cada par faz, os requisitos de licença e de execução e como configurá-los. **Nenhum script de Remediations reinicia o computador**, em nenhuma circunstância: a orientação da Microsoft é que Remediations não reiniciem dispositivos, e o produto decide a reinicialização somente pela política.
 
+> **Ainda não validado no Intune.** Os scripts rodaram no runner do CI, mas a implantação pelas Remediations do Intune ficou bloqueada no tenant de documentação (verificação de licença do Windows desligada); veja o [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md). O passo 5 do [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo) mostra onde criá-las.
+
 ## Requisitos
 
 | Requisito | Detalhe |
@@ -17,7 +19,7 @@ O repositório inclui dois pares de scripts de detecção e correção para o re
 | Códigos de saída | `0` = sem problema (detecção) ou sucesso (correção); `1` = problema encontrado (detecção) ou falha (correção). |
 | Produto instalado | Os pares dependem do app Win32 já implantado (veja [Intune: app Win32](Intune-App-Win32)). |
 
-Os arquivos ficam em `out\intune-win-x64` depois de `Build-IntunePackage.ps1` e em `scripts\Remediations` no repositório. Como não há agendamento embutido, o Intune define a frequência na atribuição.
+Os arquivos estão na pasta `Remediations` do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (e em `scripts\Remediations` no repositório, ou em `out\intune-<rid>` se você compilar). Como não há agendamento embutido, o Intune define a frequência na atribuição.
 
 ## Par 1: saúde do produto
 

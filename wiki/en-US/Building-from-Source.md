@@ -2,7 +2,7 @@
 
 Português (Brasil): [Compilando o código](Compilando-o-Codigo)
 
-The repository itself holds no binaries. Each [release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) attaches the `.intunewin` (x64 and arm64), the package zips and the Intune scripts; this page is for building them yourself. This page describes the build prerequisites, the two build scripts, the layout of their output, how to create the `.intunewin` file and how the CI and release workflows are organized. Building and packaging never restart the build machine.
+The repository itself holds no binaries. Each [release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) attaches four files: the `.intunewin` for x64 (Intel/AMD) and for ARM64, `Intune-RebootManager-<version>-Intune-files.zip` (ADMX/ADML and Intune scripts) and `SHA256SUMS.txt`; this page is for building them yourself. This page describes the build prerequisites, the two build scripts, the layout of their output, how to create the `.intunewin` file and how the CI and release workflows are organized. Building and packaging never restart the build machine.
 
 ## Prerequisites
 
@@ -105,9 +105,9 @@ Do not edit the generated files by hand. See [Policy reference](Policy-Reference
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | Push and pull request (documentation-only changes are ignored) | `static` job on Ubuntu: generator check, ADMX tests, link check. `build-test` job on Windows: build with warnings as errors, xUnit tests, `Build.ps1 -SkipTests`, `Build-IntunePackage.ps1`, Pester, PSScriptAnalyzer. `e2e` job on a Windows runner: install, policy, repair, upgrade and uninstall tests in audit and notification-only modes. `screenshots` job: renders 16 preview images (2 languages x 2 themes x 4 stages). |
-| `release.yml` | Manual (`workflow_dispatch`), `release` environment | The entered version must equal `RmVersion`. Builds x64 and ARM64, zips the package, the Intune scripts and the ADMX files, writes `SHA256SUMS.txt` and creates a **draft** release for you to review. |
+| `release.yml` | Manual (`workflow_dispatch`), `release` environment | The entered version must equal `RmVersion`. Builds x64 and ARM64, creates both `.intunewin` files (the Microsoft Content Prep Tool is downloaded at run time and its signature checked), zips the ADMX/ADML and Intune scripts into one `Intune-files.zip`, writes `SHA256SUMS.txt` and creates a **draft** release for you to review. |
 
-The pipeline never builds a `.intunewin` in CI. See [Testing and simulation](Testing-and-Simulation).
+The CI workflow on every push never builds a `.intunewin`; only the manual `package.yml` and `release.yml` workflows do. See [Testing and simulation](Testing-and-Simulation).
 
 ## Running the unit tests only
 

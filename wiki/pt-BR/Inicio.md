@@ -26,8 +26,8 @@ O produto nunca desativa o Fast Startup, nunca cancela reinicializações do Win
 
 1. Leia a [Visão geral](Visao-Geral) e os [Requisitos](Requisitos).
 2. Entenda o [ciclo de reinicialização](Como-Funciona-o-Ciclo) e os [modos de reinicialização](Modos-de-Reinicializacao).
-3. Gere o pacote ([Compilando o código](Compilando-o-Codigo)) e publique o [app Win32 no Intune](Intune-App-Win32).
-4. Importe as políticas ([Intune: importação de ADMX](Intune-Importacao-ADMX)) ou use [Group Policy](Implantacao-via-Group-Policy).
+3. Siga a **[Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo)**, com capturas de tela: baixe a [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest), importe as políticas e publique o app Win32.
+4. Sem Intune, use [Group Policy](Implantacao-via-Group-Policy). Para gerar o pacote você mesmo, veja [Compilando o código](Compilando-o-Codigo).
 5. Siga a [estratégia de implantação](Estrategia-de-Implantacao): auditoria, piloto em NotificationOnly e, depois, imposição.
 
 ## Índice por assunto

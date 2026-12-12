@@ -14,13 +14,31 @@ O que você vai criar:
 |---|---|---|---|
 | 1 | ADMX importado (`Intune-RebootManager.admx` + ADML en-US) | Devices > Configuration > Import ADMX | Sim |
 | 2 | Perfil de configuração a partir do modelo importado | Devices > Configuration > Policies | Sim |
-| 3 | App Win32 (`Install.intunewin`) | Apps > Windows | Sim |
+| 3 | App Win32 (`…-x64-Intel-AMD.intunewin` ou `…-ARM64.intunewin`) | Apps > Windows | Sim |
 | 4 | Script e política de conformidade personalizada | Devices > Compliance | Opcional |
 | 5 | Correções (saúde e tempo ligado) | Devices > Scripts and remediations | Opcional |
 
 Comece por um grupo piloto e com o perfil em modo de auditoria (veja
-[Estratégia de implantação](../../wiki/pt-BR/Estrategia-de-Implantacao.md)). Os valores abaixo são do perfil de
-referência **Balanced**, que reinicia o dispositivo automaticamente depois de 7 dias.
+[Estratégia de implantação](../../wiki/pt-BR/Estrategia-de-Implantacao.md)).
+
+## Escolha um perfil
+
+Os sete perfis de referência mudam só os valores abaixo (Critical e SharedDevices acrescentam algumas configurações, veja
+[Perfis de referência](../../wiki/pt-BR/Perfis-de-Referencia.md)). O que fica *Not configured* usa o padrão do produto.
+
+| Perfil | O que o usuário recebe | Enable Audit Mode | Select Management Mode | Enable Mandatory Restart | Tempo máximo ligado (h) | Primeiro lembrete (h) | Sequência de adiamento (min) | Máximo de adiamentos | Contagem final (min) |
+|---|---|---|---|---|---|---|---|---|---|
+| Audit | Nada: só registra em log | **Enabled** | Audit only | Not configured | 168 | 120 | | | |
+| NotificationOnly | Lembretes, nunca reinicia sozinho | Disabled | Notify only | Disabled | 168 | 120 | 480,240,120,60,30 | 5 | |
+| Relaxed | Reinicia depois de 14 dias | Disabled | Enforce | Enabled | 336 | 240 | 1440,720,480,240,120,60 | 6 | 30 |
+| **Balanced** | Reinicia depois de 7 dias | Disabled | Enforce | Enabled | 168 | 120 | 480,240,120,60,30 | 5 | 15 |
+| Strict | Reinicia depois de 5 dias | Disabled | Enforce | Enabled | 120 | 96 | 240,120,60,30 | 4 | 15 |
+| Critical | Reinicia depois de 3 dias | Disabled | Enforce | Enabled | 72 | 48 | 120,60,30 | 3 | 10 |
+| SharedDevices | Reinicia depois de 7 dias, em janela noturna | Disabled | Enforce | Enabled | 168 | 120 | 240,120,60 | 3 | 15 |
+
+**Piloto sugerido:** uma semana com **Audit** (confira nos logs quem teria recebido lembrete), uma semana com
+**NotificationOnly** (o usuário vê os lembretes, nada reinicia) e depois **Balanced**. Você edita o mesmo perfil de
+configuração a cada etapa; não precisa criar outro. Os passos abaixo usam os valores do Balanced.
 
 ## Antes de começar
 
@@ -92,7 +110,8 @@ Use a caixa de filtro para achar cada configuração, abra, escolha **Enabled** 
 | Configure Final Countdown | Enabled | 15 | `FinalCountdownMinutes` |
 
 O reinício automático exige as três condições: Audit Mode desativado, Management Mode = Enforce e Mandatory Restart
-ativado. Se faltar qualquer uma, o produto só notifica. No piloto, deixe **Enable Audit Mode** ativado primeiro.
+ativado. Se faltar qualquer uma, o produto só notifica.
+Na primeira semana do piloto, use a linha **Audit** de [Escolha um perfil](#escolha-um-perfil).
 
 ![Select Management Mode em Enforce](../images/intune/07-profile-management-mode-enforce.png)
 
@@ -151,7 +170,8 @@ O `-ExecutionPolicy Bypass` vale só para aquele processo; o produto nunca alter
 ![Códigos de retorno padrão](../images/intune/24-win32-return-codes.png)
 
 **Requirements**: *Check operating system architecture* = **Yes** e marque a arquitetura do pacote (**x64** para o pacote
-x64-Intel-AMD, **ARM64** para o pacote ARM64). Sistema mínimo **Windows 10 1809**.
+x64-Intel-AMD, **ARM64** para o pacote ARM64). Sistema mínimo **Windows 10 22H2** (a captura mostra 1809; o produto é feito para Windows 10 22H2 e Windows 11).
+O pacote ARM64 ainda não foi testado em hardware Arm.
 
 ![Requisitos: ARM64 e Windows 10 1809](../images/intune/25-win32-requirements.png)
 
@@ -256,8 +276,33 @@ Get-Service J365RebootManager
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' status
 ```
 
-Logs: `C:\ProgramData\Jornada365\RebootManager\Logs` (formato CMTrace) e o log de eventos *Application*, origem
-`Jornada365-RebootManager`. Veja [Solução de problemas](../../wiki/pt-BR/Solucao-de-Problemas.md).
+O que esperar: a chave do registro lista os valores do perfil, o serviço está **Running** e o `status` mostra
+`Mode: AuditOnly` (perfil Audit), `NotifyOnly` (NotificationOnly) ou `MandatoryRestart` (Balanced e os outros perfis que
+reiniciam). Se o modo não for o esperado, o perfil ainda não chegou ao dispositivo ou falta uma das três configurações.
+
+Logs (formato CMTrace): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` em dispositivos do Intune (padrão), senão
+`C:\ProgramData\Jornada365\RebootManager\Logs`; e o log de eventos *Application*, origem `Jornada365-RebootManager`. Veja
+[Registros de log](../../wiki/pt-BR/Registros-de-Log.md) e [Solução de problemas](../../wiki/pt-BR/Solucao-de-Problemas.md).
+
+## O que o usuário vê
+
+Com NotificationOnly ou um perfil que reinicia, o usuário recebe notificações do Windows e, a partir do estágio de aviso,
+esta janela (imagens geradas pelo aplicativo real em modo de pré-visualização, com dados de exemplo). Outros estágios e
+temas: [Notificações](../../wiki/pt-BR/Notificacoes.md).
+
+| Lembrete (aviso) | Contagem final |
+|---|---|
+| ![Janela de lembrete, estágio de aviso](../images/ui/pt-BR-Warning-light.png) | ![Janela de contagem final](../images/ui/pt-BR-FinalCountdown-light.png) |
+
+Fechar a janela nunca concede adiamento. Quando os adiamentos acabam, começa a contagem final e o dispositivo reinicia ao
+fim dela (só nos perfis que reiniciam).
+
+## O que ainda não foi testado
+
+Segundo o [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md): as notificações e a janela em uma sessão real de usuário no Windows 10/11, uma
+reinicialização automática real, a instalação do app Win32 pelo Intune em um dispositivo, a implantação das Remediations e
+hardware ARM64. O serviço, o instalador e o tratamento das políticas foram testados de ponta a ponta no Windows Server 2025
+do CI. Por isso o piloto começa em modo de auditoria.
 
 ## Removendo os objetos
 

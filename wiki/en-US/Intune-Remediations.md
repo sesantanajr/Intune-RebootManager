@@ -4,6 +4,8 @@ Português (Brasil): [Intune: Correções (Remediations)](Intune-Correcoes)
 
 Two optional pairs of Remediations scripts help you keep the product healthy and nudge overdue devices. They are read-mostly, run as SYSTEM and **never restart a device**. This page lists the licensing and run settings, what each script checks and does, and how to read the output. Remediations are not required for the product to work.
 
+> **Not validated in Intune yet.** The scripts ran on the CI runner, but deploying them through Intune Remediations was blocked in the documentation tenant (Windows license verification is off), see [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md). Step 5 of the [Deployment guide](Intune-Deployment-Step-by-Step) shows where to create them.
+
 ## Requirements
 
 | Requirement | Detail |
@@ -13,7 +15,7 @@ Two optional pairs of Remediations scripts help you keep the product healthy and
 | Bitness | Run script in 64-bit PowerShell: **Yes**. The status key lives in the 64-bit registry view. |
 | Output | Intune stores about 2048 characters of script output. The scripts write one line and keep it below that limit. |
 | Exit codes | Detection exit 0 means no issue; exit 1 means an issue was found and the remediation script runs. |
-| Package | The scripts are in `out\intune-<rid>\` after `Build-IntunePackage.ps1` ([Building from source](Building-from-Source)). |
+| Package | The `Remediations` folder of `Intune-RebootManager-<version>-Intune-files.zip` in the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest), or `out\intune-<rid>\` if you build it yourself ([Building from source](Building-from-Source)). |
 
 The scripts are standalone files (they do not need the product installed to run), and they are written for Windows PowerShell 5.1 and ASCII only.
 

@@ -8,7 +8,7 @@ This page lists what the endpoints, the management tooling and the build machine
 
 | Requirement | Detail |
 |---|---|
-| Operating system | Windows 10 22H2 or Windows 11 (the supported and tested target). |
+| Operating system | Windows 10 22H2 or Windows 11 (the supported target; automated tests run on Windows Server 2025 in CI, a Windows 10/11 client with a signed-in user is not tested yet, see [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)). |
 | Architecture | x64. An ARM64 build is produced by the release workflow but has not been tested on ARM64 hardware. |
 | Not tested | Windows Server and Windows 10 LTSC 2019 or older. The ADMX "supported on" text mentions Windows 10 version 1809 and Windows Server 2019, but the documented target is Windows 10 22H2 and Windows 11. |
 | Runtime | None to install. The service, agent and diagnostics tool are published self-contained (.NET 10, WPF runtime included). |

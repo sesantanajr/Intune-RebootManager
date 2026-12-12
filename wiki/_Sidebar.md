@@ -18,7 +18,6 @@
 
 **Deployment**
 * [**Intune deployment step by step**](Intune-Deployment-Step-by-Step)
-* [Building from source](Building-from-Source)
 * [Intune Win32 app](Intune-Win32-App)
 * [Intune ADMX import](Intune-ADMX-Import)
 * [Group Policy deployment](Group-Policy-Deployment)
@@ -42,7 +41,6 @@
 * [Status and reporting](Status-and-Reporting)
 * [Exporting diagnostics](Exporting-Diagnostics)
 * [Troubleshooting](Troubleshooting)
-* [Testing and simulation](Testing-and-Simulation)
 * [FAQ](FAQ)
 
 **Security**
@@ -54,6 +52,10 @@
 * [Policy reference](Policy-Reference)
 * [Registry reference](Registry-Reference)
 * [Event IDs](Event-IDs)
+
+**Development**
+* [Building from source](Building-from-Source)
+* [Testing and simulation](Testing-and-Simulation)
 
 ### Português (Brasil)
 
@@ -76,7 +78,6 @@
 
 **Implantação**
 * [**Implantação no Intune passo a passo**](Implantacao-no-Intune-Passo-a-Passo)
-* [Compilando o código](Compilando-o-Codigo)
 * [Intune: app Win32](Intune-App-Win32)
 * [Intune: importação de ADMX](Intune-Importacao-ADMX)
 * [Implantação via Group Policy](Implantacao-via-Group-Policy)
@@ -100,7 +101,6 @@
 * [Status e relatórios](Status-e-Relatorios)
 * [Exportando diagnósticos](Exportando-Diagnosticos)
 * [Solução de problemas](Solucao-de-Problemas)
-* [Testes e simulação](Testes-e-Simulacao)
 * [Perguntas frequentes](Perguntas-Frequentes)
 
 **Segurança**
@@ -112,3 +112,7 @@
 * [Referência de políticas](Referencia-de-Politicas)
 * [Referência do registro](Referencia-do-Registro)
 * [IDs de evento](IDs-de-Evento)
+
+**Desenvolvimento**
+* [Compilando o código](Compilando-o-Codigo)
+* [Testes e simulação](Testes-e-Simulacao)
