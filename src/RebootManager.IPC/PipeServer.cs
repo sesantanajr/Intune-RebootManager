@@ -89,7 +89,6 @@ public sealed class PipeServer(
         var requestId = Guid.Empty;
         try
         {
-            who = Identify(pipe);
             using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             readTimeout.CancelAfter(IpcProtocol.IoTimeout);
             var bytes = await IpcProtocol.ReadAsync(pipe, readTimeout.Token).ConfigureAwait(false);
@@ -97,6 +96,9 @@ public sealed class PipeServer(
             {
                 return;
             }
+
+            // ImpersonateNamedPipeClient fails until the server has read data from the pipe: identify after the read.
+            who = Identify(pipe);
 
             IpcResponse response;
             var request = IpcJson.DeserializeRequest(bytes);
