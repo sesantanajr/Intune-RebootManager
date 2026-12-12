@@ -6,6 +6,8 @@ The repository has several layers of automated tests and two tools for trying a 
 
 ## What is tested, and what that proves
 
+The status of every item (PASSED, NOT TESTED, BLOCKED, PARTIALLY VALIDATED) is in [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md). Not tested yet: the notifications and the window in a real Windows 10/11 user session, a real automatic restart, installation through Intune on a device and ARM64 hardware.
+
 | Layer | Where | What it covers | Limits |
 |---|---|---|---|
 | Unit tests (xUnit) | `tests/RebootManager.Core.Tests` | The engine and the Core library: state machine and scenarios (audit, notify-only, enforcement, invalid policy, Fast Startup, snooze arithmetic, deadlines, exceptions, retries, reboot-loop protection), policy loading and validation, state store, templates and localization | The Core library calls no Windows API, so Windows behavior (services, toasts, pipe, shutdown) is not exercised |
@@ -89,4 +91,4 @@ For lab policy you can write the registry directly (`.reg` examples in `examples
 
 * Run the lab plan above on each hardware model and Windows build in scope, including a device with Fast Startup enabled.
 * Pilot with audit, then notification-only, then enforcement ([Rollout strategy](Rollout-Strategy)).
-* Keep in mind what the repository cannot prove: that your tenant imports the ADMX, how your toast and focus settings behave, ARM64 hardware, and Windows Server ([Known limitations](Known-Limitations)).
+* Keep in mind what the repository cannot prove: how your toast and focus settings behave, a real restart on a Windows 10/11 client, ARM64 hardware, and Windows Server ([Known limitations](Known-Limitations)).

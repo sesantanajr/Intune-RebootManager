@@ -4,9 +4,13 @@ English: [Intune Win32 App](Intune-Win32-App)
 
 Os arquivos prontos (`Intune-RebootManager-<versão>-x64-Intel-AMD.intunewin`, a variante `ARM64` para dispositivos Arm e o `Intune-RebootManager-<versão>-Intune-files.zip`, com o script de detecção em `Win32-app\Detect.ps1`) estão anexados à [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest). Esta página explica como implantar o Reboot Manager como **app Win32** no Microsoft Intune: gerar o `.intunewin`, preencher os comandos de instalação e desinstalação, configurar a detecção e atribuir o app. O app instala os binários, o serviço e o agente; **as políticas são enviadas à parte** (veja [Intune: importação de ADMX](Intune-Importacao-ADMX)). Uma instalação nova apenas audita e não notifica nem reinicia ninguém.
 
+**Passo a passo com capturas de tela:** passo 3 do [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo).
+
+![Configurações de programa do app Win32](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
+
 ## Antes de começar
 
-* Gere o pacote conforme [Compilando o código](Compilando-o-Codigo): `Build.ps1`, depois `Build-IntunePackage.ps1 -IntuneWinAppUtilPath <caminho>`. O utilitário `IntuneWinAppUtil.exe` (Microsoft Win32 Content Prep Tool) não faz parte do repositório; baixe-o da Microsoft.
+* Baixe da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) o `.intunewin` da arquitetura dos dispositivos e o `Intune-files.zip`. Se preferir gerar o pacote você mesmo, veja [Compilando o código](Compilando-o-Codigo) (o utilitário `IntuneWinAppUtil.exe` da Microsoft não faz parte do repositório).
 * Confirme os [Requisitos](Requisitos): Windows 10 22H2 ou Windows 11. Não há teste do produto em hardware ARM64 registrado no repositório.
 * Planeje o piloto em [Estratégia de implantação](Estrategia-de-Implantacao).
 
@@ -14,10 +18,10 @@ Os arquivos prontos (`Intune-RebootManager-<versão>-x64-Intel-AMD.intunewin`, a
 
 | Arquivo | Origem | Uso |
 |---|---|---|
-| `.intunewin` | Gerado de `out\package-win-x64` com `Install.ps1` como arquivo de configuração | Conteúdo do app. |
-| `Detect.ps1` | `out\intune-win-x64\Detect.ps1` | Script de detecção, já carimbado com a versão do pacote. |
+| `.intunewin` | `…-x64-Intel-AMD.intunewin` (Intel/AMD) ou `…-ARM64.intunewin` (Arm) da versão publicada; ou gerado de `out\package-<rid>` | Conteúdo do app. |
+| `Detect.ps1` | `Win32-app\Detect.ps1` do `Intune-files.zip` (o mesmo para x64 e ARM64); ou `out\intune-<rid>\Detect.ps1` | Script de detecção, já carimbado com a versão do pacote. |
 
-O `.intunewin` contém `Install.ps1`, `Uninstall.ps1`, `Repair.ps1`, `Scripts\`, `bin\`, `Assets\` (se informado), `manifest.json` e `SHA256SUMS.txt`. Use sempre o `Detect.ps1` de `out\intune-<rid>`, não o de `scripts\Install`: apenas o primeiro tem a versão esperada carimbada.
+O `.intunewin` contém `Install.ps1`, `Uninstall.ps1`, `Repair.ps1`, `Scripts\`, `bin\`, `Assets\` (se informado), `manifest.json` e `SHA256SUMS.txt`. Use sempre o `Detect.ps1` da versão publicada (ou de `out\intune-<rid>`), não o de `scripts\Install`: só ele tem a versão esperada carimbada.
 
 ## Configurações do app
 
@@ -28,7 +32,7 @@ O `.intunewin` contém `Install.ps1`, `Uninstall.ps1`, `Repair.ps1`, `Scripts\`,
 | Comando de instalação | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Comando de desinstalação | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
 | Comportamento de instalação | **Sistema** |
-| Regra de detecção | Script personalizado: `out\intune-win-x64\Detect.ps1` |
+| Regra de detecção | Script personalizado: `Win32-app\Detect.ps1` do `Intune-files.zip` |
 | Executar script como processo de 32 bits em clientes de 64 bits | **Não** (a detecção deve rodar em 64 bits) |
 
 Os campos abaixo não vêm do repositório; a recomendação decorre do comportamento dos scripts, e os nomes exatos dos campos no portal podem variar:
@@ -97,6 +101,22 @@ O comando `Uninstall.ps1` remove o serviço, os agentes, o atalho do menu Inicia
 ## Reparo
 
 `Repair.ps1` recria as pastas de dados e suas permissões, registra de novo a origem de eventos e o serviço (caminho do binário, início automático com atraso e ações de recuperação) e inicia o serviço, sem reinstalar e mantendo o estado do ciclo. Se os binários estiverem ausentes, ele termina com código 2: reimplante o app Win32. Está instalado em `Program Files\Jornada365\RebootManager\Scripts` e é chamado pela correção de integridade descrita em [Intune: Correções](Intune-Correcoes) quando o serviço não está registrado.
+
+## Atualizar o app
+
+Baixe o `.intunewin` da nova versão (ou gere um com versão maior) e substitua o conteúdo do app. Como o `Install.ps1` atualiza no lugar, não é preciso substituição (supersedence). Na mesma alteração, troque o script de detecção pelo `Win32-app\Detect.ps1` da mesma versão (ele é carimbado com a versão), para que dispositivos com a versão antiga sejam detectados como desatualizados.
+
+## Problemas na instalação
+
+| Sintoma | O que verificar |
+|---|---|
+| O Intune informa falha com código 1603 | O pacote foi alterado ou está incompleto: baixe de novo, confira com o `SHA256SUMS.txt` (`Get-FileHash <arquivo> -Algorithm SHA256`) e envie outra vez. O `J365-RebootManager-Install.log` registra o erro de verificação. |
+| O Intune mostra "não detectado" depois de instalar | A detecção rodou em 32 bits, ou a versão carimbada é maior que a instalada. |
+| O app aparece como **Not applicable** | O requisito não corresponde ao dispositivo: pacote x64 em um dispositivo Arm, ou Windows abaixo do mínimo. Use o pacote ARM64 nos dispositivos Arm. |
+| O app nunca instala em um dispositivo | Foi atribuído a um grupo de usuários cujo usuário não entrou, ou o dispositivo não está no grupo. Atribua a grupos de **dispositivos**: o serviço roda por dispositivo. |
+| O serviço não inicia | `Get-Status.ps1`, o log de eventos *Application* (origem `Jornada365-RebootManager`) e o log de instalação. Execute o `Repair.ps1` como SYSTEM. |
+
+Mais em [Solução de problemas](Solucao-de-Problemas).
 
 ## Veja também
 

@@ -6,6 +6,8 @@ The same ADMX policies work with Active Directory Group Policy, including the Po
 
 ## Files
 
+The files are in the `ADMX` folder of `Intune-RebootManager-<version>-Intune-files.zip` in the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`ADMX\`, `ADMX\en-US\`, `ADMX\pt-BR\`), or in `policies\` in the repository.
+
 | File | Destination |
 |---|---|
 | `policies\Intune-RebootManager.admx` | The `PolicyDefinitions` folder |
@@ -32,7 +34,7 @@ The policies are **computer** policies. In the editor open **Computer Configurat
 
 General Settings, Uptime Management, Restart Enforcement, Progressive Snooze, Notifications, Corporate Branding, Custom Messages, Scheduling, Exceptions, User Experience, Windows Update Integration, Logging and Diagnostics, Advanced Settings.
 
-Each setting is Not configured (default behavior), Enabled (writes the registry values) or Disabled (the product defaults are used).
+Each setting is Not configured (default behavior), Enabled (writes the registry values) or Disabled (an on/off setting writes 0; for example *Enable Audit Mode* = Disabled turns audit mode off).
 
 ## Create a GPO
 

@@ -82,9 +82,10 @@ Logs: veja [Registros de log](Registros-de-Log). Eventos: [IDs de evento](IDs-de
 | Sintoma | Causa e ação |
 |---|---|
 | Serviço parado | Procure o evento 1001 e o `Service.log`. Execute `Repair.ps1` ou a correção de saúde ([Intune: Correções](Intune-Correcoes)). O serviço tem ações de recuperação (reinício após 1 minuto, 1 minuto e 5 minutos). |
-| `Install.ps1` termina com 1603 | O `manifest.json` não confere com os arquivos: pacote adulterado ou incompleto. Gere o pacote de novo. |
+| `Install.ps1` termina com 1603 | O `manifest.json` não confere com os arquivos: pacote adulterado ou incompleto. Baixe o `.intunewin` de novo, confira com o `SHA256SUMS.txt` (`Get-FileHash <arquivo> -Algorithm SHA256`) e envie outra vez. |
 | `Install.ps1` termina com 1 | Veja `J365-RebootManager-Install.log`: o serviço não parou em 60 segundos, direitos insuficientes etc. |
-| O Intune mostra "não detectado" | Use o `Detect.ps1` de `out\intune-win-x64` (versão carimbada), execute-o como 64 bits e confira `Version` em `HKLM\SOFTWARE\Jornada365\RebootManager`. |
+| O Intune mostra "não detectado" | Use o `Win32-app\Detect.ps1` da mesma versão do `.intunewin` (versão carimbada), execute-o como 64 bits e confira `Version` em `HKLM\SOFTWARE\Jornada365\RebootManager`. |
+| O Intune mostra o app como "Not applicable" | Pacote x64 em um dispositivo Arm, ou Windows abaixo da versão mínima. Use o pacote ARM64 nos dispositivos Arm e confira os requisitos do app. |
 | Estado recuperado | Evento 1700: o estado do ciclo foi restaurado de um backup ou recriado. Um novo ciclo começa com a carência da primeira instalação. |
 | Mudança de relógio | Evento 1012. Os prazos usam relógio monotônico e não se movem; só a hora exibida muda. |
 

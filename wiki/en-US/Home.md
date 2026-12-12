@@ -4,7 +4,7 @@
 
 Intune Reboot Manager is a restart-management product for Windows devices managed with Microsoft Intune or Active Directory Group Policy. A LocalSystem service measures how long a device has run since its last valid boot, a small agent in each signed-in session reminds the user, and, only if you enable it, the service restarts the device at a deadline after a visible countdown. Policies are delivered as ADMX/ADML templates; deployment uses a Win32 app, with optional Intune Remediations and Custom Compliance for health and reporting.
 
-The current version is 1.0.0 (first release candidate, see the [changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md)). The project is MIT licensed and created for the [Jornada 365](https://jornada365.cloud) community. It is not affiliated with Microsoft.
+The current version is 1.0.0 (first published release, 2026-12-12; see the [changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md)). The project is MIT licensed and created for the [Jornada 365](https://jornada365.cloud) community. It is not affiliated with Microsoft.
 
 ## Safety in one minute
 

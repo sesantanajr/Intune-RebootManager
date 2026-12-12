@@ -4,6 +4,10 @@ Português (Brasil): [Intune: app Win32](Intune-App-Win32)
 
 The product is deployed as a Win32 app that runs `Install.ps1` as SYSTEM. This page gives the exact commands, the detection script, the return codes and the settings to use, then a deployment sequence that keeps devices in audit mode until you assign policy. Always test on a lab device first; the install never restarts the computer.
 
+**Step by step with screenshots:** step 3 of the [Deployment guide](Intune-Deployment-Step-by-Step).
+
+![Program settings of the Win32 app](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
+
 ## Before you start
 
 1. Download `Intune-RebootManager-<version>-x64-Intel-AMD.intunewin` (or `ARM64` for Arm devices) and `Intune-RebootManager-<version>-Intune-files.zip` (detection script in `Win32-app\Detect.ps1`) from the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest), or build the package ([Building from source](Building-from-Source)).
@@ -18,7 +22,7 @@ The product is deployed as a Win32 app that runs `Install.ps1` as SYSTEM. This p
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
 | Install behavior | System |
 | Device restart behavior | The installer never restarts the device, so "No specific action" matches its behavior |
-| Detection rule | Custom detection script: `out\intune-win-x64\Detect.ps1`, run as a 64-bit process |
+| Detection rule | Custom detection script: `Win32-app\Detect.ps1` from the Intune files zip (the same file for x64 and ARM64; `out\intune-<rid>\Detect.ps1` if you build it yourself), run as a 64-bit process |
 
 `-ExecutionPolicy Bypass` applies to this one process only. The product never changes the machine or user execution policy. The scripts relaunch themselves in a 64-bit PowerShell if the Intune Management Extension starts them in a 32-bit one.
 
@@ -69,16 +73,22 @@ Without policy the product runs in **audit mode**: it logs and publishes status 
 3. Move the pilot to NotificationOnly, then to Balanced with enforcement, following [Rollout strategy](Rollout-Strategy).
 4. Add Remediations and Custom Compliance when you need health reports ([Intune Remediations](Intune-Remediations), [Intune Custom Compliance](Intune-Custom-Compliance)).
 
+## Policy before or after the app
+
+Without policy the product only audits, so it is safe to install the app before the configuration profile reaches the device. If both are assigned at the same time, Intune decides the order; the service applies the policy as soon as it arrives.
+
 ## Updating the app
 
-Build a new package with a higher version, create a new `.intunewin` and update the app content. Because `Install.ps1` upgrades in place, no supersedence is needed. Update the detection script (it is stamped by the build) in the same change so devices that already have an older version are detected as not up to date.
+Download the `.intunewin` of the new release (or build one with a higher version) and replace the app content. Because `Install.ps1` upgrades in place, no supersedence is needed. Replace the detection script with the `Win32-app\Detect.ps1` of the same release in the same change (it is stamped with the version), so devices with an older version are detected as not up to date.
 
 ## Troubleshooting installs
 
 | Symptom | Check |
 |---|---|
-| Intune reports failure with code 1603 | The package was modified after build or is incomplete; rebuild and re-upload. `J365-RebootManager-Install.log` records the verification error (missing file, checksum mismatch or invalid path). |
+| Intune reports failure with code 1603 | The package was modified after build or is incomplete; download it again, check it against `SHA256SUMS.txt` and re-upload it. `J365-RebootManager-Install.log` records the verification error (missing file, checksum mismatch or invalid path). |
 | Intune reports "not detected" after a successful install | Detection runs as 32-bit, or the stamped version is higher than the installed one. |
+| Intune shows the app as **Not applicable** | The requirement does not match the device: the x64 package (requirement x64) on an Arm device, or a Windows version below the minimum. Use the ARM64 package for Arm devices. |
+| The app never installs on a device | It was assigned to a user group whose user did not sign in, or the device is not in the group. Assign to **device** groups: the service runs per device. |
 | Service does not start | `Get-Status.ps1`, the Application Event Log (source `Jornada365-RebootManager`) and the install log. Run `Repair.ps1` as SYSTEM. |
 
 More in [Troubleshooting](Troubleshooting).

@@ -90,10 +90,14 @@ mockups, e o modo de pré-visualização não reinicia nada.
 3. **Aplicativo**: adicione um app Win32 com o `.intunewin`. Comando de instalação
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1`, desinstalação
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1`, comportamento *Sistema*, script de detecção
-   `out\intune-win-x64\Detect.ps1` (executar como processo de 64 bits).
+   `Win32-app\Detect.ps1` do zip (executar como processo de 64 bits).
 4. **Comece em auditoria**, revise os logs, depois mova um grupo piloto para *NotificationOnly* e, mais tarde, para *Balanced*.
 5. Opcional: Remediations (`Detect-`/`Remediate-RebootManagerHealth`, `Detect-`/`Remediate-RebootCompliance`) e Custom Compliance
    (`Discovery-RebootCompliance.ps1` com `RebootCompliance.json`).
+
+> **Ainda não testado** ([VALIDATION.md](VALIDATION.md)): os lembretes e a janela em uma sessão real de usuário no Windows
+> 10/11, uma reinicialização automática real, a instalação pelo Intune em um dispositivo e hardware ARM64. Comece com um grupo
+> piloto em modo de auditoria.
 
 Group Policy: copie o ADMX e as duas pastas de ADML para o Central Store. Guias passo a passo na
 [wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki/Inicio).

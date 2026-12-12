@@ -8,8 +8,8 @@ A **Conformidade personalizada** (Custom Compliance) do Intune permite que uma p
 
 | Arquivo | Origem | Função |
 |---|---|---|
-| `Discovery-RebootCompliance.ps1` | `scripts\Compliance` ou `out\intune-win-x64` | Script de descoberta: imprime **uma linha** de JSON comprimido. |
-| `RebootCompliance.json` | `scripts\Compliance` ou `out\intune-win-x64` | Arquivo de regras: três regras sobre os dados do script. |
+| `Discovery-RebootCompliance.ps1` | Pasta `Compliance` do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (ou `scripts\Compliance` no repositório) | Script de descoberta: imprime **uma linha** de JSON comprimido. |
+| `RebootCompliance.json` | Mesmo local | Arquivo de regras: três regras sobre os dados do script. |
 
 ## Requisitos e comportamento do Intune
 
@@ -53,8 +53,10 @@ Cada regra tem `MoreInfoUrl` apontando para a página da wiki em inglês `Intune
 
 ## Configurar
 
-1. Em *Dispositivos > Conformidade* (nome do menu conforme o portal), abra *Scripts* e adicione `Discovery-RebootCompliance.ps1` como **script de descoberta** de conformidade personalizada. O nome exato do menu pode variar; consulte a documentação da Microsoft.
-2. Crie ou edite uma **política de conformidade para Windows 10 e posterior** e, na seção de **conformidade personalizada**, selecione o script e envie `RebootCompliance.json`.
+O passo a passo com capturas de tela é o passo 4 do [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo).
+
+1. Em *Devices > Compliance > Scripts*, adicione `Discovery-RebootCompliance.ps1` para Windows 10 e posterior com **Run this script using the logged on credentials = No**, **Enforce script signature check = No** (a menos que você assine o script) e **Run script in 64 bit PowerShell Host = Yes**.
+2. Crie uma **política de conformidade para Windows 10 e posterior**. Em *Compliance settings > Custom Compliance*, escolha **Require**, selecione o script e envie `RebootCompliance.json`.
 3. Defina as ações para não conformidade e atribua a um grupo piloto. Comece sem ação de bloqueio e com período de carência longo.
 4. Acompanhe o relatório da política e confira, no dispositivo, a saída do script com `Get-Status.ps1` (veja [Referência dos scripts](Referencia-dos-Scripts)).
 

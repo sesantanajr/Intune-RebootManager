@@ -69,7 +69,7 @@ An interactive user can ask for a restart of their own device with Restart now, 
 
 * No certificates, private keys, tokens or secrets are stored in the repository. CI checks that no `.intunewin`, `.pfx`, `.p12`, `.key` or `.snk` file is committed.
 * `IntuneWinAppUtil.exe` is not redistributed.
-* Code signing, when used, is done by the publishing organization with its own certificate outside the repository. The shipped scripts are not signed.
+* Code signing, when used, is done by the publishing organization with its own certificate outside the repository. The released executables (`.exe`) and scripts are **not code-signed**. With WDAC or AppLocker, allow them by hash or by the install path `C:\Program Files\Jornada365\RebootManager\` (writable only by administrators), or sign them with your organization's certificate before packaging. Check downloads against `SHA256SUMS.txt`.
 * The install verifies every package file against `manifest.json`; a mismatch ends with exit code 1603 ([Intune Win32 app](Intune-Win32-App)).
 * The release workflow creates a draft with `SHA256SUMS.txt` ([Building from source](Building-from-Source)).
 

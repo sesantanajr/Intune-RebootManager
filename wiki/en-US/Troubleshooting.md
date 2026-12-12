@@ -21,8 +21,9 @@ If the log is not in the IME folder, it is in `C:\ProgramData\Jornada365\RebootM
 | Symptom | Likely cause | What to do |
 |---|---|---|
 | `Get-Status.ps1` exits with 2 | Not installed | Check Intune assignment and install log `J365-RebootManager-Install.log` |
-| Intune shows the app as failed with code 1603 | Package verification failed (a file does not match `manifest.json`) | Rebuild and re-upload the package; see the install log |
-| Intune shows "not detected" after install | Detection ran as 32-bit, or the installed version is older than the stamped version | Set "Run script as 32-bit process" to No; rebuild the package so `Detect.ps1` and the app match ([Intune Win32 app](Intune-Win32-App)) |
+| Intune shows the app as failed with code 1603 | Package verification failed (a file does not match `manifest.json`) | Download the `.intunewin` again, check it against `SHA256SUMS.txt` (`Get-FileHash <file> -Algorithm SHA256`) and re-upload it; see the install log |
+| Intune shows "not detected" after install | Detection ran as 32-bit, or the installed version is older than the stamped version | Set "Run script as 32-bit process" to No; use the `Win32-app\Detect.ps1` of the same release as the `.intunewin` ([Intune Win32 app](Intune-Win32-App)) |
+| Intune shows the app as "Not applicable" | The x64 package on an Arm device, or Windows below the minimum version | Use the ARM64 package for Arm devices; check the app requirements ([Intune Win32 app](Intune-Win32-App)) |
 | Service stopped or disabled | Stopped by an administrator, failed to start | Run `Repair.ps1` (exit 2 means not installed); the health Remediation restores start type and recovery actions ([Intune Remediations](Intune-Remediations)) |
 | Service exists but binaries are missing | Files deleted | Redeploy the Win32 app; `Repair.ps1` does not reinstall |
 | "Initialization failed" in the service log (event 1001, Error) | Service could not start its components | Read the message in the log; run `Repair.ps1`; check the data folder ACLs |

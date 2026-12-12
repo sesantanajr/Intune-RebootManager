@@ -68,6 +68,7 @@ O Reboot Manager executa um serviço como **LocalSystem** capaz de reiniciar o c
 * Restrinja quem pode editar os perfis de configuração do Intune e os GPOs do Reboot Manager: são o único caminho para habilitar a reinicialização automática.
 * Comece em auditoria e valide as políticas antes de atribuir (`validate-policy`). Veja [Estratégia de implantação](Estrategia-de-Implantacao).
 * Use imagens locais de identidade visual; habilite recursos remotos só quando necessário, com lista de hosts e SHA-256.
+* Os executáveis (`.exe`) e os scripts publicados **não têm assinatura de código**. Com WDAC ou AppLocker, libere-os por hash ou pelo caminho de instalação `C:\Program Files\Jornada365\RebootManager\` (gravável só por administradores), ou assine-os com o certificado da sua organização antes de empacotar. Confira os downloads com o `SHA256SUMS.txt`.
 * Assine os scripts com o certificado da sua organização se sua política exigir; o repositório não contém certificados nem chaves, e a assinatura é feita fora dele.
 * Monitore com as Correções de saúde para detectar serviço parado ou removido.
 * Mantenha o produto atualizado: apenas a versão mais recente recebe correções de segurança (veja abaixo).

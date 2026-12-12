@@ -82,14 +82,18 @@ is involved in preview mode.
    (`x64-Intel-AMD` for almost every PC, `ARM64` for Arm devices) and `Intune-files.zip` with the ADMX/ADML and the Intune
    scripts (or build from source, see the wiki).
 2. **Policies**: in *Devices > Configuration > Import ADMX*, upload `ADMX\Intune-RebootManager.admx` with
-   `ADMX\en-US\Intune-RebootManager.adml` from the zip, then create a profile from the imported template.
+   `ADMX\en-US\Intune-RebootManager.adml` from the zip, then create a profile from the imported template. Intune accepts only the
+   en-US ADML; the pt-BR ADML is for Group Policy.
 3. **App**: add a Win32 app with the `.intunewin`. Install command
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1`, uninstall command
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1`, install behavior *System*, detection script
-   `out\intune-win-x64\Detect.ps1` (run as a 64-bit process).
+   `Win32-app\Detect.ps1` from the zip (run as a 64-bit process).
 4. **Start in audit**, review the logs, then move a pilot group to *NotificationOnly* and later to *Balanced*.
 5. Optional: Remediations (`Detect-`/`Remediate-RebootManagerHealth`, `Detect-`/`Remediate-RebootCompliance`) and Custom
    Compliance (`Discovery-RebootCompliance.ps1` with `RebootCompliance.json`).
+
+> **Not tested yet** ([VALIDATION.md](VALIDATION.md)): the reminders and the window in a real Windows 10/11 user session, a
+> real automatic restart, installation through Intune on a device and ARM64 hardware. Start with a pilot group in audit mode.
 
 Group Policy: copy the ADMX and both ADML folders to the Central Store. Step-by-step guides are in the
 [wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki).

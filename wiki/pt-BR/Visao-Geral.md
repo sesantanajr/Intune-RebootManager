@@ -61,7 +61,7 @@ Veja mais em [Notificações](Notificacoes), [Identidade visual](Identidade-Visu
 
 ## Estado do projeto
 
-O [CHANGELOG](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md) descreve a versão 1.0.0 como primeiro release candidate, ainda sem lançamento. O que foi e o que não foi validado está em [Testes e simulação](Testes-e-Simulacao); as restrições conhecidas, em [Limitações conhecidas](Limitacoes-Conhecidas).
+O [CHANGELOG](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md) registra a versão 1.0.0, a primeira versão publicada (12/12/2026). O que foi e o que não foi testado está no [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md). O que foi e o que não foi validado está em [Testes e simulação](Testes-e-Simulacao); as restrições conhecidas, em [Limitações conhecidas](Limitacoes-Conhecidas).
 
 ## Próximos passos
 

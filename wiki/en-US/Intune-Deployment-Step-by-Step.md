@@ -12,12 +12,30 @@ What you will create:
 |---|---|---|---|
 | 1 | Imported ADMX (`Intune-RebootManager.admx` + en-US ADML) | Devices > Configuration > Import ADMX | Yes |
 | 2 | Configuration profile from the imported template | Devices > Configuration > Policies | Yes |
-| 3 | Win32 app (`Install.intunewin`) | Apps > Windows | Yes |
+| 3 | Win32 app (`…-x64-Intel-AMD.intunewin` or `…-ARM64.intunewin`) | Apps > Windows | Yes |
 | 4 | Custom compliance script and compliance policy | Devices > Compliance | Optional |
 | 5 | Remediations (health and uptime) | Devices > Scripts and remediations | Optional |
 
 Start with a pilot group and with the profile in audit mode (see [Rollout strategy](Rollout-Strategy)).
-The values below are the **Balanced** reference profile, which restarts the device automatically after 7 days.
+
+## Choose a profile
+
+The seven reference profiles differ only in the values below (Critical and SharedDevices add a few settings, see
+[Reference profiles](Reference-Profiles)). Settings left *Not configured* keep the product default.
+
+| Profile | What users get | Enable Audit Mode | Select Management Mode | Enable Mandatory Restart | Maximum uptime (h) | First reminder (h) | Snooze sequence (min) | Maximum snoozes | Final countdown (min) |
+|---|---|---|---|---|---|---|---|---|---|
+| Audit | Nothing: logs only | **Enabled** | Audit only | Not configured | 168 | 120 | | | |
+| NotificationOnly | Reminders, never an automatic restart | Disabled | Notify only | Disabled | 168 | 120 | 480,240,120,60,30 | 5 | |
+| Relaxed | Restart after 14 days | Disabled | Enforce | Enabled | 336 | 240 | 1440,720,480,240,120,60 | 6 | 30 |
+| **Balanced** | Restart after 7 days | Disabled | Enforce | Enabled | 168 | 120 | 480,240,120,60,30 | 5 | 15 |
+| Strict | Restart after 5 days | Disabled | Enforce | Enabled | 120 | 96 | 240,120,60,30 | 4 | 15 |
+| Critical | Restart after 3 days | Disabled | Enforce | Enabled | 72 | 48 | 120,60,30 | 3 | 10 |
+| SharedDevices | Restart after 7 days, in a night window | Disabled | Enforce | Enabled | 168 | 120 | 240,120,60 | 3 | 15 |
+
+**Suggested pilot:** one week with **Audit** (check the logs: who would have been reminded), one week with
+**NotificationOnly** (users see reminders, nothing restarts), then **Balanced**. You edit the same configuration profile
+each time; you do not create a new one. The steps below use the Balanced values.
 
 ## Before you start
 
@@ -88,7 +106,8 @@ Balanced profile:
 | Configure Final Countdown | Enabled | 15 | `FinalCountdownMinutes` |
 
 Automatic restarts need all three: Audit Mode disabled, Management Mode = Enforce and Mandatory Restart enabled. With any
-one of them missing the product only notifies. For a pilot, leave **Enable Audit Mode** enabled first.
+one of them missing the product only notifies.
+For the first pilot week, use the **Audit** row of [Choose a profile](#choose-a-profile) instead.
 
 ![Select Management Mode set to Enforce](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/07-profile-management-mode-enforce.png)
 
@@ -147,7 +166,8 @@ logo are optional; the logo is `assets/branding/app-icon-256.png`.
 ![Default return codes](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/24-win32-return-codes.png)
 
 **Requirements**: *Check operating system architecture* = **Yes**, then tick the architecture of the package
-(**x64** for the x64-Intel-AMD package, **ARM64** for the ARM64 package). Minimum operating system **Windows 10 1809**.
+(**x64** for the x64-Intel-AMD package, **ARM64** for the ARM64 package). Minimum operating system **Windows 10 22H2** (the screenshot shows 1809; the product targets Windows 10 22H2 and
+Windows 11). The ARM64 package has not been tested on Arm hardware yet.
 
 ![Requirements: ARM64 and Windows 10 1809](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/25-win32-requirements.png)
 
@@ -252,8 +272,34 @@ Get-Service J365RebootManager
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' status
 ```
 
-Logs: `C:\ProgramData\Jornada365\RebootManager\Logs` (CMTrace format) and the event log *Application*, source
-`Jornada365-RebootManager`. See [Troubleshooting](Troubleshooting).
+What to expect: the registry key lists the values of the profile, the service is **Running**, and `status` shows
+`Mode: AuditOnly` (Audit profile), `NotifyOnly` (NotificationOnly) or `MandatoryRestart` (Balanced and the other
+restart profiles). If the mode is not the one you expect, the profile has not reached the device yet or one of the three
+settings is missing.
+
+Logs (CMTrace format): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` on Intune devices (default), otherwise
+`C:\ProgramData\Jornada365\RebootManager\Logs`; also the event log *Application*, source `Jornada365-RebootManager`. See
+[Logs](Logs) and [Troubleshooting](Troubleshooting).
+
+## What the user sees
+
+With NotificationOnly or a restart profile, the user gets Windows notifications and, from the warning stage on, this
+window (pictures rendered by the real application in preview mode with sample data). More stages, themes and Portuguese:
+[Notifications](Notifications).
+
+| Reminder (warning stage) | Final countdown |
+|---|---|
+| ![Reminder window, warning stage](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-Warning-light.png) | ![Final countdown window](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-FinalCountdown-light.png) |
+
+Closing the window never grants a snooze. When the snoozes run out, the final countdown starts and the device restarts at
+its end (restart profiles only).
+
+## What has not been tested yet
+
+From [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md): the notifications and the window in a real Windows 10/11 user session, a real automatic
+restart, installation of the Win32 app through Intune on a device, the Remediations deployment and ARM64 hardware. The
+service, the installer and the policy handling were tested end to end on Windows Server 2025 in CI. That is why the pilot
+starts in audit mode.
 
 ## Removing the objects
 

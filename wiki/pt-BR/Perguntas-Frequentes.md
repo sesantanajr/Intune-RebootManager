@@ -90,7 +90,7 @@ Não. As políticas funcionam por Group Policy, e o `Install.ps1` pode ser execu
 Licenças Windows Enterprise E3 ou E5, Education A3 ou A5 ou Windows VDA, execução como SYSTEM em 64 bits e saída de até 2048 caracteres. Veja [Intune: Correções](Intune-Correcoes).
 
 **Como o Intune detecta o app?**
-Pelo `Detect.ps1` de `out\intune-win-x64`, que verifica o serviço, os binários e a versão. Veja [Intune: app Win32](Intune-App-Win32).
+Pelo `Win32-app\Detect.ps1` do zip de arquivos do Intune (o mesmo para x64 e ARM64), que verifica o serviço, os binários e a versão. Veja [Intune: app Win32](Intune-App-Win32).
 
 **Intune e GPO configurando o mesmo valor?**
 Evite. O produto só lê o registro; a resolução do conflito não é definida por ele. Veja [Implantação via Group Policy](Implantacao-via-Group-Policy).

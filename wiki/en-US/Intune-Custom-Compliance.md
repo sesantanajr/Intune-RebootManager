@@ -8,7 +8,7 @@ Intune custom compliance lets a compliance policy evaluate settings that a disco
 
 | File | Where |
 |---|---|
-| `Discovery-RebootCompliance.ps1` | `out\intune-<rid>\` after packaging ([Building from source](Building-from-Source)) and `scripts/Compliance` in the repository |
+| `Discovery-RebootCompliance.ps1` | The `Compliance` folder of `Intune-RebootManager-<version>-Intune-files.zip` in the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (or `scripts/Compliance` in the repository) |
 | `RebootCompliance.json` | Same locations |
 
 Microsoft's article [Use custom compliance settings](https://learn.microsoft.com/en-us/intune/device-security/compliance/custom-settings) describes how to create the policy and upload both files.
@@ -51,8 +51,10 @@ The discovery script also returns `PolicyValid`, `UptimeHours`, `ComplianceState
 
 ## Set up
 
-1. Create the compliance policy for Windows 10 and later and enable custom compliance.
-2. Upload `Discovery-RebootCompliance.ps1` as the discovery script and `RebootCompliance.json` as the rules file.
+The portal steps with screenshots are step 4 of the [Deployment guide](Intune-Deployment-Step-by-Step).
+
+1. In *Devices > Compliance > Scripts*, add `Discovery-RebootCompliance.ps1` for Windows 10 and later with **Run this script using the logged on credentials = No**, **Enforce script signature check = No** (unless you sign it) and **Run script in 64 bit PowerShell Host = Yes**.
+2. Create a compliance policy for Windows 10 and later. In *Compliance settings > Custom Compliance* choose **Require**, select the discovery script and upload `RebootCompliance.json`.
 3. Assign the policy to a pilot group.
 4. Set the actions for noncompliance (notification, then later actions) according to your standards. Give the device time before an action that blocks access, because a device is "overdue" only after the deadline of the cycle ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
 

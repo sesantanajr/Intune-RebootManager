@@ -6,6 +6,8 @@ Em ambientes com Active Directory, as mesmas 101 políticas podem ser configurad
 
 ## Arquivos
 
+Os arquivos estão na pasta `ADMX` do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`ADMX\`, `ADMX\en-US\`, `ADMX\pt-BR\`) ou em `policies\` no repositório.
+
 | Arquivo | Destino |
 |---|---|
 | `policies/Intune-RebootManager.admx` | Raiz da pasta `PolicyDefinitions`. |
@@ -63,6 +65,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
 |---|---|
 | Dispositivo híbrido com GPO e perfil do Intune configurando o mesmo valor | O produto lê **apenas o registro** da chave de políticas e não sabe qual mecanismo gravou o valor. A resolução do conflito entre as duas fontes é feita pelo Windows e pela sua configuração, não pelo produto, e não é documentada no repositório. |
 | Mesmo valor em dois lugares | Evite. Escolha uma fonte única por valor e documente-a. |
+| Política definida como **Desabilitada** | Em uma política de liga/desliga, grava 0. Exemplo: *Habilitar o Modo de Auditoria* = Desabilitada grava `AuditMode` = 0 e desliga a auditoria. |
 | Valor configurado e depois removido | A política vira não configurada e o padrão do produto volta a valer (auditoria, para os valores de modo). |
 
 O produto não implementa precedência própria entre Intune e Group Policy; ele só observa o registro (veja [Arquitetura](Arquitetura)). Teste o seu cenário híbrido antes da produção: o repositório não traz um teste de coexistência entre as duas fontes.

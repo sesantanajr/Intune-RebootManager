@@ -16,7 +16,7 @@ Esta página lista o que o dispositivo, o ambiente de gerenciamento e a estaçã
 | PowerShell | Windows PowerShell 5.1 para os scripts. Não é necessário PowerShell 7 nem módulos externos. |
 | Sessão do usuário | O agente roda na sessão interativa de cada usuário com o token do usuário. O serviço nunca mostra interface. |
 
-O texto de "com suporte em" que aparece nos modelos administrativos é *Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior*. Isso descreve onde a política pode ser lida, não o que foi testado: a plataforma validada pelo projeto é a da tabela acima.
+O texto de "com suporte em" que aparece nos modelos administrativos é *Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior*. Isso descreve onde a política pode ser lida, não o que foi testado: a plataforma-alvo é a da tabela acima. Os testes automatizados rodam no Windows Server 2025 do CI; um cliente Windows 10/11 com usuário conectado ainda não foi testado ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
 ## Microsoft Intune
 

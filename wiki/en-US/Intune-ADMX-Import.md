@@ -2,7 +2,7 @@
 
 Português (Brasil): [Intune: importação de ADMX](Intune-Importacao-ADMX)
 
-Intune can import custom ADMX and ADML files and deliver their policies to devices as registry values. This page explains how to import the Reboot Manager templates, the limits of the Intune feature that affect this product, and how to re-upload after a change. The import is a preview feature in Microsoft Intune; the repository tests the XML files but cannot prove that your tenant accepts them.
+Intune can import custom ADMX and ADML files and deliver their policies to devices as registry values. This page explains how to import the Reboot Manager templates, the limits of the Intune feature that affect this product, and how to re-upload after a change. The import is a preview feature in Microsoft Intune. The 1.0.0 files were imported into a real tenant on 2026-12-12 (status *Available*); the portal steps with screenshots are in the [Deployment guide with screenshots](Intune-Deployment-Step-by-Step).
 
 ## Files to upload
 
@@ -13,9 +13,13 @@ Intune can import custom ADMX and ADML files and deliver their policies to devic
 
 The ADML for Portuguese (Brazil), `policies/pt-BR/Intune-RebootManager.adml`, cannot be imported in Intune. It works with Group Policy ([Group Policy deployment](Group-Policy-Deployment)). In Intune the settings appear in English; the user interface of the product is still localized by the `Language` policy or by the user's display language.
 
-Files are in the [repository](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) and attached to the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`Intune-RebootManager.admx`, `Intune-RebootManager.adml` and the ADMX zip with both languages).
+Files are in the [repository](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) and in the `ADMX` folder of `Intune-RebootManager-<version>-Intune-files.zip` attached to the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`ADMX\Intune-RebootManager.admx`, `ADMX\en-US\` and `ADMX\pt-BR\`).
 
 ## Steps
+
+Step by step with screenshots: steps 1 and 2 of the [Deployment guide](Intune-Deployment-Step-by-Step).
+
+![Imported ADMX with status Available](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/03-admx-imported-available.png)
 
 1. In the Intune admin center, go to **Devices > Configuration > Import ADMX**.
 2. Upload `Intune-RebootManager.admx`, then its `Intune-RebootManager.adml` (en-US).
@@ -56,7 +60,7 @@ Plan template changes for a quiet period and test them on a pilot tenant or grou
 ## What an assigned policy changes
 
 * Settings you leave **Not configured** are absent from the registry, and the built-in default applies.
-* Enabling a setting writes the registry values documented in [Policy reference](Policy-Reference). Disabling a setting makes the product use its defaults.
+* Enabling a setting writes the registry values documented in [Policy reference](Policy-Reference). Disabling a setting is not the same as Not configured: for an on/off setting it writes 0 (for example *Enable Audit Mode* = Disabled writes `AuditMode` = 0 and turns audit mode off). Not configured writes nothing, so the product default applies.
 * The service re-reads the policy within seconds; no restart or reinstall is needed.
 * If a value is invalid (wrong type or out of range), the whole policy is invalid and no automatic restart happens ([Troubleshooting](Troubleshooting)).
 
