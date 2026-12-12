@@ -1,6 +1,6 @@
 # Validation
 
-Status of version 1.0.0 (release candidate, branch `feature/initial-enterprise-release`). Every **PASSED** line names the
+Status of version 1.0.0 (released 2026-12-12). Every **PASSED** line names the
 environment and the evidence. Nothing here was validated on a physical or virtual Windows 10/11 client, and **no real restart was
 ever executed**: that was a deliberate rule of the development process.
 

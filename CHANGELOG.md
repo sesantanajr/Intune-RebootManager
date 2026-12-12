@@ -3,9 +3,9 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-12
 
-First release candidate. See VALIDATION.md for what was tested and how.
+First release. See VALIDATION.md for what was tested and how.
 
 ### Added
 
