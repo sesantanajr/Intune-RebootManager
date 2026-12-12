@@ -17,7 +17,7 @@ Version 1.0.0. Status of each phase is tracked in [TASKS.md](TASKS.md); evidence
 | 11. Tests | xUnit, Pester (static and functional), ADMX validation, E2E on CI runner | `tests/` |
 | 12. CI/CD | Least-privilege workflows, manual draft release | `.github/` |
 | 13. Visual identity | Icon, banner, social preview, real UI previews | `assets/branding`, `docs/images/ui` |
-| 14. Documentation | README (EN, pt-BR), security, limitations, wiki (40 + 40 pages) | root docs, `docs/`, `wiki/` |
+| 14. Documentation | README (EN, pt-BR), security, limitations, wiki (41 + 41 pages, including the Intune step-by-step guide) | root docs, `docs/`, `wiki/` |
 | 15. Final audit | Consistency, honesty of claims, validation statuses | [VALIDATION.md](VALIDATION.md) |
 
 ## Principles

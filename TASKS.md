@@ -23,7 +23,7 @@ Legend: `[x]` done, `[ ]` open, `[-]` out of scope for 1.0.0.
 - [x] CI workflow and manual draft release workflow
 - [x] Icon, hero banner, social preview
 - [x] README EN and pt-BR, SECURITY, KNOWN_LIMITATIONS, CHANGELOG, CONTRIBUTING, LICENSE
-- [x] Wiki 40 EN + 40 pt-BR pages, sidebar, footer, publish script (`tools/publish-wiki.sh`, dry run by default)
+- [x] Wiki 41 EN + 41 pt-BR pages (incl. Intune step by step with screenshots), sidebar, footer, publish script (`tools/publish-wiki.sh`, dry run by default)
 - [ ] Manual test on a Windows 10 22H2 and a Windows 11 VM with a real restart (see VALIDATION.md, NOT TESTED items)
 - [ ] Pilot in a real Intune tenant: ADMX import, Win32 app, Remediations, Custom Compliance
 - [ ] Screen reader pass (Narrator, NVDA) on a real session

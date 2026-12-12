@@ -9,6 +9,10 @@ First release candidate. See VALIDATION.md for what was tested and how.
 
 ### Added
 
+* Intune deployment guide with real portal screenshots (EN `docs/en-US/DEPLOYMENT-GUIDE.md`, pt-BR
+  `docs/pt-BR/GUIA-DE-IMPLANTACAO.md`, wiki pages *Intune deployment step by step* / *Implantacao no Intune passo a passo*).
+* Manual workflow *Intune package*: builds the `.intunewin` with the Microsoft Win32 Content Prep Tool downloaded at run time
+  and checked for a valid Microsoft signature (the tool is not stored in the repository).
 * Windows service (LocalSystem, .NET 10, self-contained) with a restart state machine: Disabled, Monitoring, Warning, Snoozed,
   DeferredByException, FinalWarning, RestartPending, RestartInitiated, RestartCompleted, PolicyError, Recovery, AuditOnly.
 * Monotonic cycle clock (with or without sleep), boot validation from System log events, Fast Startup handling,
