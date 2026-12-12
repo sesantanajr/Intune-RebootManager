@@ -1,0 +1,168 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    paths-ignore: ['wiki/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['wiki/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: ADMX/ADML, generated files, traceability, links
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generated files are up to date (ADMX, ADML, C# catalog, docs, examples)
+        run: python3 tools/generate.py --check
+      - name: ADMX/ADML and repository validation (XML only, not an Intune import)
+        run: python3 -m unittest discover -s tests/ADMX -v
+      - name: Relative links in README, docs and wiki
+        run: python3 tools/check_links.py
+
+  build-test:
+    name: Build, unit tests, PSScriptAnalyzer, Pester (Windows)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build (warnings as errors)
+        shell: pwsh
+        run: dotnet build RebootManager.slnx -c Release
+      - name: Unit tests (xUnit)
+        shell: pwsh
+        run: dotnet test tests/RebootManager.Core.Tests -c Release --logger "trx;LogFileName=unit-tests.trx" --results-directory out/test-results
+      - name: Publish self-contained (win-x64)
+        shell: powershell
+        run: .\build\Build.ps1 -Runtime win-x64 -SkipTests
+      - name: Assemble Intune package folder (no .intunewin; Microsoft tool not redistributed)
+        shell: powershell
+        run: .\build\Build-IntunePackage.ps1 -Runtime win-x64
+      - name: Install Pester 5.7.1 and PSScriptAnalyzer
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
+          }
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+      - name: PSScriptAnalyzer
+        shell: powershell
+        run: |
+          $r = Invoke-ScriptAnalyzer -Path scripts, build -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $r | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 300 | Write-Host
+          if (@($r | Where-Object Severity -eq 'Error').Count) { throw 'PSScriptAnalyzer found errors.' }
+      - name: Pester (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          Import-Module Pester -RequiredVersion 5.7.1
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests/Pester'
+          $c.Run.Exit = $true
+          $c.TestResult.Enabled = $true
+          $c.TestResult.OutputPath = 'out/test-results/pester.xml'
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: out/test-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-win-x64
+          path: |
+            out/package-win-x64
+            out/intune-win-x64
+
+  e2e:
+    name: End-to-end install as SYSTEM service (no restart)
+    needs: build-test
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-win-x64
+          path: out
+      - name: Install Pester 5.7.1
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
+          }
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+      - name: End-to-end tests (audit and notify-only policies only; automatic restart is never enabled here)
+        shell: powershell
+        run: |
+          Import-Module Pester -RequiredVersion 5.7.1
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests/E2E'
+          $c.Run.Exit = $true
+          $c.TestResult.Enabled = $true
+          $c.TestResult.OutputPath = 'out/e2e.xml'
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
+      - name: Collect diagnostics
+        if: always()
+        shell: powershell
+        run: |
+          $logs = 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs', 'C:\ProgramData\Jornada365\RebootManager'
+          New-Item -ItemType Directory out/e2e-logs -Force | Out-Null
+          foreach ($l in $logs) { if (Test-Path $l) { Copy-Item $l out/e2e-logs -Recurse -Force -ErrorAction SilentlyContinue } }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Jornada365-RebootManager' } -ErrorAction SilentlyContinue |
+            Select-Object TimeCreated, Id, LevelDisplayName, Message | Format-List | Out-File out/e2e-logs/events.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results
+          path: |
+            out/e2e.xml
+            out/e2e-logs
+
+  screenshots:
+    name: UI preview screenshots (sample data)
+    needs: build-test
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-win-x64
+          path: out
+      - name: Render previews
+        shell: powershell
+        run: |
+          $ui = 'out/package-win-x64/bin/RebootManager.UI.exe'
+          New-Item -ItemType Directory out/screenshots -Force | Out-Null
+          foreach ($lang in 'en-US', 'pt-BR') {
+            foreach ($theme in 'Light', 'Dark') {
+              foreach ($stage in 'Normal', 'Warning', 'Critical', 'FinalCountdown') {
+                $file = Join-Path (Resolve-Path out/screenshots) ('{0}-{1}-{2}.png' -f $lang, $stage, $theme.ToLowerInvariant())
+                $p = Start-Process -FilePath $ui -ArgumentList '--preview', $stage, '--lang', $lang, '--theme', $theme, '--screenshot', $file -Wait -PassThru
+                if ($p.ExitCode -ne 0 -or -not (Test-Path $file)) { throw "Preview failed: $file" }
+              }
+            }
+          }
+          Get-ChildItem out/screenshots | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-previews
+          path: out/screenshots
