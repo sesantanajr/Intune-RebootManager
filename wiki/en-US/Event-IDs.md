@@ -1,0 +1,110 @@
+# Event IDs
+
+Português (Brasil): [IDs de evento](IDs-de-Evento)
+
+Every event of the product has a fixed numeric ID. The same ID appears in square brackets at the start of the matching line in the log files and, for most events, as the Event ID in the Windows Application log under the source `Jornada365-RebootManager`. This page lists all 37 IDs with their level and the situation in which each is emitted, derived from the code that emits them.
+
+## How events reach the logs
+
+| Path | Events | Destination |
+|---|---|---|
+| Engine and service events passed through the main log method | The engine events (1010-1014, 1103, 1200-1204, 1300-1303, 1400, 1401, 1500-1502, 1600-1604 from the engine, 1700 from the engine, 1900), plus 1000, 1001 (service stopped), 1101 (policy invalid) and 1800 | Log file **and** Application log (when `EventLogEnabled = 1`; Verbose entries never go to the Application log) |
+| Direct log entries | 1100, 1102 (Policy log), 1700 (service side), 2000, 2100, 2101, 2200, the service-side copies of 1600, 1602 and 1604, and the initialization failure written under 1001 | Log file only |
+
+The Application log level (Information, Warning, Error) matches the CMTrace line type (information, warning, error). See [Logs](Logs).
+
+## Service and boot (1000-1099)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1000 | ServiceStarted | Information | Service started; the text shows the version and whether the policy is valid or invalid. |
+| 1001 | ServiceStopped | Information | Service stopped (with the version). The same ID with level Error and the text "Initialization failed" is written to the log file when the service cannot initialize. |
+| 1010 | BootValidated | Information | A valid boot started a new cycle: first observation of the device, a boot of a kind accepted by policy (restart, accepted full shutdown, unexpected shutdown, unknown cause) or an accepted Fast Startup boot. The text names the kind and the closed and new cycle IDs. |
+| 1011 | BootNotAccepted | Warning or Information | A boot did not satisfy the policy and the cycle continues. Warning: a full shutdown while `AcceptFullShutdown` is off. Information: a Fast Startup boot while hybrid shutdown is not accepted. |
+| 1012 | ClockChanged | Warning | The calculated kernel boot time moved by more than the tolerance inside the same session (clock change). Deadlines use the monotonic clock and are not affected. |
+| 1013 | ResumeDetected | Information | The device was asleep, hibernated or in Fast Startup for more than the detection threshold; the text gives the minutes. The cycle continues and the resume grace may apply. |
+| 1014 | LogonGraceApplied | Information | A grace period after resume or sign-in was applied (minutes and extension number, maximum three). |
+
+## Policy (1100-1199)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1100 | PolicyLoaded | Information | The policy was loaded for the first time after service start (Policy log, file only). |
+| 1101 | PolicyInvalid | Error (also Warning for individual warnings in the Policy log) | The policy is invalid, or could not be read. The service keeps the last-known-good policy and allows no automatic restart. Each issue is written to the Policy log with its severity. |
+| 1102 | PolicyChanged | Information | The policy changed while the service runs (Policy log, file only). |
+| 1103 | ModeChanged | Information | The effective mode changed; the text names the new mode. |
+
+## Notifications (1200-1299)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1200 | WarningThresholdReached | Information | The warning phase began. In audit mode the text starts with `[Audit]` and says that no notification is shown. |
+| 1201 | NotificationShown | Information | A reminder was shown to a user through a channel (toast, dialog or tray). |
+| 1202 | NotificationFailed | Warning | A channel failed to show the reminder. |
+| 1203 | NotificationClosed | Information | The user closed the reminder without a choice; the next reminder follows after the repeat interval and no snooze is consumed. |
+| 1204 | NotificationIgnored | Information | The reminder was ignored; the text shows the ignored-notification behavior in force. |
+
+## Snooze and scheduling (1300-1399)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1300 | SnoozeRequested | Information | A user asked to snooze (the text shows the requested duration or "default"). |
+| 1301 | SnoozeGranted | Information | The snooze was granted with its duration and the remaining count. |
+| 1302 | SnoozeRejected | Information | The snooze was rejected, with the reason (for example no snoozes left, already running, countdown active, not a permitted duration). |
+| 1303 | RestartScheduledByUser | Information | A user scheduled a restart for a time. |
+
+## Exceptions (1400-1499)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1400 | ExceptionApplied | Information | An exception (or the calendar) is holding the restart; the text names the reason and the budget used. |
+| 1401 | ExceptionBudgetExhausted | Warning | The per-cycle exception budget (`MaximumExceptionMinutes`) is used up; exceptions are ignored for the rest of the cycle. |
+
+## Deadline, countdown and restart (1500-1699)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1500 | DeadlineReached | Warning | The deadline was reached. In audit mode the text starts with `[Audit]` and says that the device would be restarted in enforcement mode. |
+| 1501 | CountdownStarted | Warning | The final countdown started (minutes; also for a restart scheduled by the user). |
+| 1502 | CountdownCancelled | Information or Warning | Information: the final countdown was cancelled (the text gives the reason, for example a gate or the policy). Warning: a requested restart was cancelled because the policy no longer allows automatic restarts. |
+| 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the request ID and the mode). Information: Windows accepted the request. The service also writes a file-only entry with the outcome of the Windows call ("sent to Windows" at level Information, or the failure under 1602 at level Error). |
+| 1601 | RestartConfirmed | Information | A new kernel session confirmed the requested restart. |
+| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or no new boot within 10 minutes); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). |
+| 1603 | RebootLoopProtection | Error | Automatic restarts are blocked for 24 hours (too many restarts, or restarts shortly after boot). |
+| 1604 | RestartSkippedShutdownInProgress | Information | Windows was already shutting down; no additional restart was sent. |
+
+## State, application and other (1700-2299)
+
+| ID | Name | Level | Meaning |
+|---|---|---|---|
+| 1700 | StateRecovered | Warning | The cycle state was restored from the backup, or could not be read or saved ("State could not be saved" is written at level Error to the log file). A new cycle with the first-installation grace period follows when no state is usable. |
+| 1800 | ApplicationUpdated | Information | The product version changed since the last run; the cycle continues. |
+| 1900 | BootInconclusive | Warning | Boot information could not be read; automatic restarts are suspended until it is available. |
+| 2000 | IpcRejected | Warning | A request on the named pipe was denied (identity, rate limit or malformed), with the command and caller. File only. |
+| 2100 | AgentLaunched | Information | The user agent started in a session (session ID, user, process ID). File only. |
+| 2101 | AgentLaunchFailed | Warning or Error | Warning: the agent could not be started in a session. Error: the agent executable was not found (run `Repair.ps1`). File only. |
+| 2200 | BrandingInvalid | Warning | A branding image was rejected or could not be refreshed; the built-in image is used. File only. |
+
+## Query examples
+
+```powershell
+# Errors and warnings from the last 7 days
+Get-WinEvent -FilterHashtable @{
+    LogName = 'Application'; ProviderName = 'Jornada365-RebootManager'; Level = 2, 3; StartTime = (Get-Date).AddDays(-7)
+} | Select-Object TimeCreated, Id, Message
+
+# Restart requests and confirmations
+Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Jornada365-RebootManager'; Id = 1600, 1601, 1602 }
+```
+
+## Using the IDs
+
+| Question | Look at |
+|---|---|
+| Did the cycle reset? | 1010, 1011, 1601 |
+| Why did the restart not happen? | 1400, 1401, 1603, 1604, 1900, 1101 |
+| Was the user warned? | 1200, 1201, 1202, 1203, 1204 |
+| Is the policy accepted? | 1100, 1101, 1102, 1103 |
+| Did the agent run in the session? | 2100, 2101, and [Notifications](Notifications) |
+
+See also [Troubleshooting](Troubleshooting) and [How the restart cycle works](How-the-Restart-Cycle-Works).
