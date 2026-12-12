@@ -1,0 +1,463 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using RebootManager.Core.Engine;
+using RebootManager.Core.Localization;
+using RebootManager.IPC;
+
+namespace RebootManager.UI;
+
+/// <summary>Actions the window asks for. The agent implements them over the pipe; the preview implements them with sample data.</summary>
+internal interface IReminderActions
+{
+    Task<(bool Ok, string Message)> SnoozeAsync(int? minutes);
+
+    Task<(bool Ok, string Message)> RestartNowAsync();
+
+    Task<(bool Ok, string Message)> ScheduleAsync(DateTime utc);
+
+    void ReportClosed();
+
+    void ReportIgnored();
+
+    void OpenSupport();
+}
+
+/// <summary>The reminder dialog. Closing it never grants a snooze; in the final countdown the policy decides whether it can be
+/// minimized or closed. It never blocks input to other windows and is never modal for the desktop.</summary>
+public partial class ReminderWindow : Window
+{
+    private readonly IReminderActions _actions;
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _ignored = new();
+    private StatusDto _status = new();
+    private TimeSpan _skew;
+    private string _language = UiText.English;
+    private bool _interacted;
+    private bool _closingByCode;
+    private string _lastSpoken = "";
+    private bool _choiceIsConfirm;
+
+    internal ReminderWindow(IReminderActions actions, bool preview)
+    {
+        _actions = actions;
+        InitializeComponent();
+        IsPreview = preview;
+        _tick.Tick += (_, _) => Refresh();
+        _ignored.Tick += (_, _) => OnIgnoredTimeout();
+        PreviewKeyDown += OnKey;
+        SourceInitialized += (_, _) => Theme.ApplyTitleBar(this);
+        Closing += OnClosing;
+        Loaded += (_, _) => PlaceOnScreen();
+        StateChanged += (_, _) => _interacted = true;
+    }
+
+    internal bool IsPreview { get; }
+
+    internal Stage CurrentStage => Enum.TryParse<Stage>(_status.Stage, out var s) ? s : Stage.Normal;
+
+    /// <summary>Updates the content from a new status. <paramref name="skew"/> is service time minus local time.</summary>
+    internal void Update(StatusDto status, TimeSpan skew, string language, bool startIgnoredTimer)
+    {
+        _status = status;
+        _skew = skew;
+        _language = language;
+        Theme.Apply(status.Ui, CurrentStage);
+        Theme.ApplyTitleBar(this);
+        LoadImages(status.Ui);
+        ApplyStageWindowRules();
+        Refresh();
+        _tick.Start();
+        if (startIgnoredTimer && status.Ui.IgnoredNotificationTimeoutMinutes > 0 && CurrentStage != Stage.FinalCountdown)
+        {
+            _interacted = false;
+            _ignored.Interval = TimeSpan.FromMinutes(status.Ui.IgnoredNotificationTimeoutMinutes);
+            _ignored.Stop();
+            _ignored.Start();
+        }
+    }
+
+    internal void PromptRestart() => OnRestart(this, new RoutedEventArgs());
+
+    internal void CloseByCode()
+    {
+        _closingByCode = true;
+        _tick.Stop();
+        _ignored.Stop();
+        Close();
+    }
+
+    private void Refresh()
+    {
+        var now = DateTime.UtcNow + _skew;
+        var t = ReminderText.Build(_status, now, _language, TimeZoneInfo.Local);
+        var ui = _status.Ui;
+        Title = t.WindowTitle;
+        AppNameText.Text = t.AppName;
+        CompanyText.Text = t.Company;
+        CompanyText.Visibility = ui.ShowCompanyName && t.Company.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PreviewBadge.Visibility = IsPreview ? Visibility.Visible : Visibility.Collapsed;
+        PreviewText.Text = UiText.Get("Label.Preview", _language);
+        TitleText.Text = t.Title;
+        MessageText.Text = t.Message;
+        UptimeLabel.Text = UiText.Get("Label.Uptime", _language);
+        UptimeValue.Text = t.Uptime;
+        DeadlineLabel.Text = UiText.Get("Label.Deadline", _language);
+        DeadlineValue.Text = t.Deadline;
+        SnoozesLabel.Text = UiText.Get("Label.Snoozes", _language);
+        SnoozesValue.Text = t.Snoozes;
+        UptimeCell.Visibility = ui.ShowUptime ? Visibility.Visible : Visibility.Collapsed;
+        DeadlineCell.Visibility = ui.ShowDeadline ? Visibility.Visible : Visibility.Collapsed;
+        SnoozeCell.Visibility = ui.ShowRemainingSnoozes && _status.CanSnooze ? Visibility.Visible : Visibility.Collapsed;
+        Progress.Value = t.Progress;
+        Progress.Visibility = ui.ShowProgressBar ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(Progress, $"{UiText.Get("Label.Uptime", _language)}: {t.Progress:0}%");
+        NoteText.Text = t.Note;
+        NoteText.Visibility = t.Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FooterText.Text = t.Footer;
+        FooterText.Visibility = t.Footer.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        CountdownPanel.Visibility = t.Countdown is null ? Visibility.Collapsed : Visibility.Visible;
+        CountdownLabel.Text = UiText.Get("Label.Countdown", _language);
+        CountdownText.Text = t.Countdown ?? "";
+        if (t.CountdownSpoken is not null && t.CountdownSpoken != _lastSpoken && t.Countdown is not null)
+        {
+            // Screen readers hear the countdown once per minute, not every second.
+            _lastSpoken = t.CountdownSpoken;
+            AutomationProperties.SetName(CountdownText, $"{CountdownLabel.Text} {t.CountdownSpoken}");
+            UIElementAutomationPeer.FromElement(CountdownText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
+
+        RestartButton.Content = t.RestartLabel;
+        RestartButton.Visibility = _status.CanRestartNow ? Visibility.Visible : Visibility.Collapsed;
+        SnoozeButton.Content = t.SnoozeLabel;
+        SnoozeButton.Visibility = _status.CanSnooze ? Visibility.Visible : Visibility.Collapsed;
+        ScheduleButton.Content = t.ScheduleLabel;
+        ScheduleButton.Visibility = _status.CanSchedule ? Visibility.Visible : Visibility.Collapsed;
+        SupportButton.Content = t.SupportLabel;
+        SupportButton.Visibility = ui.ShowSupportLink && (IsHttps(ui.SupportUrl) || ui.SupportEmail.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(RestartButton, UiText.Get("Confirm.Text", _language));
+    }
+
+    private void ApplyStageWindowRules()
+    {
+        var final = CurrentStage == Stage.FinalCountdown;
+        var visibility = _status.Ui.FinalCountdownVisibility;
+        Topmost = final && visibility == "AlwaysVisible";
+        ResizeMode = final && visibility == "AlwaysVisible" ? ResizeMode.NoResize : ResizeMode.CanMinimize;
+        if (final && _status.Ui.UiAutoRestore && WindowState == WindowState.Minimized && visibility != "AllowMinimize")
+        {
+            WindowState = WindowState.Normal;
+        }
+    }
+
+    private void LoadImages(UiPolicyDto ui)
+    {
+        Logo.Source = LoadImage(ui.LogoFile) ?? new BitmapImage(new Uri("pack://application:,,,/Assets/app-icon-256.png"));
+        var banner = LoadImage(ui.BannerFile);
+        Banner.Source = banner;
+        Banner.Visibility = banner is null ? Visibility.Collapsed : Visibility.Visible;
+        var icon = LoadImage(ui.IconFile);
+        if (icon is not null)
+        {
+            Icon = icon;
+        }
+    }
+
+    /// <summary>Loads a validated cache image fully into memory so the file is not kept open.</summary>
+    internal static BitmapImage? LoadImage(string? path)
+    {
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            image.UriSource = new Uri(path);
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or FileFormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Places the window on the monitor that has the mouse pointer, honoring the DialogPosition policy.</summary>
+    private void PlaceOnScreen()
+    {
+        var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
+        var source = PresentationSource.FromVisual(this);
+        var m = source?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        var area = screen.WorkingArea;
+        var topLeft = m.Transform(new Point(area.Left, area.Top));
+        var bottomRight = m.Transform(new Point(area.Right, area.Bottom));
+        const double margin = 16;
+        switch (_status.Ui.DialogPosition)
+        {
+            case "BottomRight":
+                Left = bottomRight.X - ActualWidth - margin;
+                Top = bottomRight.Y - ActualHeight - margin;
+                break;
+            case "TopRight":
+                Left = bottomRight.X - ActualWidth - margin;
+                Top = topLeft.Y + margin;
+                break;
+            default:
+                Left = topLeft.X + ((bottomRight.X - topLeft.X - ActualWidth) / 2);
+                Top = topLeft.Y + ((bottomRight.Y - topLeft.Y - ActualHeight) / 2);
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------- buttons
+
+    private async void OnSnooze(object sender, RoutedEventArgs e)
+    {
+        _interacted = true;
+        var options = _status.SnoozeOptionsMinutes;
+        if (options.Count > 1)
+        {
+            ShowChoice(UiText.Get("Snooze.Choose", _language), "", options.Select(m => (UiText.SnoozeOption(m, _language), (Func<Task>)(() => DoSnooze(m)))).ToList(), confirm: false);
+            return;
+        }
+
+        await DoSnooze(null);
+    }
+
+    private async Task DoSnooze(int? minutes)
+    {
+        var (ok, message) = await Run(() => _actions.SnoozeAsync(minutes));
+        if (ok && !IsPreview)
+        {
+            CloseByCode();
+        }
+        else
+        {
+            ShowResult(message);
+        }
+    }
+
+    private void OnSchedule(object sender, RoutedEventArgs e)
+    {
+        _interacted = true;
+        var now = DateTime.UtcNow + _skew;
+        var slots = ScheduleSlots(now, _status.DeadlineUtc, TimeZoneInfo.Local);
+        ShowChoice(UiText.Get("Schedule.Title", _language), UiText.Get("Schedule.Text", _language),
+            slots.Select(s => (UiText.DateTimeShort(s, _language, TimeZoneInfo.Local), (Func<Task>)(() => DoSchedule(s)))).ToList(), confirm: false);
+    }
+
+    private async Task DoSchedule(DateTime utc)
+    {
+        var (ok, message) = await Run(() => _actions.ScheduleAsync(utc));
+        HideChoice();
+        ShowResult(message);
+        if (ok && !IsPreview)
+        {
+            _ = CloseLater();
+        }
+    }
+
+    private async void OnRestart(object sender, RoutedEventArgs e)
+    {
+        _interacted = true;
+        if (_status.Ui.ConfirmRestartNow && !_choiceIsConfirm)
+        {
+            ShowChoice(UiText.Get("Confirm.Title", _language), UiText.Get("Confirm.Text", _language),
+                [(UiText.Get("Button.RestartNow", _language), DoRestart), (UiText.Get("Button.Cancel", _language), () => { HideChoice(); return Task.CompletedTask; })],
+                confirm: true);
+            return;
+        }
+
+        await DoRestart();
+    }
+
+    private async Task DoRestart()
+    {
+        HideChoice();
+        var (_, message) = await Run(_actions.RestartNowAsync);
+        ShowResult(message);
+    }
+
+    private void OnSupport(object sender, RoutedEventArgs e)
+    {
+        _interacted = true;
+        _actions.OpenSupport();
+    }
+
+    private async Task<(bool, string)> Run(Func<Task<(bool Ok, string Message)>> action)
+    {
+        SetButtons(false);
+        try
+        {
+            return await action();
+        }
+        finally
+        {
+            SetButtons(true);
+        }
+    }
+
+    private void SetButtons(bool enabled)
+    {
+        foreach (var b in new[] { RestartButton, SnoozeButton, ScheduleButton })
+        {
+            b.IsEnabled = enabled;
+        }
+
+        foreach (var b in ChoiceButtons.Children.OfType<Button>())
+        {
+            b.IsEnabled = enabled;
+        }
+    }
+
+    private void ShowChoice(string title, string text, IReadOnlyList<(string Label, Func<Task> Action)> options, bool confirm)
+    {
+        _choiceIsConfirm = confirm;
+        ChoiceTitle.Text = title;
+        ChoiceText.Text = text;
+        ChoiceText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ChoiceButtons.Children.Clear();
+        var first = true;
+        foreach (var (label, action) in options)
+        {
+            var button = new Button { Content = label, Margin = new Thickness(8, 4, 0, 4) };
+            if (confirm && first)
+            {
+                button.Style = (Style)FindResource("AccentButton");
+                button.Margin = new Thickness(8, 4, 0, 4);
+            }
+
+            button.Click += async (_, _) => await action();
+            ChoiceButtons.Children.Add(button);
+            first = false;
+        }
+
+        ChoicePanel.Visibility = Visibility.Visible;
+        (ChoiceButtons.Children.Count > 0 ? ChoiceButtons.Children[0] as UIElement : null)?.Focus();
+    }
+
+    private void HideChoice()
+    {
+        _choiceIsConfirm = false;
+        ChoicePanel.Visibility = Visibility.Collapsed;
+        ChoiceButtons.Children.Clear();
+    }
+
+    private void ShowResult(string message)
+    {
+        ResultText.Text = message;
+        ResultText.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UIElementAutomationPeer.FromElement(ResultText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private async Task CloseLater()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        if (IsVisible)
+        {
+            CloseByCode();
+        }
+    }
+
+    /// <summary>Restart time options: half-hour marks from 15 minutes ahead, 1, 2, 4 and 8 hours ahead and tomorrow morning, all before
+    /// the deadline (or the countdown start when it is known).</summary>
+    internal static IReadOnlyList<DateTime> ScheduleSlots(DateTime nowUtc, DateTime? deadlineUtc, TimeZoneInfo zone)
+    {
+        var first = nowUtc.AddMinutes(15);
+        first = new DateTime(first.Year, first.Month, first.Day, first.Hour, first.Minute >= 30 ? 30 : 0, 0, DateTimeKind.Utc).AddMinutes(30);
+        var candidates = new List<DateTime> { first, first.AddHours(1), first.AddHours(2), first.AddHours(4), first.AddHours(8) };
+        var local = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, zone).Date.AddDays(1).AddHours(8);
+        candidates.Add(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone));
+        return candidates
+            .Where(c => deadlineUtc is null || c <= deadlineUtc.Value)
+            .Distinct()
+            .OrderBy(c => c)
+            .Take(6)
+            .ToList();
+    }
+
+    // ---------------------------------------------------------------- closing and keyboard
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        _interacted = true;
+        if (e.Key == Key.Escape)
+        {
+            if (ChoicePanel.Visibility == Visibility.Visible)
+            {
+                HideChoice();
+            }
+            else
+            {
+                Close();
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_closingByCode || IsPreview)
+        {
+            return;
+        }
+
+        var final = CurrentStage == Stage.FinalCountdown;
+        if (final && _status.Ui.FinalCountdownVisibility is "AlwaysVisible" or "AllowMinimize")
+        {
+            // The final countdown stays visible; minimizing is allowed only by policy.
+            e.Cancel = true;
+            if (_status.Ui.FinalCountdownVisibility == "AllowMinimize")
+            {
+                WindowState = WindowState.Minimized;
+            }
+
+            return;
+        }
+
+        if (_status.Ui.WindowCloseBehavior == "MinimizeToTray")
+        {
+            e.Cancel = true;
+            Hide();
+        }
+
+        _tick.Stop();
+        _ignored.Stop();
+        _actions.ReportClosed();
+    }
+
+    private void OnIgnoredTimeout()
+    {
+        _ignored.Stop();
+        if (_interacted || IsPreview || CurrentStage == Stage.FinalCountdown)
+        {
+            return;
+        }
+
+        _actions.ReportIgnored();
+        CloseByCode();
+    }
+
+    private static bool IsHttps(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
+
+    internal FrameworkElement ContentRoot => RootGrid;
+
+    internal IntPtr Handle => new WindowInteropHelper(this).Handle;
+}

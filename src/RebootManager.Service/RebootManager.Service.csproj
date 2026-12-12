@@ -17,6 +17,9 @@
     <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\RegistryPolicySource.cs" Link="Shared\RegistryPolicySource.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\RebootManager.Core\RebootManager.Core.csproj" />
     <ProjectReference Include="..\RebootManager.IPC\RebootManager.IPC.csproj" />
   </ItemGroup>

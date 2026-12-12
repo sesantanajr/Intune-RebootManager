@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RebootManager.Core/RebootManager.Core.csproj" />
+    <Project Path="src/RebootManager.Diagnostics/RebootManager.Diagnostics.csproj" />
+    <Project Path="src/RebootManager.IPC/RebootManager.IPC.csproj" />
+    <Project Path="src/RebootManager.Service/RebootManager.Service.csproj" />
+    <Project Path="src/RebootManager.UI/RebootManager.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RebootManager.Core.Tests/RebootManager.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -12,6 +12,7 @@ using RebootManager.Core.Policy;
 using RebootManager.Core.State;
 using RebootManager.IPC;
 using RebootManager.Service.Platform;
+using RebootManager.Shared;
 
 namespace RebootManager.Service;
 
