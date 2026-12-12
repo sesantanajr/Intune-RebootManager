@@ -130,6 +130,11 @@ public sealed class PipeServer(
         {
             log($"IPC connection from {who?.ToString() ?? "unknown client"} closed ({requestId}): {ex.GetType().Name} {ex.Message}", false);
         }
+        catch (Exception ex)
+        {
+            // Unexpected: keep the service alive, but make it visible (the client only sees a closed pipe).
+            log($"IPC connection from {who?.ToString() ?? "unknown client"} failed ({requestId}): {ex.GetType().Name} {ex.Message}", true);
+        }
     }
 
     private static ClientIdentity Identify(NamedPipeServerStream pipe)
@@ -140,18 +145,26 @@ public sealed class PipeServer(
             session = 0;
         }
 
-        string sid = "", name = "";
-        bool system = false, admin = false, interactive = false;
-        pipe.RunAsClient(() =>
+        // Only take the token while impersonating. The client allows Identification level only, so anything that needs the
+        // client's rights (LSA name lookup, file or registry access) fails with ERROR_BAD_IMPERSONATION_LEVEL inside RunAsClient.
+        WindowsIdentity? captured = null;
+        pipe.RunAsClient(() => captured = WindowsIdentity.GetCurrent(TokenAccessLevels.Query));
+        using var id = captured ?? throw new UnauthorizedAccessException("Client token not available.");
+        var sid = id.User?.Value ?? "";
+        string name;
+        try
         {
-            using var id = WindowsIdentity.GetCurrent(TokenAccessLevels.Query);
-            sid = id.User?.Value ?? "";
             name = id.Name;
-            system = id.IsSystem;
-            admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
-            var interactiveSid = new SecurityIdentifier(WellKnownSidType.InteractiveSid, null);
-            interactive = id.Groups?.Any(g => g.Equals(interactiveSid)) == true;
-        });
+        }
+        catch (SystemException)
+        {
+            name = sid;
+        }
+
+        var system = id.IsSystem;
+        var admin = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+        var interactiveSid = new SecurityIdentifier(WellKnownSidType.InteractiveSid, null);
+        var interactive = id.Groups?.Any(g => g.Equals(interactiveSid)) == true;
         return new ClientIdentity((int)pid, (int)session, sid, name, system, admin, interactive);
     }
 }
