@@ -741,4 +741,45 @@ public class EngineTests
         m.RunUntil(x => x.Restart is not null, 50 * H);
         Assert.InRange(m.UptimeHours, 167.99, 168.01);
     }
+
+    [Fact]
+    public void Locked_sessions_defer_only_when_the_policy_says_so()
+    {
+        var locked = new List<SessionInfo> { new(1, "alice", true, false, true, true) };
+        var ctx = new EvaluationContext { UtcNow = TestMachine.Start, BiasedMs = 1, UnbiasedMs = 1, Sessions = locked };
+        var defer = TestMachine.Enforce(x => x with { LockedSessionBehavior = LockedSessionBehavior.DeferWhileLocked });
+        var keep = TestMachine.Enforce(x => x with { LockedSessionBehavior = LockedSessionBehavior.ContinueCountdown });
+        Assert.Contains("SessionLocked", ExceptionEvaluator.Active(defer, ctx));
+        Assert.DoesNotContain("SessionLocked", ExceptionEvaluator.Active(keep, ctx));
+
+        var oneUnlocked = ctx with { Sessions = [.. locked, new SessionInfo(2, "bob", false, true, false, true)] };
+        Assert.DoesNotContain("SessionLocked", ExceptionEvaluator.Active(defer, oneUnlocked));
+    }
+
+    [Fact]
+    public void Scheduling_is_offered_only_when_allowed_by_policy()
+    {
+        var allowed = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
+        Assert.True(allowed.Eval().CanSchedule);
+
+        var denied = new TestMachine(TestMachine.Enforce(x => x with { AllowUserScheduledRestart = false }), TimeSpan.FromHours(121));
+        Assert.False(denied.Eval().CanSchedule);
+        var r = denied.Engine.ScheduleRestart(denied.Policy, denied.Ctx, denied.Now.AddHours(2), "alice");
+        Assert.False(r.Accepted);
+    }
+
+    [Fact]
+    public void Restart_installs_pending_updates_only_when_coordination_is_enabled()
+    {
+        var pending = new PendingRestartInfo(true, ["WindowsUpdate"], []);
+        var on = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121)) { Pending = pending };
+        on.Eval();
+        var a = on.Engine.RestartNow(on.Policy, on.Ctx, "alice");
+        Assert.True(a.Decision.Restart!.InstallUpdates);
+
+        var off = new TestMachine(TestMachine.Enforce(x => x with { CoordinateRestartRequests = false }), TimeSpan.FromHours(121)) { Pending = pending };
+        off.Eval();
+        var b = off.Engine.RestartNow(off.Policy, off.Ctx, "alice");
+        Assert.False(b.Decision.Restart!.InstallUpdates);
+    }
 }

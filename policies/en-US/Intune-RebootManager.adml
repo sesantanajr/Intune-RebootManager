@@ -134,7 +134,7 @@ Registry (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 
 Example: BootValidationMode=0
 
-Dependencies: Accept Full Shutdown and Accept Hybrid Shutdown, when configured, override this mode.
+Dependencies: Combined with Accept Hybrid Shutdown (OR): a Fast Startup boot counts when this mode is Restart or any shutdown OR Accept Hybrid Shutdown is enabled. A full shutdown (Fast Startup off) counts when Accept Full Shutdown is enabled (default).
 
 Operational impact: Accepting Fast Startup lets users satisfy the policy with Shut down, but pending updates and driver resets may not be applied.
 

@@ -172,7 +172,7 @@ Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 
 Exemplo: BootValidationMode=0
 
-Dependências: Aceitar Desligamento Completo e Aceitar Desligamento Híbrido, quando configuradas, prevalecem sobre este modo.
+Dependências: Combinada com Aceitar Desligamento Híbrido (OU): um boot com Fast Startup conta quando este modo é Reinicialização ou qualquer desligamento OU Aceitar Desligamento Híbrido está habilitada. Um desligamento completo (Fast Startup desligado) conta quando Aceitar Desligamento Completo está habilitada (padrão).
 
 Impacto operacional: Aceitar o Fast Startup permite cumprir a política com Desligar, mas atualizações pendentes e reinício de drivers podem não ser aplicados.
 

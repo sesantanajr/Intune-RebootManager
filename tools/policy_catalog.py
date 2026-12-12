@@ -140,9 +140,9 @@ elements("BootValidationMode", "Cat_General",
                ("Mode:", "Modo:"))],
          impact=("Accepting Fast Startup lets users satisfy the policy with Shut down, but pending updates and driver resets may not be applied.",
                  "Aceitar o Fast Startup permite cumprir a política com Desligar, mas atualizações pendentes e reinício de drivers podem não ser aplicados."),
-         deps=("Accept Full Shutdown and Accept Hybrid Shutdown, when configured, override this mode.",
-               "Aceitar Desligamento Completo e Aceitar Desligamento Híbrido, quando configuradas, prevalecem sobre este modo."),
-         consumer="PolicySettings.BootValidationMode -> BootClassifier.IsAccepted")
+         deps=("Combined with Accept Hybrid Shutdown (OR): a Fast Startup boot counts when this mode is Restart or any shutdown OR Accept Hybrid Shutdown is enabled. A full shutdown (Fast Startup off) counts when Accept Full Shutdown is enabled (default).",
+               "Combinada com Aceitar Desligamento Híbrido (OU): um boot com Fast Startup conta quando este modo é Reinicialização ou qualquer desligamento OU Aceitar Desligamento Híbrido está habilitada. Um desligamento completo (Fast Startup desligado) conta quando Aceitar Desligamento Completo está habilitada (padrão)."),
+         consumer="PolicySettings.BootValidationMode -> BootTracker.HybridAccepted")
 
 # ---------------------------------------------------------------- Uptime Management
 elements("MaximumUptime", "Cat_Uptime",
@@ -177,7 +177,7 @@ boolean("AcceptFullShutdown", "Cat_Uptime", "AcceptFullShutdown", 1,
          "Define se um desligamento completo seguido de boot a frio satisfaz a política, além da reinicialização. O tipo do desligamento anterior é lido do evento 1074 do User32. Quando o tipo não pode ser determinado, o boot é aceito para evitar uma reinicialização forçada indevida, e a decisão é registrada."),
         ("A cold boot after a full shutdown starts a new cycle.", "Um boot a frio após desligamento completo inicia um novo ciclo."),
         ("Only a restart starts a new cycle; uptime keeps accumulating across a shutdown.", "Somente a reinicialização inicia um novo ciclo; o uptime continua acumulando após um desligamento."),
-        consumer="PolicySettings.AcceptFullShutdown -> BootClassifier.IsAccepted")
+        consumer="PolicySettings.AcceptFullShutdown -> BootTracker.IsAccepted")
 
 boolean("AcceptHybridShutdown", "Cat_Uptime", "AcceptHybridShutdown", 0,
         ("Accept Hybrid Shutdown", "Aceitar Desligamento Híbrido"),
@@ -186,7 +186,7 @@ boolean("AcceptHybridShutdown", "Cat_Uptime", "AcceptHybridShutdown", 0,
         ("A hybrid boot starts a new cycle.", "Um boot híbrido inicia um novo ciclo."),
         ("A hybrid boot does not start a new cycle.", "Um boot híbrido não inicia um novo ciclo."),
         impact=("Leave disabled when the goal is to apply updates and reset the kernel.", "Mantenha desabilitada quando o objetivo é aplicar atualizações e reiniciar o kernel."),
-        consumer="PolicySettings.AcceptHybridShutdown -> BootClassifier.IsAccepted")
+        consumer="PolicySettings.AcceptHybridShutdown -> BootTracker.IsAccepted")
 
 elements("FirstInstallationGracePeriod", "Cat_Uptime",
          ("Configure First Installation Grace Period", "Configurar a Carência da Primeira Instalação"),
