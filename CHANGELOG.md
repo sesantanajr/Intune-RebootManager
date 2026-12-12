@@ -5,6 +5,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Release assets reduced to four files: `x64-Intel-AMD.intunewin`, `ARM64.intunewin`, one `Intune-files.zip` (ADMX/ADML,
+  detection, compliance and remediation scripts in folders, with a README) and `SHA256SUMS.txt`. The per-architecture
+  script copies, the loose scripts and the raw package zips are gone. Release 1.0.0 was republished this way with the same
+  `.intunewin` files (SHA-256 unchanged).
+
 ### Documentation
 
 - Deployment guide, step 3: Win32 app screenshots from a real upload of the 1.0.0 arm64 package (no assignment).

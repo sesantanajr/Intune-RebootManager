@@ -22,23 +22,17 @@ The values below are the **Balanced** reference profile, which restarts the devi
 ## Before you start
 
 1. Download the files of [release 1.0.0](https://github.com/sesantanajr/Intune-RebootManager/releases/tag/v1.0.0)
-   (direct links below). The `.intunewin` was built in GitHub Actions with the Microsoft Win32 Content Prep Tool, downloaded
+   (four files, direct links below). The `.intunewin` was built in GitHub Actions with the Microsoft Win32 Content Prep Tool, downloaded
    from Microsoft during the build and checked for a valid Microsoft signature; the tool is not part of this repository.
 
-   | File | Use |
+   | File | What it is |
    |---|---|
-   | [Intune-RebootManager.admx](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager.admx) | ADMX, step 1 |
-   | [Intune-RebootManager.adml](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager.adml) | ADML en-US, step 1 |
-   | [Intune-RebootManager-1.0.0-win-x64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-win-x64.intunewin) | Win32 app, x64 devices, step 3 |
-   | [Intune-RebootManager-1.0.0-win-arm64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-win-arm64.intunewin) | Win32 app, Arm64 devices, step 3 |
-   | [Detect-win-x64.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-win-x64.ps1) | Detection script of the Win32 app, step 3 |
-   | [Discovery-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Discovery-RebootCompliance.ps1) | Custom compliance discovery script, step 4 |
-   | [RebootCompliance.json](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/RebootCompliance.json) | Custom compliance rules, step 4 |
-   | [Detect-RebootManagerHealth.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-RebootManagerHealth.ps1) | Remediation: agent health, detection, step 5 |
-   | [Remediate-RebootManagerHealth.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Remediate-RebootManagerHealth.ps1) | Remediation: agent health, remediation, step 5 |
-   | [Detect-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-RebootCompliance.ps1) | Remediation: uptime, detection, step 5 |
-   | [Remediate-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Remediate-RebootCompliance.ps1) | Remediation: uptime, remediation, step 5 |
-   | [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 of every file |
+   | [Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin) | Win32 app for **Intel and AMD** devices (x64, also called amd64): almost every PC. Step 3 |
+   | [Intune-RebootManager-1.0.0-ARM64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-ARM64.intunewin) | Win32 app for **Arm** devices (Snapdragon). Step 3 |
+   | [Intune-RebootManager-1.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-Intune-files.zip) | Everything else, the same for both: `ADMX` (step 1), `Win32-app\Detect.ps1` (step 3), `Compliance` (step 4), `Remediations` (step 5) and a `README.txt` |
+   | [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 of the three files above |
+
+   Download one `.intunewin` (or both, if you have Arm devices) and the zip, then extract the zip.
 
 2. You need the Intune Administrator role (or a custom role that can manage configuration, apps and compliance).
 3. Remediations need Windows license verification to be enabled in the tenant (step 5).
@@ -123,10 +117,10 @@ are in [Reference profiles](Reference-Profiles).
 ![Select app type: Windows app (Win32)](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/19-win32-app-type.png)
 
 **App information**: select **Select app package file** and choose the `.intunewin` of the device architecture
-(`Intune-RebootManager-1.0.0-win-x64.intunewin` or `-win-arm64`). Intune reads the setup file (`Install.ps1`) and the size.
+(`Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin` or `Intune-RebootManager-1.0.0-ARM64.intunewin`). Intune reads the setup file (`Install.ps1`) and the size.
 The screenshots use the arm64 package.
 
-![App package file: Intune-RebootManager-1.0.0-win-arm64.intunewin](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/20-win32-package-file.png)
+![App package file: the ARM64 .intunewin](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/20-win32-package-file.png)
 
 Fill in the name, description, publisher (*Jornada 365* or your organization) and version. The information URL and the
 logo are optional; the logo is `assets/branding/app-icon-256.png`.
@@ -153,12 +147,12 @@ logo are optional; the logo is `assets/branding/app-icon-256.png`.
 ![Default return codes](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/24-win32-return-codes.png)
 
 **Requirements**: *Check operating system architecture* = **Yes**, then tick the architecture of the package
-(**x64** for the x64 package, **ARM64** for the arm64 package). Minimum operating system **Windows 10 1809**.
+(**x64** for the x64-Intel-AMD package, **ARM64** for the ARM64 package). Minimum operating system **Windows 10 1809**.
 
 ![Requirements: ARM64 and Windows 10 1809](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/25-win32-requirements.png)
 
-**Detection rules**: *Rules format* = **Use a custom detection script**, script file `Detect-win-x64.ps1` (or
-`Detect-win-arm64.ps1`) from the release. *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
+**Detection rules**: *Rules format* = **Use a custom detection script**, script file `Win32-app\Detect.ps1` from
+the Intune files zip (the same file for x64 and ARM64). *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
 signature check* = **No** unless you sign the script. The script reports "detected" only when the service and binaries
 exist and the installed version is 1.0.0 or newer.
 

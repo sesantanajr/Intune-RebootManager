@@ -25,23 +25,17 @@ referência **Balanced**, que reinicia o dispositivo automaticamente depois de 7
 ## Antes de começar
 
 1. Baixe os arquivos da [versão 1.0.0](https://github.com/sesantanajr/Intune-RebootManager/releases/tag/v1.0.0)
-   (links diretos abaixo). O `.intunewin` foi gerado no GitHub Actions com o Microsoft Win32 Content Prep Tool, baixado da
+   (quatro arquivos, links diretos abaixo). O `.intunewin` foi gerado no GitHub Actions com o Microsoft Win32 Content Prep Tool, baixado da
    Microsoft durante o build e com a assinatura da Microsoft conferida; a ferramenta não faz parte deste repositório.
 
-   | Arquivo | Uso |
+   | Arquivo | O que é |
    |---|---|
-   | [Intune-RebootManager.admx](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager.admx) | ADMX, passo 1 |
-   | [Intune-RebootManager.adml](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager.adml) | ADML en-US, passo 1 |
-   | [Intune-RebootManager-1.0.0-win-x64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-win-x64.intunewin) | App Win32, dispositivos x64, passo 3 |
-   | [Intune-RebootManager-1.0.0-win-arm64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-win-arm64.intunewin) | App Win32, dispositivos Arm64, passo 3 |
-   | [Detect-win-x64.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-win-x64.ps1) | Script de detecção do app Win32, passo 3 |
-   | [Discovery-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Discovery-RebootCompliance.ps1) | Script de descoberta da conformidade, passo 4 |
-   | [RebootCompliance.json](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/RebootCompliance.json) | Regras da conformidade, passo 4 |
-   | [Detect-RebootManagerHealth.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-RebootManagerHealth.ps1) | Correção: saúde do agente, detecção, passo 5 |
-   | [Remediate-RebootManagerHealth.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Remediate-RebootManagerHealth.ps1) | Correção: saúde do agente, correção, passo 5 |
-   | [Detect-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-RebootCompliance.ps1) | Correção: tempo ligado, detecção, passo 5 |
-   | [Remediate-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Remediate-RebootCompliance.ps1) | Correção: tempo ligado, correção, passo 5 |
-   | [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 de todos os arquivos |
+   | [Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin) | App Win32 para dispositivos **Intel e AMD** (x64, também chamado de amd64): quase todos os PCs. Passo 3 |
+   | [Intune-RebootManager-1.0.0-ARM64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-ARM64.intunewin) | App Win32 para dispositivos **Arm** (Snapdragon). Passo 3 |
+   | [Intune-RebootManager-1.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-Intune-files.zip) | Todo o resto, igual para os dois: `ADMX` (passo 1), `Win32-app\Detect.ps1` (passo 3), `Compliance` (passo 4), `Remediations` (passo 5) e um `README.txt` |
+   | [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 dos três arquivos acima |
+
+   Baixe um `.intunewin` (ou os dois, se tiver dispositivos Arm) e o zip, e extraia o zip.
 
 2. Você precisa da função Intune Administrator (ou de uma função personalizada que gerencie configuração, apps e
    conformidade).
@@ -127,10 +121,10 @@ os outros seis perfis de referência estão em [Perfis de referência](../../wik
 ![Tipo de app: Windows app (Win32)](../images/intune/19-win32-app-type.png)
 
 **App information**: selecione **Select app package file** e escolha o `.intunewin` da arquitetura dos dispositivos
-(`Intune-RebootManager-1.0.0-win-x64.intunewin` ou `-win-arm64`). O Intune lê o arquivo de instalação (`Install.ps1`) e o
+(`Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin` ou `Intune-RebootManager-1.0.0-ARM64.intunewin`). O Intune lê o arquivo de instalação (`Install.ps1`) e o
 tamanho. As capturas usam o pacote arm64.
 
-![Arquivo do pacote: Intune-RebootManager-1.0.0-win-arm64.intunewin](../images/intune/20-win32-package-file.png)
+![Arquivo do pacote: o .intunewin ARM64](../images/intune/20-win32-package-file.png)
 
 Preencha nome, descrição, publicador (*Jornada 365* ou a sua organização) e versão. A URL de informação e o logotipo são
 opcionais; o logotipo é o `assets/branding/app-icon-256.png`.
@@ -157,12 +151,12 @@ O `-ExecutionPolicy Bypass` vale só para aquele processo; o produto nunca alter
 ![Códigos de retorno padrão](../images/intune/24-win32-return-codes.png)
 
 **Requirements**: *Check operating system architecture* = **Yes** e marque a arquitetura do pacote (**x64** para o pacote
-x64, **ARM64** para o pacote arm64). Sistema mínimo **Windows 10 1809**.
+x64-Intel-AMD, **ARM64** para o pacote ARM64). Sistema mínimo **Windows 10 1809**.
 
 ![Requisitos: ARM64 e Windows 10 1809](../images/intune/25-win32-requirements.png)
 
-**Detection rules**: *Rules format* = **Use a custom detection script**, arquivo `Detect-win-x64.ps1` (ou
-`Detect-win-arm64.ps1`) da versão publicada. *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
+**Detection rules**: *Rules format* = **Use a custom detection script**, arquivo `Win32-app\Detect.ps1` do
+zip de arquivos do Intune (o mesmo para x64 e ARM64). *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
 signature check* = **No**, a menos que você assine o script. O script informa "detectado" só quando o serviço e os
 binários existem e a versão instalada é 1.0.0 ou mais nova.
 
