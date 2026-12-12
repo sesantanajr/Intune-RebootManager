@@ -72,6 +72,10 @@ is involved in preview mode.
 
 ## Quick start (Intune)
 
+**Step-by-step guide with portal screenshots: [docs/en-US/DEPLOYMENT-GUIDE.md](docs/en-US/DEPLOYMENT-GUIDE.md)**
+
+<p align="center"><img src="docs/images/intune/10-profile-review.png" width="780" alt="Intune configuration profile created from the imported ADMX (Balanced values)"></p>
+
 1. **Build**: `.\build\Build.ps1`, then `.\build\Build-IntunePackage.ps1 -IntuneWinAppUtilPath <path to IntuneWinAppUtil.exe>`
    (download the [Microsoft Win32 Content Prep Tool](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32);
    it is not included in this repository).
@@ -115,6 +119,7 @@ Profiles are in [examples/Policies](examples/Policies) (documentation, not Intun
 | [Known limitations](KNOWN_LIMITATIONS.md) | Including the en-US-only ADML limit of the Intune ADMX import |
 | [Validation](VALIDATION.md) | What was tested, how, and what was not |
 | [References](docs/REFERENCES.md) | Microsoft documentation used for each decision |
+| [Deployment guide](docs/en-US/DEPLOYMENT-GUIDE.md) | Intune step by step, with screenshots |
 | [Wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki) | Deployment, operations, troubleshooting and FAQ |
 
 ## Security

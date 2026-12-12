@@ -23,7 +23,7 @@ The current version is 1.0.0 (first release candidate, see the [changelog](https
 | Check prerequisites | [Requirements](Requirements) |
 | See how the pieces fit together | [Architecture](Architecture) |
 | Follow one restart cycle from boot to restart | [How the restart cycle works](How-the-Restart-Cycle-Works) |
-| Deploy with Intune | [Intune Win32 app](Intune-Win32-App), then [Intune ADMX import](Intune-ADMX-Import) |
+| Deploy with Intune | [Intune deployment step by step](Intune-Deployment-Step-by-Step) (with screenshots), or the detailed pages [Intune Win32 app](Intune-Win32-App) and [Intune ADMX import](Intune-ADMX-Import) |
 | Deploy policies with Group Policy | [Group Policy deployment](Group-Policy-Deployment) |
 | Pick a starting configuration | [Reference profiles](Reference-Profiles) and [Rollout strategy](Rollout-Strategy) |
 | Look up a setting | [Policy reference](Policy-Reference) and [Registry reference](Registry-Reference) |
