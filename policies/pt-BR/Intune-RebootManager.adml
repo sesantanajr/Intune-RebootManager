@@ -5,7 +5,7 @@
   <description>Políticas de gerenciamento de reinicialização do Intune-RebootManager.</description>
   <resources>
     <stringTable>
-      <string id="SUPPORTED_RebootManager_1_0">Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+      <string id="SUPPORTED_RebootManager_1_0">Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="Cat_Jornada365">Jornada 365</string>
       <string id="Cat_RebootManager">Intune Reboot Manager</string>
       <string id="Cat_General">Configurações Gerais</string>
@@ -39,7 +39,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Desabilitar é a parada de emergência para toda a frota.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableAuditMode">Habilitar o Modo de Auditoria</string>
       <string id="EnableAuditMode_Help">Chave de segurança para pilotos. No modo de auditoria o motor calcula todos os prazos e grava logs, eventos e o status de conformidade, mas nunca exibe notificações e nunca reinicia o dispositivo. O modo de auditoria prevalece sobre todas as outras configurações de imposição.
 
@@ -58,7 +58,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Uma instalação nova começa em auditoria. Desabilite explicitamente para sair da fase piloto.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ManagementMode">Selecionar o Modo de Gerenciamento</string>
       <string id="ManagementMode_Help">Seleciona o que a solução pode fazer quando um dispositivo ultrapassa os limites. A reinicialização automática exige três condições ao mesmo tempo: Modo de Gerenciamento = Enforce, Habilitar Reinicialização Obrigatória = Habilitada e Modo de Auditoria = Desabilitado. Essa trava impede que uma única configuração errada reinicie a frota.
 
@@ -77,7 +77,7 @@ Dependências: O Modo de Auditoria precisa estar desabilitado; Habilitar Reinici
 
 Impacto operacional: Enforce sem Habilitar Reinicialização Obrigatória se comporta como Somente notificar e o diagnóstico informa a inconsistência.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ManagementMode_AuditOnly">Somente auditoria (logs, sem notificações)</string>
       <string id="ManagementMode_NotifyOnly">Somente notificar (sem reinicialização automática)</string>
       <string id="ManagementMode_Enforce">Impor (reiniciar no prazo)</string>
@@ -99,7 +99,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Valores menores só aumentam a precisão dos registros; os prazos já são agendados com exatidão.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ApplicationLanguage">Configurar o Idioma da Aplicação</string>
       <string id="ApplicationLanguage_Help">Idioma dos textos internos da janela e das notificações. As mensagens personalizadas são exibidas exatamente como configuradas.
 
@@ -116,7 +116,7 @@ Exemplo: Language=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="Language_Auto">Automático (idioma de exibição do usuário)</string>
       <string id="Language_EnUs">Inglês (Estados Unidos)</string>
       <string id="Language_PtBr">Português (Brasil)</string>
@@ -138,7 +138,7 @@ Dependências: Combinada com Aceitar Desligamento Híbrido (OU): um boot com Fas
 
 Impacto operacional: Aceitar o Fast Startup permite cumprir a política com Desligar, mas atualizações pendentes e reinício de drivers podem não ser aplicados.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="BootValidationMode_FullBootOnly">Somente boot completo (nova sessão de kernel)</string>
       <string id="BootValidationMode_RestartOrFullShutdown">Reinicialização ou desligamento completo (igual ao boot completo)</string>
       <string id="BootValidationMode_RestartOrShutdown">Reinicialização ou qualquer desligamento, inclusive Fast Startup</string>
@@ -160,7 +160,7 @@ Dependências: Precisa ser maior que o Limite do Aviso Inicial.
 
 Impacto operacional: 168 horas = 7 dias.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="InitialWarningThreshold">Configurar o Limite do Aviso Inicial</string>
       <string id="InitialWarningThreshold_Help">Uptime, em horas, a partir do qual a primeira notificação é exibida e os adiamentos ficam disponíveis.
 
@@ -177,7 +177,7 @@ Exemplo: WarningThresholdHours=120
 
 Dependências: Precisa ser menor que o Uptime Máximo.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="UptimeCalculation">Configurar o Cálculo do Uptime</string>
       <string id="UptimeCalculation_Help">Define se o tempo em suspensão ou hibernação conta como uptime. IncludeSleep usa o mesmo relógio do Gerenciador de Tarefas (GetTickCount64). ExcludeSleep conta apenas o tempo em que o dispositivo esteve em execução (QueryUnbiasedInterruptTime); os prazos exibidos passam a ser estimativas, pois se movem quando o dispositivo suspende.
 
@@ -194,7 +194,7 @@ Exemplo: UptimeCalculation=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="UptimeCalculation_IncludeSleep">Incluir suspensão e hibernação</string>
       <string id="UptimeCalculation_ExcludeSleep">Contar só o tempo em execução</string>
       <string id="AcceptFullShutdown">Aceitar Desligamento Completo</string>
@@ -213,7 +213,7 @@ Exemplo: AcceptFullShutdown=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="AcceptHybridShutdown">Aceitar Desligamento Híbrido</string>
       <string id="AcceptHybridShutdown_Help">Define se um boot híbrido (Fast Startup) satisfaz a política. O boot híbrido retoma uma sessão de kernel hibernada, então o uptime do Windows não é zerado. A solução o detecta pelo evento 27 do Microsoft-Windows-Kernel-Boot (tipo de boot 0x1). O Fast Startup nunca é alterado pela solução.
 
@@ -232,7 +232,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Mantenha desabilitada quando o objetivo é aplicar atualizações e reiniciar o kernel.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="FirstInstallationGracePeriod">Configurar a Carência da Primeira Instalação</string>
       <string id="FirstInstallationGracePeriod_Help">Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada.
 
@@ -249,7 +249,7 @@ Exemplo: FirstInstallGraceHours=24
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableMandatoryRestart">Habilitar Reinicialização Obrigatória</string>
       <string id="EnableMandatoryRestart_Help">Reconhecimento explícito de que os dispositivos podem ser reiniciados automaticamente quando o prazo vencer. Só tem efeito quando o Modo de Gerenciamento é Enforce e o modo de auditoria está desabilitado.
 
@@ -268,7 +268,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Usuários podem perder trabalho não salvo se Forçar Aplicativos Após a Contagem estiver selecionado.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartDeadline">Configurar o Prazo da Reinicialização</string>
       <string id="RestartDeadline_Help">Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso.
 
@@ -285,7 +285,7 @@ Exemplo: MinimumNoticeHours=4
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="FinalCountdown">Configurar a Contagem Regressiva Final</string>
       <string id="FinalCountdown_Help">Duração da contagem regressiva final exibida antes da reinicialização automática.
 
@@ -302,7 +302,7 @@ Exemplo: FinalCountdownMinutes=15
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartBehavior">Configurar o Comportamento da Reinicialização</string>
       <string id="RestartBehavior_Help">Como a reinicialização é solicitada ao final da contagem (InitiateShutdownW). Graceful solicita uma vez e permite que aplicativos com trabalho não salvo bloqueiem. Mandatory solicita da mesma forma, mas tenta de novo após o intervalo até o limite de tentativas. Forçar Aplicativos Após a Contagem fecha aplicativos mesmo com trabalho não salvo (SHUTDOWN_FORCE_OTHERS) e precisa ser escolhido explicitamente.
 
@@ -321,7 +321,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Forçar Aplicativos Após a Contagem pode descartar documentos não salvos.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartBehavior_Graceful">Graceful (uma tentativa, apps podem bloquear)</string>
       <string id="RestartBehavior_Mandatory">Mandatory (novas tentativas, apps podem bloquear)</string>
       <string id="RestartBehavior_ForceAppsAfterCountdown">Forçar apps após a contagem (risco de perda de dados)</string>
@@ -341,7 +341,7 @@ Exemplo: NoUserBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NoUserBehavior_RestartAtDeadline">Reiniciar no prazo</string>
       <string id="NoUserBehavior_WaitForUser">Aguardar uma sessão de usuário</string>
       <string id="OverdueDeviceBehavior">Configurar o Comportamento de Dispositivo Vencido</string>
@@ -360,7 +360,7 @@ Exemplo: OverdueBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="OverdueBehavior_GraceThenCountdown">Aviso mínimo com adiamentos restantes</string>
       <string id="OverdueBehavior_FinalCountdownAfterGrace">Contagem final após a carência</string>
       <string id="PostResumeGracePeriod">Configurar a Carência Pós-Retorno</string>
@@ -379,7 +379,7 @@ Exemplo: PostResumeGraceMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="PostLogonGracePeriod">Configurar a Carência Pós-Logon</string>
       <string id="PostLogonGracePeriod_Help">Tempo mínimo após o logon de um usuário antes que uma contagem possa terminar em reinicialização. O dispositivo nunca é reiniciado logo após o primeiro logon sem aviso.
 
@@ -396,7 +396,7 @@ Exemplo: PostLogonGraceMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartRetryLimit">Configurar o Limite de Tentativas de Reinicialização</string>
       <string id="RestartRetryLimit_Help">Número máximo de tentativas automáticas de reinicialização em um ciclo quando a reinicialização solicitada não ocorre (por exemplo, um aplicativo a bloqueou). Após o limite o dispositivo fica em RestartPending com notificações críticas e a falha é reportada.
 
@@ -413,7 +413,7 @@ Exemplo: RestartRetryLimit=3
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartFailureCooldown">Configurar o Intervalo Após Falha de Reinicialização</string>
       <string id="RestartFailureCooldown_Help">Tempo de espera após uma tentativa de reinicialização que não ocorreu antes de uma nova contagem.
 
@@ -430,7 +430,7 @@ Exemplo: RestartRetryCooldownMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableSnooze">Habilitar Adiamento</string>
       <string id="EnableSnooze_Help">Permite que o usuário adie a reinicialização pelo botão Lembrar mais tarde.
 
@@ -447,7 +447,7 @@ Exemplo: SnoozeEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SnoozeStrategy">Configurar a Estratégia de Adiamento</string>
       <string id="SnoozeStrategy_Help">Progressive usa a sequência na ordem (cada adiamento menor). Fixed usa sempre o primeiro valor da sequência até o Máximo de Adiamentos. DeadlineOnly usa o primeiro valor sem limite de quantidade até o prazo absoluto. NoSnooze exibe só notificações e a contagem final. AuditOnly força o modo de auditoria.
 
@@ -466,7 +466,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Nenhuma estratégia permite adiamentos infinitos: o prazo absoluto sempre se aplica.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SnoozeStrategy_Progressive">Progressivo</string>
       <string id="SnoozeStrategy_Fixed">Fixo</string>
       <string id="SnoozeStrategy_DeadlineOnly">Até o prazo</string>
@@ -489,9 +489,9 @@ Exemplo: SnoozeSequence=&quot;480,240,120,60,30&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="MaximumSnoozes">Configurar o Máximo de Adiamentos</string>
-      <string id="MaximumSnoozes_Help">Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço, atualização e reinstalação.
+      <string id="MaximumSnoozes_Help">Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem.
 
 Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -506,7 +506,7 @@ Exemplo: MaximumSnoozes=5
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="MinimumSnoozeDuration">Configurar a Duração Mínima do Adiamento</string>
       <string id="MinimumSnoozeDuration_Help">Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido e a fase final começa.
 
@@ -523,7 +523,7 @@ Exemplo: MinimumSnoozeMinutes=15
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="AllowUserSelectedSnooze">Permitir Adiamento Escolhido pelo Usuário</string>
       <string id="AllowUserSelectedSnooze_Help">Permite ao usuário escolher um adiamento menor que o oferecido (15 min, 30 min, 1 h, 2 h, 4 h, 8 h, 24 h, até o máximo atual). Cada escolha consome um adiamento.
 
@@ -540,7 +540,7 @@ Exemplo: AllowUserSelectedSnooze=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="IgnoredNotificationBehavior">Configurar o Comportamento de Notificação Ignorada</string>
       <string id="IgnoredNotificationBehavior_Help">Uma notificação é ignorada quando a janela fica aberta sem interação durante o tempo limite. RemindAgain exibe de novo após o intervalo de repetição sem consumir adiamento. ConsumeSnooze conta como um adiamento. Fechar a janela nunca concede adiamento adicional.
 
@@ -558,7 +558,7 @@ Exemplo: IgnoredNotificationBehavior=0; IgnoredNotificationTimeoutMinutes=10
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="IgnoredNotificationBehavior_RemindAgain">Lembrar novamente (sem consumir adiamento)</string>
       <string id="IgnoredNotificationBehavior_ConsumeSnooze">Consumir um adiamento</string>
       <string id="NotificationRepeatInterval">Configurar o Intervalo de Repetição da Notificação</string>
@@ -577,7 +577,7 @@ Exemplo: NotificationRepeatMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NotificationMode">Configurar o Modo de Notificação</string>
       <string id="NotificationMode_Help">Seleciona os canais usados nos lembretes. A contagem final sempre usa a janela, pois um toast pode ser silenciado por Não Incomodar, Foco ou configurações do usuário.
 
@@ -594,7 +594,7 @@ Exemplo: NotificationMode=3
 
 Dependências: Habilitar Notificações Toast e Habilitar Notificações WPF podem desligar um canal.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NotificationMode_ToastOnly">Somente toast</string>
       <string id="NotificationMode_DialogOnly">Somente janela</string>
       <string id="NotificationMode_ToastAndDialog">Toast e janela</string>
@@ -604,7 +604,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server
 
 Se você habilitar esta configuração: Os toasts são usados conforme o modo de notificação.
 
-Se você desabilitar esta configuração: Toasts nunca são usados; os lembretes usam a janela.
+Se você desabilitar esta configuração: Toasts nunca são usados; com Configurar a Contingência do Toast em OnFailureOrDisabled (padrão) os lembretes usam a janela.
 
 Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
 
@@ -615,7 +615,7 @@ Exemplo: ToastEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableWpfNotifications">Habilitar Notificações WPF</string>
       <string id="EnableWpfNotifications_Help">Permite a janela corporativa nos lembretes. A contagem final sempre usa a janela quando há reinicialização automática.
 
@@ -632,7 +632,7 @@ Exemplo: DialogEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ToastFallback">Configurar a Contingência do Toast</string>
       <string id="ToastFallback_Help">Quando a janela substitui um toast. OnFailure: o toast não pôde ser exibido. OnFailureOrDisabled: também quando o usuário ou uma política desativou as notificações do aplicativo (ToastNotifier.Setting). Foco e Não Incomodar não podem ser detectados por API suportada.
 
@@ -649,12 +649,12 @@ Exemplo: ToastFallback=2
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ToastFallback_None">Sem contingência</string>
       <string id="ToastFallback_OnFailure">Quando o toast falhar</string>
       <string id="ToastFallback_OnFailureOrDisabled">Quando falhar ou as notificações estiverem desativadas</string>
       <string id="NotificationPosition">Configurar a Posição da Notificação</string>
-      <string id="NotificationPosition_Help">Posição da janela de lembrete na área de trabalho do monitor principal. A contagem final é sempre centralizada.
+      <string id="NotificationPosition_Help">Posição da janela de lembrete na área de trabalho do monitor sob o ponteiro do mouse. Vale para todos os estágios, inclusive a contagem final.
 
 Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -669,7 +669,7 @@ Exemplo: DialogPosition=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DialogPosition_Center">Centro</string>
       <string id="DialogPosition_BottomRight">Inferior direito</string>
       <string id="DialogPosition_TopRight">Superior direito</string>
@@ -689,12 +689,12 @@ Exemplo: NotificationSound=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NotificationSound_Default">Padrão</string>
       <string id="NotificationSound_Silent">Silencioso</string>
       <string id="NotificationSound_Alarm">Alarme</string>
       <string id="NotificationPriority">Configurar a Prioridade da Notificação</string>
-      <string id="NotificationPriority_Help">Normal usa um toast padrão. High usa o cenário de lembrete (permanece na tela até a ação do usuário) e mantém a janela em primeiro plano. Urgent usa o cenário urgente onde o Windows suporta (Windows 11); caso contrário, High.
+      <string id="NotificationPriority_Help">Normal usa um toast padrão. High e Urgent (hoje idênticos) usam o cenário de lembrete do toast, que permanece na tela até a ação do usuário, e prioridade alta. O estágio crítico sempre usa prioridade alta e a contagem final sempre usa o cenário de lembrete.
 
 Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -709,7 +709,7 @@ Exemplo: NotificationPriority=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NotificationPriority_Normal">Normal</string>
       <string id="NotificationPriority_High">Alta</string>
       <string id="NotificationPriority_Urgent">Urgente</string>
@@ -729,11 +729,11 @@ Exemplo: WindowCloseBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="WindowCloseBehavior_CloseAndRemind">Fechar e lembrar depois</string>
       <string id="WindowCloseBehavior_MinimizeToTray">Minimizar para a área de notificação</string>
       <string id="FinalCountdownVisibility">Configurar a Visibilidade da Contagem Final</string>
-      <string id="FinalCountdownVisibility_Help">AlwaysVisible mantém a contagem em primeiro plano e sem botão fechar. AllowMinimize permite minimizar (volta nos últimos 5 minutos). AllowCloseAndReopen permite fechar; reabre nos últimos 5 minutos e no último minuto. A entrada global nunca é bloqueada.
+      <string id="FinalCountdownVisibility_Help">AlwaysVisible mantém a contagem em primeiro plano; não pode ser minimizada e fechar é ignorado. AllowMinimize transforma fechar em minimizar e a janela fica minimizada. AllowCloseAndReopen permite fechar; com Restaurar o Agente de Notificação Automaticamente habilitado, a janela volta em cerca de um minuto. A entrada global nunca é bloqueada.
 
 Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -748,7 +748,7 @@ Exemplo: FinalCountdownVisibility=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="FinalCountdownVisibility_AlwaysVisible">Sempre visível</string>
       <string id="FinalCountdownVisibility_AllowMinimize">Permitir minimizar</string>
       <string id="FinalCountdownVisibility_AllowCloseAndReopen">Permitir fechar e reabrir</string>
@@ -768,7 +768,7 @@ Exemplo: CompanyName=&quot;Contoso&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DepartmentName">Configurar o Nome do Departamento</string>
       <string id="DepartmentName_Help">Departamento exibido como assinatura das mensagens e disponível como {DepartmentName}. Quando vazio, usa o texto interno Suporte de TI.
 
@@ -785,7 +785,7 @@ Exemplo: DepartmentName=&quot;IT Service Desk&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ApplicationDisplayName">Configurar o Nome de Exibição da Aplicação</string>
       <string id="ApplicationDisplayName_Help">Nome da aplicação exibido na janela, na área de notificação e como remetente do toast. White-label: nenhum nome de fornecedor é exibido quando configurado.
 
@@ -802,7 +802,7 @@ Exemplo: ApplicationDisplayName=&quot;Reboot Manager&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="CompanyLogo">Configurar o Logo da Empresa</string>
       <string id="CompanyLogo_Help">Logo exibido no cabeçalho da janela e como logo do toast. Aceita: caminho local absoluto (por exemplo C:\ProgramData\Jornada365\RebootManager\Assets\logo.png), caminho UNC ou URL https:// (fontes remotas exigem Configurar Recursos Remotos de Identidade). Formatos: PNG, JPG, ICO; máximo de 2 MB e 4096 px. Imagens ausentes ou inválidas são substituídas pela imagem padrão.
 
@@ -819,9 +819,9 @@ Exemplo: LogoPath=&quot;C:\ProgramData\Jornada365\RebootManager\Assets\logo.png&
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="CorporateBanner">Configurar o Banner Corporativo</string>
-      <string id="CorporateBanner_Help">Banner exibido no topo da janela e como imagem principal do toast (recomendado 1040x240). Aceita: caminho local absoluto (por exemplo C:\ProgramData\Jornada365\RebootManager\Assets\logo.png), caminho UNC ou URL https:// (fontes remotas exigem Configurar Recursos Remotos de Identidade). Formatos: PNG, JPG, ICO; máximo de 2 MB e 4096 px. Imagens ausentes ou inválidas são substituídas pela imagem padrão.
+      <string id="CorporateBanner_Help">Banner exibido no topo da janela (recomendado 1040x240); os toasts mostram só o logotipo. Aceita: caminho local absoluto (por exemplo C:\ProgramData\Jornada365\RebootManager\Assets\logo.png), caminho UNC ou URL https:// (fontes remotas exigem Configurar Recursos Remotos de Identidade). Formatos: PNG, JPG, ICO; máximo de 2 MB e 4096 px. Imagens ausentes ou inválidas são substituídas pela imagem padrão.
 
 Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -836,9 +836,9 @@ Exemplo: BannerPath=&quot;C:\ProgramData\Jornada365\RebootManager\Assets\banner.
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NotificationIcon">Configurar o Ícone da Notificação</string>
-      <string id="NotificationIcon_Help">Ícone da área de notificação e do registro do remetente do toast (ICO ou PNG). Aceita: caminho local absoluto (por exemplo C:\ProgramData\Jornada365\RebootManager\Assets\logo.png), caminho UNC ou URL https:// (fontes remotas exigem Configurar Recursos Remotos de Identidade). Formatos: PNG, JPG, ICO; máximo de 2 MB e 4096 px. Imagens ausentes ou inválidas são substituídas pela imagem padrão.
+      <string id="NotificationIcon_Help">Ícone do cabeçalho da janela, da área de notificação (somente arquivos ICO; caso contrário, o ícone padrão) e do registro do remetente do toast. Aceita: caminho local absoluto (por exemplo C:\ProgramData\Jornada365\RebootManager\Assets\logo.png), caminho UNC ou URL https:// (fontes remotas exigem Configurar Recursos Remotos de Identidade). Formatos: PNG, JPG, ICO; máximo de 2 MB e 4096 px. Imagens ausentes ou inválidas são substituídas pela imagem padrão.
 
 Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -853,7 +853,7 @@ Exemplo: NotificationIconPath=&quot;C:\ProgramData\Jornada365\RebootManager\Asse
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="PrimaryColor">Configurar a Cor Primária</string>
       <string id="PrimaryColor_Help">Cor de destaque do cabeçalho e do botão principal, em #RRGGBB. A cor do texto é escolhida automaticamente pelo contraste; em alto contraste são usadas as cores do sistema.
 
@@ -870,7 +870,7 @@ Exemplo: PrimaryColor=&quot;#0F6CBD&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SecondaryColor">Configurar a Cor Secundária</string>
       <string id="SecondaryColor_Help">Segunda cor do gradiente do cabeçalho, em #RRGGBB.
 
@@ -887,7 +887,7 @@ Exemplo: SecondaryColor=&quot;#0A3D73&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="StatusColors">Configurar as Cores de Status</string>
       <string id="StatusColors_Help">Cores dos indicadores dos estágios Warning e Critical, em #RRGGBB. Os estágios também são identificados por ícone e texto, nunca só por cor.
 
@@ -905,7 +905,7 @@ Exemplo: WarningColor=&quot;#F7B500&quot;; CriticalColor=&quot;#C42B1C&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="Theme">Configurar o Tema</string>
       <string id="Theme_Help">Aparência clara ou escura da janela. System segue o modo de aplicativos do Windows do usuário. O alto contraste sempre prevalece.
 
@@ -922,7 +922,7 @@ Exemplo: ThemeMode=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ThemeMode_System">Sistema</string>
       <string id="ThemeMode_Light">Claro</string>
       <string id="ThemeMode_Dark">Escuro</string>
@@ -942,7 +942,7 @@ Exemplo: SupportUrl=&quot;https://support.contoso.com/restart&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SupportEmail">Configurar o E-mail de Suporte</string>
       <string id="SupportEmail_Help">E-mail de suporte exibido na janela e disponível como {SupportEmail}.
 
@@ -959,7 +959,7 @@ Exemplo: SupportEmail=&quot;servicedesk@contoso.com&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SupportPhone">Configurar o Telefone de Suporte</string>
       <string id="SupportPhone_Help">Telefone de suporte exibido na janela e disponível como {SupportPhone}. Somente dígitos, espaços e + ( ) - .
 
@@ -976,7 +976,7 @@ Exemplo: SupportPhone=&quot;+1 555 0100&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RemoteBrandingResources">Configurar Recursos Remotos de Identidade</string>
       <string id="RemoteBrandingResources_Help">Permite que o serviço (LocalSystem) copie imagens de identidade de caminhos UNC ou URLs https:// para o cache protegido. Somente os hosts listados são aceitos; redirecionamentos para outros hosts, http:// e credenciais na URL são rejeitados. O acesso UNC usa a conta do computador. Desabilitado por padrão.
 
@@ -997,7 +997,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Os arquivos baixados são validados (bytes de assinatura, tamanho, dimensões, SHA-256 opcional) e nunca executados.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="BrandingResourceHash">Configurar o Hash dos Recursos de Identidade</string>
       <string id="BrandingResourceHash_Help">SHA-256 opcional (64 caracteres hexadecimais) de cada imagem. Quando configurado, uma imagem com hash diferente é rejeitada e a imagem padrão é usada.
 
@@ -1016,7 +1016,7 @@ Exemplo: LogoSha256=&quot;...&quot;; BannerSha256=&quot;...&quot;; IconSha256=&q
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NotificationTitle">Configurar o Título da Notificação</string>
       <string id="NotificationTitle_Help">Título do toast e do conteúdo da janela, e a legenda da janela. Variáveis: {CompanyName} {DepartmentName} {UserName} {ComputerName} {UptimeDays} {UptimeHours} {UptimeMinutes} {LastBootDate} {Deadline} {RemainingTime} {RemainingSnoozes} {NextSnooze} {Countdown} {SupportEmail} {SupportPhone}. Use \n para quebrar linha. Somente texto simples, até 1024 caracteres.
 
@@ -1034,7 +1034,7 @@ Exemplo: NotificationTitle=&quot;Restart required&quot;; WindowTitle=&quot;{Comp
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="InitialMessage">Configurar a Mensagem Inicial</string>
       <string id="InitialMessage_Help">Mensagem do estágio Normal (primeiros lembretes). Variáveis: {CompanyName} {DepartmentName} {UserName} {ComputerName} {UptimeDays} {UptimeHours} {UptimeMinutes} {LastBootDate} {Deadline} {RemainingTime} {RemainingSnoozes} {NextSnooze} {Countdown} {SupportEmail} {SupportPhone}. Use \n para quebrar linha. Somente texto simples, até 1024 caracteres.
 
@@ -1051,7 +1051,7 @@ Exemplo: InitialMessage=&quot;Hello {UserName}, {ComputerName} has been running 
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="WarningMessage">Configurar a Mensagem de Atenção</string>
       <string id="WarningMessage_Help">Mensagem do estágio Warning. Variáveis: {CompanyName} {DepartmentName} {UserName} {ComputerName} {UptimeDays} {UptimeHours} {UptimeMinutes} {LastBootDate} {Deadline} {RemainingTime} {RemainingSnoozes} {NextSnooze} {Countdown} {SupportEmail} {SupportPhone}. Use \n para quebrar linha. Somente texto simples, até 1024 caracteres.
 
@@ -1068,7 +1068,7 @@ Exemplo: WarningMessage=&quot;...&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="CriticalMessage">Configurar a Mensagem Crítica</string>
       <string id="CriticalMessage_Help">Mensagem do estágio Critical (sem adiamentos ou prazo próximo). Variáveis: {CompanyName} {DepartmentName} {UserName} {ComputerName} {UptimeDays} {UptimeHours} {UptimeMinutes} {LastBootDate} {Deadline} {RemainingTime} {RemainingSnoozes} {NextSnooze} {Countdown} {SupportEmail} {SupportPhone}. Use \n para quebrar linha. Somente texto simples, até 1024 caracteres.
 
@@ -1085,7 +1085,7 @@ Exemplo: CriticalMessage=&quot;...&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="FinalCountdownMessage">Configurar a Mensagem da Contagem Final</string>
       <string id="FinalCountdownMessage_Help">Mensagem exibida durante a contagem final. Variáveis: {CompanyName} {DepartmentName} {UserName} {ComputerName} {UptimeDays} {UptimeHours} {UptimeMinutes} {LastBootDate} {Deadline} {RemainingTime} {RemainingSnoozes} {NextSnooze} {Countdown} {SupportEmail} {SupportPhone}. Use \n para quebrar linha. Somente texto simples, até 1024 caracteres.
 
@@ -1102,7 +1102,7 @@ Exemplo: FinalCountdownMessage=&quot;...&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="Footer">Configurar o Rodapé</string>
       <string id="Footer_Help">Texto do rodapé da janela. Variáveis: {CompanyName} {DepartmentName} {UserName} {ComputerName} {UptimeDays} {UptimeHours} {UptimeMinutes} {LastBootDate} {Deadline} {RemainingTime} {RemainingSnoozes} {NextSnooze} {Countdown} {SupportEmail} {SupportPhone}. Use \n para quebrar linha. Somente texto simples, até 1024 caracteres.
 
@@ -1119,7 +1119,7 @@ Exemplo: FooterMessage=&quot;...&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartButtonText">Configurar o Texto do Botão Reiniciar</string>
       <string id="RestartButtonText_Help">Texto do botão Reiniciar agora. Até 40 caracteres; vazio usa o texto interno.
 
@@ -1136,7 +1136,7 @@ Exemplo: RestartNowButtonText=&quot;Restart now&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SnoozeButtonText">Configurar o Texto do Botão Adiar</string>
       <string id="SnoozeButtonText_Help">Texto do botão Lembrar mais tarde. {NextSnooze} está disponível. Até 40 caracteres; vazio usa o texto interno.
 
@@ -1153,7 +1153,7 @@ Exemplo: SnoozeButtonText=&quot;Remind me in {NextSnooze}&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SchedulingButtonText">Configurar o Texto do Botão Agendar</string>
       <string id="SchedulingButtonText_Help">Texto do botão Agendar reinicialização. Até 40 caracteres; vazio usa o texto interno.
 
@@ -1170,7 +1170,7 @@ Exemplo: ScheduleButtonText=&quot;...&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SupportButtonText">Configurar o Texto do Botão de Suporte</string>
       <string id="SupportButtonText_Help">Texto do link de suporte. Até 40 caracteres; vazio usa o texto interno.
 
@@ -1187,7 +1187,7 @@ Exemplo: SupportButtonText=&quot;...&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableMaintenanceWindows">Habilitar Janelas de Manutenção</string>
       <string id="EnableMaintenanceWindows_Help">Restringe as reinicializações automáticas (fim da contagem, ou sem usuário) aos dias e horários permitidos. Os lembretes de adiamento não são afetados.
 
@@ -1204,7 +1204,7 @@ Exemplo: MaintenanceWindowEnabled=1
 
 Dependências: Dias Permitidos, Horário Inicial Permitido, Horário Final Permitido.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="AllowedDays">Configurar os Dias Permitidos</string>
       <string id="AllowedDays_Help">Dias da janela de manutenção, separados por vírgula, usando Mon,Tue,Wed,Thu,Fri,Sat,Sun.
 
@@ -1221,7 +1221,7 @@ Exemplo: AllowedDays=&quot;Mon,Tue,Wed,Thu,Fri,Sat,Sun&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="AllowedStartTime">Configurar o Horário Inicial Permitido</string>
       <string id="AllowedStartTime_Help">Horário local de início da janela de manutenção (HH:mm, 24 h). A janela pode atravessar a meia-noite.
 
@@ -1238,7 +1238,7 @@ Exemplo: MaintenanceStartTime=&quot;22:00&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="AllowedEndTime">Configurar o Horário Final Permitido</string>
       <string id="AllowedEndTime_Help">Horário local de fim da janela de manutenção (HH:mm, 24 h).
 
@@ -1255,7 +1255,7 @@ Exemplo: MaintenanceEndTime=&quot;05:00&quot;
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ActiveHours">Configurar o Horário Ativo</string>
       <string id="ActiveHours_Help">Horas em que o usuário normalmente trabalha. Reinicializações automáticas não começam dentro do horário ativo, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). É o horário ativo da própria solução; o horário ativo do Windows Update não é alterado.
 
@@ -1273,7 +1273,7 @@ Exemplo: ActiveHoursStart=8; ActiveHoursEnd=17
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="AllowUserScheduledRestart">Permitir Reinicialização Agendada pelo Usuário</string>
       <string id="AllowUserScheduledRestart_Help">Exibe o botão Agendar reinicialização. O usuário escolhe um horário entre agora + 15 minutos e o prazo; nesse horário começa a contagem final. Agendar não consome adiamento e nunca move o prazo.
 
@@ -1290,7 +1290,7 @@ Exemplo: AllowUserScheduledRestart=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeadlinePrecedence">Configurar a Precedência do Prazo</string>
       <string id="DeadlinePrecedence_Help">DeadlineWins: no prazo absoluto a contagem começa mesmo fora das janelas, do horário ativo ou com exceções. WindowsAndExceptionsFirst: a contagem aguarda um horário permitido e o fim das exceções (as exceções continuam limitadas pela Duração Máxima de Exceção).
 
@@ -1307,7 +1307,7 @@ Exemplo: DeadlinePrecedence=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeadlinePrecedence_DeadlineWins">O prazo prevalece</string>
       <string id="DeadlinePrecedence_WindowsAndExceptionsFirst">Janelas e exceções primeiro</string>
       <string id="WeekendBehavior">Configurar o Comportamento no Fim de Semana</string>
@@ -1326,11 +1326,11 @@ Exemplo: WeekendBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="WeekendBehavior_Normal">Normal</string>
       <string id="WeekendBehavior_PauseReminders">Pausar lembretes no fim de semana</string>
       <string id="DeferDuringPresentation">Adiar Durante Apresentação</string>
-      <string id="DeferDuringPresentation_Help">Adia enquanto o usuário apresenta. Detecção: SHQueryUserNotificationState retorna QUNS_PRESENTATION_MODE, ou a janela em primeiro plano é uma apresentação do PowerPoint (classe screenClass).
+      <string id="DeferDuringPresentation_Help">Adia enquanto o usuário apresenta. Detecção: SHQueryUserNotificationState retorna QUNS_PRESENTATION_MODE (configurações de apresentação do Windows ou um aplicativo que liga o modo de apresentação). Apresentações em tela cheia são cobertas por Adiar Durante Aplicativos em Tela Cheia.
 
 Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
 
@@ -1345,7 +1345,7 @@ Exemplo: DeferDuringPresentation=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeferDuringFullScreen">Adiar Durante Aplicativos em Tela Cheia</string>
       <string id="DeferDuringFullScreen_Help">Adia enquanto um aplicativo em tela cheia está em primeiro plano. Detecção: SHQueryUserNotificationState retorna QUNS_BUSY ou QUNS_RUNNING_D3D_FULL_SCREEN.
 
@@ -1362,9 +1362,9 @@ Exemplo: DeferDuringFullScreen=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeferDuringMeetings">Adiar Durante Reuniões Ativas</string>
-      <string id="DeferDuringMeetings_Help">Adia enquanto uma reunião provavelmente está em andamento. Heurística: o microfone ou a câmera está em uso por algum aplicativo, segundo os registros de uso de privacidade do Windows (CapabilityAccessManager). Um processo do Teams, Zoom ou Webex aberto não é considerado reunião. Nenhum conteúdo de áudio, vídeo ou tela é capturado.
+      <string id="DeferDuringMeetings_Help">Adia enquanto uma reunião provavelmente está em andamento. Heurística: um aplicativo de reunião conhecido (Teams, Zoom, Webex) está usando o microfone agora, segundo os registros de privacidade do microfone do usuário no Windows (CapabilityAccessManager). A câmera e outros aplicativos não são considerados, e um aplicativo de reunião aberto sem usar o microfone não é reunião. Nenhum conteúdo de áudio, vídeo ou tela é capturado.
 
 Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
 
@@ -1379,7 +1379,7 @@ Exemplo: DeferDuringMeetings=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeferDuringRemoteDesktop">Adiar Durante Sessões de Área de Trabalho Remota</string>
       <string id="DeferDuringRemoteDesktop_Help">Adia enquanto existe uma sessão ativa de Área de Trabalho Remota no dispositivo. Detecção: protocolo WTS das sessões ativas.
 
@@ -1396,7 +1396,7 @@ Exemplo: DeferDuringRdp=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeferOnBattery">Adiar Quando em Bateria</string>
       <string id="DeferOnBattery_Help">Adia enquanto o dispositivo estiver na bateria. Detecção: GetSystemPowerStatus.
 
@@ -1413,7 +1413,7 @@ Exemplo: DeferOnBattery=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="MinimumBatteryLevel">Configurar o Nível Mínimo de Bateria</string>
       <string id="MinimumBatteryLevel_Help">Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada.
 
@@ -1430,7 +1430,7 @@ Exemplo: MinimumBatteryPercent=20
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DeferDuringCriticalApplications">Adiar Durante Aplicativos Críticos</string>
       <string id="DeferDuringCriticalApplications_Help">Adia enquanto um dos processos de Configurar a Lista de Processos Excluídos estiver em execução em qualquer sessão. Detecção: nomes de processos enumerados pelo serviço.
 
@@ -1447,7 +1447,7 @@ Exemplo: DeferDuringCriticalApps=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="ProcessExclusionList">Configurar a Lista de Processos Excluídos</string>
       <string id="ProcessExclusionList_Help">Nomes de processos separados por vírgula (com ou sem .exe) tratados como aplicativos críticos. Somente nomes; caminhos e curingas são rejeitados.
 
@@ -1465,7 +1465,7 @@ Exemplo: CriticalProcesses=&quot;obs64.exe,sapgui.exe&quot;
 
 Dependências: Adiar Durante Aplicativos Críticos precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="MaximumExceptionDuration">Configurar a Duração Máxima de Exceção</string>
       <string id="MaximumExceptionDuration_Help">Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. 0 desativa todas as exceções.
 
@@ -1482,7 +1482,7 @@ Exemplo: MaximumExceptionMinutes=120
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="LockedSessionBehavior">Configurar o Comportamento com Sessão Bloqueada</string>
       <string id="LockedSessionBehavior_Help">ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção).
 
@@ -1499,7 +1499,7 @@ Exemplo: LockedSessionBehavior=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="LockedSessionBehavior_ContinueCountdown">Continuar a contagem</string>
       <string id="LockedSessionBehavior_DeferWhileLocked">Adiar enquanto bloqueada</string>
       <string id="SharedDeviceBehavior">Configurar o Comportamento em Dispositivo Compartilhado</string>
@@ -1518,7 +1518,7 @@ Exemplo: SharedDeviceBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="SharedDeviceBehavior_NotifyAllSessions">Notificar todas as sessões</string>
       <string id="SharedDeviceBehavior_NotifyConsoleOnly">Notificar só a sessão de console</string>
       <string id="SharedDeviceBehavior_DeferWhileMultipleUsers">Adiar com múltiplos usuários conectados</string>
@@ -1543,7 +1543,7 @@ Exemplo: ShowCompanyName=1; ShowUptime=1; ShowDeadline=1; ShowRemainingSnoozes=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="RestartConfirmation">Exigir Confirmação do Reiniciar Agora</string>
       <string id="RestartConfirmation_Help">Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho.
 
@@ -1560,13 +1560,13 @@ Exemplo: ConfirmRestartNow=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="UiAutoRestore">Restaurar o Agente de Notificação Automaticamente</string>
-      <string id="UiAutoRestore_Help">O serviço inicia o agente de notificação em cada sessão de usuário elegível e o inicia de novo se ele for fechado ou falhar enquanto um ciclo precisar.
+      <string id="UiAutoRestore_Help">Durante a contagem final o agente mostra a janela de novo (em cerca de um minuto) quando o usuário a fechou ou ela foi minimizada, conforme Configurar a Visibilidade da Contagem Final permitir. Independentemente desta configuração, o serviço inicia o agente de notificação em cada sessão elegível e o inicia de novo se ele terminar enquanto houver lembrete pendente.
 
-Se você habilitar esta configuração: O agente é restaurado quando necessário.
+Se você habilitar esta configuração: A janela da contagem final volta quando ocultada.
 
-Se você desabilitar esta configuração: O agente é iniciado só uma vez por logon.
+Se você desabilitar esta configuração: Uma vez ocultada (quando permitido), a janela da contagem final continua oculta; o ícone da área de notificação ainda a abre.
 
 Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
 
@@ -1577,7 +1577,7 @@ Exemplo: UiAutoRestore=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="DetectPendingRestart">Detectar Reinicialização Pendente do Windows Update</string>
       <string id="DetectPendingRestart_Help">Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations é registrado só como heurística e nunca dispara nada sozinho.
 
@@ -1594,7 +1594,7 @@ Exemplo: DetectPendingRestart=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="CoordinateRestartRequests">Coordenar com Solicitações de Reinicialização Existentes</string>
       <string id="CoordinateRestartRequests_Help">Evita conflitos com outras origens de reinicialização. A solução nunca solicita reinicialização enquanto o Windows já está desligando, usa SHUTDOWN_INSTALL_UPDATES quando há atualizações pendentes para que a reinicialização também as instale, e nunca cancela reinicializações do Windows Update, Intune, Configuration Manager ou outras ferramentas.
 
@@ -1611,7 +1611,7 @@ Exemplo: CoordinateRestartRequests=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="PendingRestartNotification">Configurar a Notificação de Reinicialização Pendente</string>
       <string id="PendingRestartNotification_Help">KeepUptimeCycle: a reinicialização pendente só é mencionada nas mensagens. AdvanceCycle: a fase de aviso começa imediatamente e o prazo passa a ser o menor entre o prazo de uptime e Configurar o Prazo da Reinicialização Pendente.
 
@@ -1628,7 +1628,7 @@ Exemplo: PendingRestartNotification=0
 
 Dependências: Detectar Reinicialização Pendente do Windows Update.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="PendingRestartNotification_KeepUptimeCycle">Manter o ciclo de uptime</string>
       <string id="PendingRestartNotification_AdvanceCycle">Antecipar notificações e prazo</string>
       <string id="PendingRestartDeadline">Configurar o Prazo da Reinicialização Pendente</string>
@@ -1647,13 +1647,13 @@ Exemplo: PendingRestartDeadlineHours=72
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="PreventDuplicateNotifications">Evitar Notificações de Reinicialização Duplicadas</string>
-      <string id="PreventDuplicateNotifications_Help">Quando o ciclo de uptime e uma atualização pendente exigem reinicialização, um único lembrete combinado é exibido. As notificações próprias do Windows Update são controladas pelo Windows e não são suprimidas.
+      <string id="PreventDuplicateNotifications_Help">Mostra um lembrete por vez: um novo toast substitui o anterior em vez de empilhar e, quando a janela é exibida, o toast é omitido (exceto no modo ToastAndDialog). Atualizações pendentes são citadas no mesmo lembrete. As notificações próprias do Windows Update são controladas pelo Windows e não são suprimidas.
 
-Se você habilitar esta configuração: Um lembrete combinado.
+Se você habilitar esta configuração: Um lembrete por vez.
 
-Se você desabilitar esta configuração: Um toast informativo separado sobre atualizações pendentes também é exibido em agenda própria.
+Se você desabilitar esta configuração: Toasts podem se acumular e um toast pode aparecer junto com a janela.
 
 Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
 
@@ -1664,7 +1664,7 @@ Exemplo: PreventDuplicateNotifications=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="LogLevel">Configurar o Nível de Log</string>
       <string id="LogLevel_Help">Severidade mínima gravada nos arquivos de log.
 
@@ -1681,7 +1681,7 @@ Exemplo: LogLevel=2
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="LogLevel_Error">Erro</string>
       <string id="LogLevel_Warning">Aviso</string>
       <string id="LogLevel_Information">Informação</string>
@@ -1702,7 +1702,7 @@ Exemplo: LogLocation=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="LogLocation_IntuneLogsWithFallback">Pasta de logs do Intune com contingência</string>
       <string id="LogLocation_ProductFolder">Pasta do produto</string>
       <string id="LogRetention">Configurar a Retenção dos Logs</string>
@@ -1721,7 +1721,7 @@ Exemplo: LogRetentionDays=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="MaximumLogSize">Configurar o Tamanho Máximo do Log</string>
       <string id="MaximumLogSize_Help">Tamanho, em MB, em que um log é rotacionado.
 
@@ -1738,7 +1738,7 @@ Exemplo: MaxLogSizeMB=5
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableEventLog">Habilitar o Log de Eventos do Windows</string>
       <string id="EnableEventLog_Help">Grava os principais eventos (veja Logs e IDs de Eventos) no log Aplicativo com a origem Jornada365-RebootManager.
 
@@ -1755,7 +1755,7 @@ Exemplo: EventLogEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="EnableDiagnosticMode">Habilitar o Modo de Diagnóstico</string>
       <string id="EnableDiagnosticMode_Help">Força o nível Detalhado, registra cada requisição IPC e grava um retrato de cada decisão em Diagnostics\last-decision.json. Desligue após a investigação.
 
@@ -1772,7 +1772,7 @@ Exemplo: DiagnosticMode=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="LocalComplianceReporting">Habilitar o Relatório Local de Conformidade</string>
       <string id="LocalComplianceReporting_Help">Publica o status do ciclo (estado, uptime, prazo, adiamentos, conformidade) em HKLM\SOFTWARE\Jornada365\RebootManager\Status para Remediations e Custom Compliance do Intune. Nada é enviado para fora do dispositivo.
 
@@ -1789,7 +1789,7 @@ Exemplo: ComplianceReporting=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="StageThresholds">Configurar os Limites dos Estágios Visuais</string>
       <string id="StageThresholds_Help">Tempo até o prazo em que os lembretes passam de Normal para Warning e de Warning para Critical. Um lembrete também é Critical quando não resta adiamento.
 
@@ -1807,7 +1807,7 @@ Exemplo: WarningStageHours=24; CriticalStageHours=4
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="BootTimeTolerance">Configurar a Tolerância do Horário de Boot</string>
       <string id="BootTimeTolerance_Help">Dois horários de boot do kernel mais próximos que isto são o mesmo boot. Absorve ajustes de sincronização do relógio.
 
@@ -1824,7 +1824,7 @@ Exemplo: BootTimeToleranceSeconds=120
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="IpcRateLimit">Configurar o Limite de Requisições IPC</string>
       <string id="IpcRateLimit_Help">Máximo de requisições por minuto que um processo cliente pode enviar ao serviço. O excesso é rejeitado e registrado.
 
@@ -1841,7 +1841,7 @@ Exemplo: IpcMaxRequestsPerMinute=60
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)</string>
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
     </stringTable>
     <presentationTable>
       <presentation id="ManagementMode">

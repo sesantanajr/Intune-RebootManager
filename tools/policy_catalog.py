@@ -36,8 +36,8 @@ CATEGORIES = [
     ("Cat_Advanced", "Cat_RebootManager", "Advanced Settings", "Configurações Avançadas"),
 ]
 
-SUPPORTED_EN = "Windows 10 version 1809 or later, Windows 11, Windows Server 2019 or later (Intune-RebootManager 1.0 or later)"
-SUPPORTED_PT = "Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior (Intune-RebootManager 1.0 ou posterior)"
+SUPPORTED_EN = "Windows 10 version 1809 or later and Windows 11 (tested on Windows 10 22H2 and Windows 11; Intune-RebootManager 1.0 or later)"
+SUPPORTED_PT = "Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)"
 
 POLICIES = []
 
@@ -128,7 +128,7 @@ elements("ApplicationLanguage", "Cat_General",
                                 ("EnUs", 1, ("English (United States)", "Inglês (Estados Unidos)")),
                                 ("PtBr", 2, ("Portuguese (Brazil)", "Português (Brasil)"))],
                ("Language:", "Idioma:"))],
-         consumer="PolicySettings.Language -> UI Localizer")
+         consumer="PolicySettings.Language -> UiText, ReminderText")
 
 elements("BootValidationMode", "Cat_General",
          ("Configure Boot Validation Mode", "Configurar o Modo de Validação do Boot"),
@@ -169,7 +169,7 @@ elements("UptimeCalculation", "Cat_Uptime",
          [enum("UptimeCalculation", 0, [("IncludeSleep", 0, ("Include sleep and hibernation", "Incluir suspensão e hibernação")),
                                          ("ExcludeSleep", 1, ("Count only running time", "Contar só o tempo em execução"))],
                ("Calculation:", "Cálculo:"))],
-         consumer="PolicySettings.UptimeCalculation -> CycleClock")
+         consumer="PolicySettings.UptimeCalculation -> RebootEngine, BootTracker")
 
 boolean("AcceptFullShutdown", "Cat_Uptime", "AcceptFullShutdown", 1,
         ("Accept Full Shutdown", "Aceitar Desligamento Completo"),
@@ -230,7 +230,7 @@ elements("RestartBehavior", "Cat_Enforcement",
                                        ("ForceAppsAfterCountdown", 2, ("Force apps after countdown (data loss risk)", "Forçar apps após a contagem (risco de perda de dados)"))],
                ("Behavior:", "Comportamento:"))],
          impact=("Force Apps After Countdown can discard unsaved documents.", "Forçar Aplicativos Após a Contagem pode descartar documentos não salvos."),
-         consumer="PolicySettings.RestartBehavior -> RestartCoordinator")
+         consumer="PolicySettings.RestartBehavior -> RebootEngine, RestartExecutor")
 
 elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
          ("Configure Behavior When No User Is Logged On", "Configurar o Comportamento Sem Usuário Conectado"),
@@ -269,14 +269,14 @@ elements("RestartRetryLimit", "Cat_Enforcement",
          ("Maximum number of automatic restart attempts in one cycle when a requested restart does not happen (for example, an application blocked it). After the limit the device stays in RestartPending with critical notifications and the failure is reported.",
           "Número máximo de tentativas automáticas de reinicialização em um ciclo quando a reinicialização solicitada não ocorre (por exemplo, um aplicativo a bloqueou). Após o limite o dispositivo fica em RestartPending com notificações críticas e a falha é reportada."),
          [dec("RestartRetryLimit", 3, 0, 10, ("Retries:", "Tentativas:"))],
-         consumer="PolicySettings.RestartRetryLimit -> RestartCoordinator")
+         consumer="PolicySettings.RestartRetryLimit -> RebootEngine")
 
 elements("RestartFailureCooldown", "Cat_Enforcement",
          ("Configure Restart Failure Cooldown", "Configurar o Intervalo Após Falha de Reinicialização"),
          ("Time to wait after a restart attempt that did not happen before a new countdown starts.",
           "Tempo de espera após uma tentativa de reinicialização que não ocorreu antes de uma nova contagem."),
          [dec("RestartRetryCooldownMinutes", 30, 5, 1440, ("Cooldown (minutes):", "Intervalo (minutos):"))],
-         consumer="PolicySettings.RestartRetryCooldownMinutes -> RestartCoordinator")
+         consumer="PolicySettings.RestartRetryCooldownMinutes -> RebootEngine")
 
 # ---------------------------------------------------------------- Progressive Snooze
 boolean("EnableSnooze", "Cat_Snooze", "SnoozeEnabled", 1,
@@ -311,8 +311,8 @@ elements("SnoozeSequence", "Cat_Snooze",
 
 elements("MaximumSnoozes", "Cat_Snooze",
          ("Configure Maximum Snoozes", "Configurar o Máximo de Adiamentos"),
-         ("Number of snoozes a cycle allows (ignored by DeadlineOnly). Snoozes are counted per device, not per user, and survive service restarts, upgrades and reinstallation.",
-          "Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço, atualização e reinstalação."),
+         ("Number of snoozes a cycle allows (ignored by DeadlineOnly). Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.",
+          "Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem."),
          [dec("MaximumSnoozes", 5, 0, 20, ("Snoozes:", "Adiamentos:"))],
          consumer="PolicySettings.MaximumSnoozes -> SnoozeCalculator")
 
@@ -359,15 +359,15 @@ elements("NotificationMode", "Cat_Notifications",
                                         ("ToastWithDialogFallback", 3, ("Toast with dialog fallback", "Toast com janela de contingência"))],
                ("Mode:", "Modo:"))],
          deps=("Enable Toast Notifications and Enable WPF Notifications can turn a channel off.", "Habilitar Notificações Toast e Habilitar Notificações WPF podem desligar um canal."),
-         consumer="PolicySettings.NotificationMode -> NotificationPlanner")
+         consumer="PolicySettings.NotificationMode -> AgentController")
 
 boolean("EnableToastNotifications", "Cat_Notifications", "ToastEnabled", 1,
         ("Enable Toast Notifications", "Habilitar Notificações Toast"),
         ("Allows Windows toast notifications. Toasts are shown by the user agent with its own AppUserModelID.",
          "Permite notificações toast do Windows. Os toasts são exibidos pelo agente do usuário com AppUserModelID próprio."),
         ("Toasts are used as the notification mode defines.", "Os toasts são usados conforme o modo de notificação."),
-        ("Toasts are never used; reminders use the dialog.", "Toasts nunca são usados; os lembretes usam a janela."),
-        consumer="PolicySettings.ToastEnabled -> NotificationPlanner")
+        ("Toasts are never used; with Configure Toast Fallback set to OnFailureOrDisabled (default) the reminders use the dialog.", "Toasts nunca são usados; com Configurar a Contingência do Toast em OnFailureOrDisabled (padrão) os lembretes usam a janela."),
+        consumer="PolicySettings.ToastEnabled -> AgentController")
 
 boolean("EnableWpfNotifications", "Cat_Notifications", "DialogEnabled", 1,
         ("Enable WPF Notifications", "Habilitar Notificações WPF"),
@@ -375,7 +375,7 @@ boolean("EnableWpfNotifications", "Cat_Notifications", "DialogEnabled", 1,
          "Permite a janela corporativa nos lembretes. A contagem final sempre usa a janela quando há reinicialização automática."),
         ("The dialog is used as the notification mode defines.", "A janela é usada conforme o modo de notificação."),
         ("Reminders use toasts only (the final countdown still opens the dialog).", "Os lembretes usam somente toast (a contagem final ainda abre a janela)."),
-        consumer="PolicySettings.DialogEnabled -> NotificationPlanner")
+        consumer="PolicySettings.DialogEnabled -> AgentController")
 
 elements("ToastFallback", "Cat_Notifications",
          ("Configure Toast Fallback", "Configurar a Contingência do Toast"),
@@ -385,12 +385,12 @@ elements("ToastFallback", "Cat_Notifications",
                                      ("OnFailure", 1, ("When the toast fails", "Quando o toast falhar")),
                                      ("OnFailureOrDisabled", 2, ("When it fails or notifications are disabled", "Quando falhar ou as notificações estiverem desativadas"))],
                ("Fallback:", "Contingência:"))],
-         consumer="PolicySettings.ToastFallback -> NotificationPlanner")
+         consumer="PolicySettings.ToastFallback -> AgentController")
 
 elements("NotificationPosition", "Cat_Notifications",
          ("Configure Notification Position", "Configurar a Posição da Notificação"),
-         ("Position of the reminder dialog on the primary monitor work area. The final countdown is always centered.",
-          "Posição da janela de lembrete na área de trabalho do monitor principal. A contagem final é sempre centralizada."),
+         ("Position of the reminder dialog in the work area of the monitor under the mouse pointer. Applies to every stage, including the final countdown.",
+          "Posição da janela de lembrete na área de trabalho do monitor sob o ponteiro do mouse. Vale para todos os estágios, inclusive a contagem final."),
          [enum("DialogPosition", 0, [("Center", 0, ("Center", "Centro")),
                                       ("BottomRight", 1, ("Bottom right", "Inferior direito")),
                                       ("TopRight", 2, ("Top right", "Superior direito"))],
@@ -405,17 +405,17 @@ elements("NotificationSound", "Cat_Notifications",
                                          ("Silent", 1, ("Silent", "Silencioso")),
                                          ("Alarm", 2, ("Alarm", "Alarme"))],
                ("Sound:", "Som:"))],
-         consumer="PolicySettings.NotificationSound -> ToastBuilder, ReminderWindow")
+         consumer="PolicySettings.NotificationSound -> ToastService, AgentController")
 
 elements("NotificationPriority", "Cat_Notifications",
          ("Configure Notification Priority", "Configurar a Prioridade da Notificação"),
-         ("Normal uses a standard toast. High uses the toast reminder scenario (stays on screen until the user acts) and keeps the dialog on top. Urgent uses the urgent scenario where Windows supports it (Windows 11), otherwise High.",
-          "Normal usa um toast padrão. High usa o cenário de lembrete (permanece na tela até a ação do usuário) e mantém a janela em primeiro plano. Urgent usa o cenário urgente onde o Windows suporta (Windows 11); caso contrário, High."),
+         ("Normal uses a standard toast. High and Urgent (currently identical) use the toast reminder scenario, which stays on screen until the user acts, and high toast priority. The critical stage always uses high priority and the final countdown always uses the reminder scenario.",
+          "Normal usa um toast padrão. High e Urgent (hoje idênticos) usam o cenário de lembrete do toast, que permanece na tela até a ação do usuário, e prioridade alta. O estágio crítico sempre usa prioridade alta e a contagem final sempre usa o cenário de lembrete."),
          [enum("NotificationPriority", 1, [("Normal", 0, ("Normal", "Normal")),
                                             ("High", 1, ("High", "Alta")),
                                             ("Urgent", 2, ("Urgent", "Urgente"))],
                ("Priority:", "Prioridade:"))],
-         consumer="PolicySettings.NotificationPriority -> ToastBuilder, ReminderWindow")
+         consumer="PolicySettings.NotificationPriority -> ToastService, AgentController")
 
 elements("WindowBehavior", "Cat_Notifications",
          ("Configure Window Behavior", "Configurar o Comportamento da Janela"),
@@ -428,8 +428,8 @@ elements("WindowBehavior", "Cat_Notifications",
 
 elements("FinalCountdownVisibility", "Cat_Notifications",
          ("Configure Final Countdown Visibility", "Configurar a Visibilidade da Contagem Final"),
-         ("AlwaysVisible keeps the countdown on top and without a close button. AllowMinimize lets the user minimize it (it comes back in the last 5 minutes). AllowCloseAndReopen lets the user close it; it reopens in the last 5 minutes and in the last minute. Global input is never blocked.",
-          "AlwaysVisible mantém a contagem em primeiro plano e sem botão fechar. AllowMinimize permite minimizar (volta nos últimos 5 minutos). AllowCloseAndReopen permite fechar; reabre nos últimos 5 minutos e no último minuto. A entrada global nunca é bloqueada."),
+         ("AlwaysVisible keeps the countdown on top; it cannot be minimized and closing it is ignored. AllowMinimize turns closing into minimizing and the window stays minimized. AllowCloseAndReopen lets the user close it; with Restore Notification Agent Automatically enabled the window is shown again within about a minute. Global input is never blocked.",
+          "AlwaysVisible mantém a contagem em primeiro plano; não pode ser minimizada e fechar é ignorado. AllowMinimize transforma fechar em minimizar e a janela fica minimizada. AllowCloseAndReopen permite fechar; com Restaurar o Agente de Notificação Automaticamente habilitado, a janela volta em cerca de um minuto. A entrada global nunca é bloqueada."),
          [enum("FinalCountdownVisibility", 1, [("AlwaysVisible", 0, ("Always visible", "Sempre visível")),
                                                 ("AllowMinimize", 1, ("Allow minimize", "Permitir minimizar")),
                                                 ("AllowCloseAndReopen", 2, ("Allow close and reopen", "Permitir fechar e reabrir"))],
@@ -455,7 +455,7 @@ elements("ApplicationDisplayName", "Cat_Branding", ("Configure Application Displ
          ("Name of the application shown in the dialog, the notification area and as the toast sender. White-label: no vendor name is shown when it is set.",
           "Nome da aplicação exibido na janela, na área de notificação e como remetente do toast. White-label: nenhum nome de fornecedor é exibido quando configurado."),
          [text("ApplicationDisplayName", "Reboot Manager", 64, ("Display name:", "Nome de exibição:"))],
-         consumer="PolicySettings.ApplicationDisplayName -> ReminderWindow, ToastRegistration")
+         consumer="PolicySettings.ApplicationDisplayName -> ReminderWindow, ToastShortcut, ToastService")
 
 _img = ("Accepted: absolute local path (for example C:\\ProgramData\\Jornada365\\RebootManager\\Assets\\logo.png), UNC path or https:// URL (remote sources require Configure Remote Branding Resources). Formats: PNG, JPG, ICO; maximum 2 MB and 4096 px. Invalid or missing images fall back to the built-in image.",
         "Aceita: caminho local absoluto (por exemplo C:\\ProgramData\\Jornada365\\RebootManager\\Assets\\logo.png), caminho UNC ou URL https:// (fontes remotas exigem Configurar Recursos Remotos de Identidade). Formatos: PNG, JPG, ICO; máximo de 2 MB e 4096 px. Imagens ausentes ou inválidas são substituídas pela imagem padrão.")
@@ -466,14 +466,14 @@ elements("CompanyLogo", "Cat_Branding", ("Configure Company Logo", "Configurar o
          consumer="PolicySettings.LogoPath -> BrandingResolver")
 
 elements("CorporateBanner", "Cat_Branding", ("Configure Corporate Banner", "Configurar o Banner Corporativo"),
-         ("Banner shown on top of the dialog and as the toast hero image (recommended 1040x240). " + _img[0],
-          "Banner exibido no topo da janela e como imagem principal do toast (recomendado 1040x240). " + _img[1]),
+         ("Banner shown at the top of the dialog (recommended 1040x240); toasts show only the logo. " + _img[0],
+          "Banner exibido no topo da janela (recomendado 1040x240); os toasts mostram só o logotipo. " + _img[1]),
          [text("BannerPath", "", 1024, ("Banner path or URL:", "Caminho ou URL do banner:"))],
          consumer="PolicySettings.BannerPath -> BrandingResolver")
 
 elements("NotificationIcon", "Cat_Branding", ("Configure Notification Icon", "Configurar o Ícone da Notificação"),
-         ("Icon of the notification area and the toast sender registration (ICO or PNG). " + _img[0],
-          "Ícone da área de notificação e do registro do remetente do toast (ICO ou PNG). " + _img[1]),
+         ("Icon of the dialog header, the notification area (ICO files only; otherwise the built-in icon is used) and the toast sender registration. " + _img[0],
+          "Ícone do cabeçalho da janela, da área de notificação (somente arquivos ICO; caso contrário, o ícone padrão) e do registro do remetente do toast. " + _img[1]),
          [text("NotificationIconPath", "", 1024, ("Icon path or URL:", "Caminho ou URL do ícone:"))],
          consumer="PolicySettings.NotificationIconPath -> BrandingResolver")
 
@@ -546,7 +546,7 @@ elements("NotificationTitle", "Cat_Messages", ("Configure Notification Title", "
           "Título do toast e do conteúdo da janela, e a legenda da janela. " + _vars[1]),
          [text("NotificationTitle", "", 200, ("Notification title:", "Título da notificação:")),
           text("WindowTitle", "", 200, ("Window caption:", "Legenda da janela:"))],
-         consumer="PolicySettings.NotificationTitle, WindowTitle -> MessageComposer")
+         consumer="PolicySettings.NotificationTitle, WindowTitle -> ReminderText, MessageTemplate")
 
 for _n, _v, _en, _pt, _sen, _spt in [
     ("InitialMessage", "InitialMessage", "Configure Initial Message", "Configurar a Mensagem Inicial", "Message of the Normal stage (first reminders).", "Mensagem do estágio Normal (primeiros lembretes)."),
@@ -556,7 +556,7 @@ for _n, _v, _en, _pt, _sen, _spt in [
     ("Footer", "FooterMessage", "Configure Footer", "Configurar o Rodapé", "Footer text of the dialog.", "Texto do rodapé da janela."),
 ]:
     elements(_n, "Cat_Messages", (_en, _pt), (_sen + " " + _vars[0], _spt + " " + _vars[1]),
-             [text(_v, "", 1024, ("Text:", "Texto:"))], consumer="PolicySettings.%s -> MessageComposer" % _v)
+             [text(_v, "", 1024, ("Text:", "Texto:"))], consumer="PolicySettings.%s -> ReminderText, MessageTemplate" % _v)
 
 for _n, _v, _en, _pt, _sen, _spt in [
     ("RestartButtonText", "RestartNowButtonText", "Configure Restart Button Text", "Configurar o Texto do Botão Reiniciar", "Text of the Restart now button.", "Texto do botão Reiniciar agora."),
@@ -636,16 +636,16 @@ def _exc(name, value, default, en, pt, sen, spt, how_en, how_pt):
 
 _exc("DeferDuringPresentation", "DeferDuringPresentation", 1, "Defer During Presentation", "Adiar Durante Apresentação",
      "Defers while the user is presenting.", "Adia enquanto o usuário apresenta.",
-     "Detection: SHQueryUserNotificationState returns QUNS_PRESENTATION_MODE, or the foreground window is a PowerPoint slide show (window class screenClass).",
-     "Detecção: SHQueryUserNotificationState retorna QUNS_PRESENTATION_MODE, ou a janela em primeiro plano é uma apresentação do PowerPoint (classe screenClass).")
+     "Detection: SHQueryUserNotificationState returns QUNS_PRESENTATION_MODE (Windows presentation settings or an app that turns presentation mode on). Full-screen slide shows are covered by Defer During Full Screen Applications.",
+     "Detecção: SHQueryUserNotificationState retorna QUNS_PRESENTATION_MODE (configurações de apresentação do Windows ou um aplicativo que liga o modo de apresentação). Apresentações em tela cheia são cobertas por Adiar Durante Aplicativos em Tela Cheia.")
 _exc("DeferDuringFullScreen", "DeferDuringFullScreen", 0, "Defer During Full Screen Applications", "Adiar Durante Aplicativos em Tela Cheia",
      "Defers while a full screen application is in the foreground.", "Adia enquanto um aplicativo em tela cheia está em primeiro plano.",
      "Detection: SHQueryUserNotificationState returns QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN.",
      "Detecção: SHQueryUserNotificationState retorna QUNS_BUSY ou QUNS_RUNNING_D3D_FULL_SCREEN.")
 _exc("DeferDuringMeetings", "DeferDuringMeetings", 1, "Defer During Active Meetings", "Adiar Durante Reuniões Ativas",
      "Defers while a meeting is likely in progress.", "Adia enquanto uma reunião provavelmente está em andamento.",
-     "Heuristic: the microphone or camera is in use by any application, according to the Windows privacy usage records (CapabilityAccessManager). A running Teams, Zoom or Webex process alone is not considered a meeting. No audio, video or screen content is captured.",
-     "Heurística: o microfone ou a câmera está em uso por algum aplicativo, segundo os registros de uso de privacidade do Windows (CapabilityAccessManager). Um processo do Teams, Zoom ou Webex aberto não é considerado reunião. Nenhum conteúdo de áudio, vídeo ou tela é capturado.")
+     "Heuristic: a known meeting app (Teams, Zoom, Webex) is using the microphone right now, according to the Windows microphone privacy records of the user (CapabilityAccessManager). The camera and other apps are not considered, and a meeting app that is open without using the microphone is not a meeting. No audio, video or screen content is captured.",
+     "Heurística: um aplicativo de reunião conhecido (Teams, Zoom, Webex) está usando o microfone agora, segundo os registros de privacidade do microfone do usuário no Windows (CapabilityAccessManager). A câmera e outros aplicativos não são considerados, e um aplicativo de reunião aberto sem usar o microfone não é reunião. Nenhum conteúdo de áudio, vídeo ou tela é capturado.")
 _exc("DeferDuringRemoteDesktop", "DeferDuringRdp", 0, "Defer During Remote Desktop Sessions", "Adiar Durante Sessões de Área de Trabalho Remota",
      "Defers while an active Remote Desktop session exists on the device.", "Adia enquanto existe uma sessão ativa de Área de Trabalho Remota no dispositivo.",
      "Detection: WTS session protocol of the active sessions.", "Detecção: protocolo WTS das sessões ativas.")
@@ -675,7 +675,7 @@ elements("MaximumExceptionDuration", "Cat_Exceptions", ("Configure Maximum Excep
          ("Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. 0 disables all exceptions.",
           "Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. 0 desativa todas as exceções."),
          [dec("MaximumExceptionMinutes", 120, 0, 1440, ("Maximum (minutes):", "Máximo (minutos):"))],
-         consumer="PolicySettings.MaximumExceptionMinutes -> ExceptionBudget")
+         consumer="PolicySettings.MaximumExceptionMinutes -> RebootEngine")
 
 elements("LockedSessionBehavior", "Cat_Exceptions", ("Configure Locked Session Behavior", "Configurar o Comportamento com Sessão Bloqueada"),
          ("ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration).",
@@ -692,7 +692,7 @@ elements("SharedDeviceBehavior", "Cat_Exceptions", ("Configure Shared Device Beh
                                             ("NotifyConsoleOnly", 1, ("Notify the console session only", "Notificar só a sessão de console")),
                                             ("DeferWhileMultipleUsers", 2, ("Defer while multiple users are signed in", "Adiar com múltiplos usuários conectados"))],
                ("Behavior:", "Comportamento:"))],
-         consumer="PolicySettings.SharedDeviceBehavior -> SessionCoordinator, ExceptionEvaluator")
+         consumer="PolicySettings.SharedDeviceBehavior -> RebootWorker (session eligibility), ExceptionEvaluator")
 
 # ---------------------------------------------------------------- User Experience
 elements("DialogContent", "Cat_UX", ("Configure Dialog Content", "Configurar o Conteúdo da Janela"),
@@ -714,11 +714,11 @@ boolean("RestartConfirmation", "Cat_UX", "ConfirmRestartNow", 1,
 
 boolean("UiAutoRestore", "Cat_UX", "UiAutoRestore", 1,
         ("Restore Notification Agent Automatically", "Restaurar o Agente de Notificação Automaticamente"),
-        ("The service starts the notification agent in each eligible user session and starts it again if it is closed or crashes while a cycle needs it.",
-         "O serviço inicia o agente de notificação em cada sessão de usuário elegível e o inicia de novo se ele for fechado ou falhar enquanto um ciclo precisar."),
-        ("The agent is restored when needed.", "O agente é restaurado quando necessário."),
-        ("The agent is started once per logon only.", "O agente é iniciado só uma vez por logon."),
-        consumer="PolicySettings.UiAutoRestore -> SessionCoordinator")
+        ("During the final countdown the agent shows the window again (within about a minute) when the user closed it or it was minimized, as Configure Final Countdown Visibility allows. Independently of this setting, the service starts the notification agent in each eligible session and starts it again if it exits while a reminder is due.",
+         "Durante a contagem final o agente mostra a janela de novo (em cerca de um minuto) quando o usuário a fechou ou ela foi minimizada, conforme Configurar a Visibilidade da Contagem Final permitir. Independentemente desta configuração, o serviço inicia o agente de notificação em cada sessão elegível e o inicia de novo se ele terminar enquanto houver lembrete pendente."),
+        ("The final countdown window is shown again when hidden.", "A janela da contagem final volta quando ocultada."),
+        ("Once hidden (when allowed), the final countdown window stays hidden; the notification area icon still opens it.", "Uma vez ocultada (quando permitido), a janela da contagem final continua oculta; o ícone da área de notificação ainda a abre."),
+        consumer="PolicySettings.UiAutoRestore -> AgentController, ReminderWindow")
 
 # ---------------------------------------------------------------- Windows Update Integration
 boolean("DetectPendingRestart", "Cat_WindowsUpdate", "DetectPendingRestart", 1,
@@ -737,7 +737,7 @@ boolean("CoordinateRestartRequests", "Cat_WindowsUpdate", "CoordinateRestartRequ
         ("Coordination is applied.", "A coordenação é aplicada."),
         ("The restart is requested without the install-updates flag (the other protections always apply).",
          "A reinicialização é solicitada sem o sinalizador de instalar atualizações (as demais proteções sempre se aplicam)."),
-        consumer="PolicySettings.CoordinateRestartRequests -> RestartCoordinator")
+        consumer="PolicySettings.CoordinateRestartRequests -> RebootEngine, RestartExecutor")
 
 elements("PendingRestartNotification", "Cat_WindowsUpdate", ("Configure Pending Restart Notification", "Configurar a Notificação de Reinicialização Pendente"),
          ("KeepUptimeCycle: a pending restart is only mentioned in the messages. AdvanceCycle: the warning phase starts immediately and the deadline becomes the earlier of the uptime deadline and Configure Pending Restart Deadline.",
@@ -756,11 +756,11 @@ elements("PendingRestartDeadline", "Cat_WindowsUpdate", ("Configure Pending Rest
 
 boolean("PreventDuplicateNotifications", "Cat_WindowsUpdate", "PreventDuplicateNotifications", 1,
         ("Prevent Duplicate Restart Notifications", "Evitar Notificações de Reinicialização Duplicadas"),
-        ("When both the uptime cycle and a pending update need a restart, a single combined reminder is shown. Windows Update's own notifications are controlled by Windows and are not suppressed.",
-         "Quando o ciclo de uptime e uma atualização pendente exigem reinicialização, um único lembrete combinado é exibido. As notificações próprias do Windows Update são controladas pelo Windows e não são suprimidas."),
-        ("One combined reminder.", "Um lembrete combinado."),
-        ("A separate informational toast about pending updates is also shown on its own schedule.", "Um toast informativo separado sobre atualizações pendentes também é exibido em agenda própria."),
-        consumer="PolicySettings.PreventDuplicateNotifications -> NotificationPlanner")
+        ("Shows one reminder at a time: a new toast replaces the previous one instead of stacking, and when the dialog is shown the toast is skipped (except in ToastAndDialog mode). Pending updates are mentioned in the same reminder. Windows Update's own notifications are controlled by Windows and are not suppressed.",
+         "Mostra um lembrete por vez: um novo toast substitui o anterior em vez de empilhar e, quando a janela é exibida, o toast é omitido (exceto no modo ToastAndDialog). Atualizações pendentes são citadas no mesmo lembrete. As notificações próprias do Windows Update são controladas pelo Windows e não são suprimidas."),
+        ("One reminder at a time.", "Um lembrete por vez."),
+        ("Toasts may stack and a toast may be shown together with the dialog.", "Toasts podem se acumular e um toast pode aparecer junto com a janela."),
+        consumer="PolicySettings.PreventDuplicateNotifications -> AgentController, ToastService")
 
 # ---------------------------------------------------------------- Logging and Diagnostics
 elements("LogLevel", "Cat_Logging", ("Configure Log Level", "Configurar o Nível de Log"),
