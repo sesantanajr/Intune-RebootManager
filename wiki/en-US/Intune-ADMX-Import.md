@@ -13,7 +13,7 @@ Intune can import custom ADMX and ADML files and deliver their policies to devic
 
 The ADML for Portuguese (Brazil), `policies/pt-BR/Intune-RebootManager.adml`, cannot be imported in Intune. It works with Group Policy ([Group Policy deployment](Group-Policy-Deployment)). In Intune the settings appear in English; the user interface of the product is still localized by the `Language` policy or by the user's display language.
 
-Files are in the [repository](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) and in the draft release (the ADMX zip).
+Files are in the [repository](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) and attached to the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`Intune-RebootManager.admx`, `Intune-RebootManager.adml` and the ADMX zip with both languages).
 
 ## Steps
 

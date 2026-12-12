@@ -2,7 +2,7 @@
 
 Português (Brasil): [Compilando o código](Compilando-o-Codigo)
 
-The repository does not ship binaries or a `.intunewin` file; you build the package yourself or take the draft release produced by the release workflow. This page describes the build prerequisites, the two build scripts, the layout of their output, how to create the `.intunewin` file and how the CI and release workflows are organized. Building and packaging never restart the build machine.
+The repository itself holds no binaries. Each [release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) attaches the `.intunewin` (x64 and arm64), the package zips and the Intune scripts; this page is for building them yourself. This page describes the build prerequisites, the two build scripts, the layout of their output, how to create the `.intunewin` file and how the CI and release workflows are organized. Building and packaging never restart the build machine.
 
 ## Prerequisites
 

@@ -19,7 +19,7 @@ Windows 10 22H2 and Windows 11. Windows Server, LTSC 2019 or older and ARM64 are
 No. The binaries are self-contained, which makes the package about 183 MB for win-x64 (measured on the 1.0.0 package; 78 MB as a zip) ([Building from source](Building-from-Source)).
 
 **Where are the binaries?**
-The repository has no binaries. Build the package or use the draft release produced by the release workflow ([Building from source](Building-from-Source)).
+Download the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest): the `.intunewin`, the ADMX/ADML and the Intune scripts are attached. You can also build the package yourself ([Building from source](Building-from-Source)).
 
 **Is it supported by Microsoft?**
 No. It is an independent open-source project (MIT) for the Jornada 365 community, not affiliated with Microsoft.

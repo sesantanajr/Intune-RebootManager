@@ -6,8 +6,8 @@ The product is deployed as a Win32 app that runs `Install.ps1` as SYSTEM. This p
 
 ## Before you start
 
-1. Build the package ([Building from source](Building-from-Source)) or download the draft release assets.
-2. Create the `.intunewin` from `out\package-win-x64` with `IntuneWinAppUtil.exe -c "out\package-win-x64" -s Install.ps1 -o "out\intune-win-x64" -q`.
+1. Download `Intune-RebootManager-<version>-win-x64.intunewin` (or `win-arm64`) and `Detect-win-x64.ps1` from the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest), or build the package ([Building from source](Building-from-Source)).
+2. Only if you build it yourself: create the `.intunewin` from `out\package-win-x64` with `IntuneWinAppUtil.exe -c "out\package-win-x64" -s Install.ps1 -o "out\intune-win-x64" -q`.
 3. Decide whether to ship branding files in the package (`-AssetsPath`) ([Branding](Branding)).
 
 ## Commands
