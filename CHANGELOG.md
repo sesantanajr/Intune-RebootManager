@@ -3,6 +3,12 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- Deployment guide, step 3: Win32 app screenshots from a real upload of the 1.0.0 arm64 package (no assignment).
+
 ## [1.0.0] - 2026-12-12
 
 First release. See VALIDATION.md for what was tested and how.

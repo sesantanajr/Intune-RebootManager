@@ -31,7 +31,8 @@ Environments:
 | Scripts | PSScriptAnalyzer | CI Windows | PASSED | 0 errors; remaining warnings: `PSUseSingularNouns` on internal helper names |
 | Scripts | Run locally on the dev machine | Linux dev | BLOCKED | No PowerShell on the dev machine (installing it was not possible); covered by CI Windows instead |
 | Package | `Build.ps1` + `Build-IntunePackage.ps1`: self-contained win-x64, manifest with SHA-256, stamped detection script, no `.intunewin` | CI Windows | PASSED | 318 files, 183 MB (78 MB zipped) |
-| Package | `.intunewin` creation with the Microsoft tool | CI windows-2025 (workflow *Intune package*, run 49002300680) | PASSED | Tool downloaded at run time, Microsoft Authenticode signature checked; `Install.intunewin` 82 MB. Upload to Intune as a Win32 app: NOT TESTED |
+| Package | `.intunewin` creation with the Microsoft tool | CI windows-2025 (workflow *Intune package*, run 49002300680) | PASSED | Tool downloaded at run time, Microsoft Authenticode signature checked; `Install.intunewin` 82 MB |
+| Package | Upload of the release `.intunewin` to Intune as a Win32 app | Intune admin center, 2026-12-12 | PARTIALLY VALIDATED | `Intune-RebootManager-1.0.0-win-arm64.intunewin` (73.74 MiB) uploaded with the documented commands, ARM64 requirement and `Detect-win-arm64.ps1`; Intune finished processing the content, app created without assignment. Screenshots: `docs/images/intune/19` to `29`. The x64 package was not uploaded (same steps). Installation on a device through Intune: NOT TESTED |
 | Install | Install as LocalSystem service, Win32 detection script, data folder ACL, status in audit mode | CI Windows | PASSED | E2E `tests/E2E/Install.E2E.Tests.ps1`: 14 passed, 0 failed |
 | IPC | Status over the named pipe from an administrator process | CI Windows | PASSED | E2E |
 | IPC | Agent in a user session (CreateProcessAsUser, interactive-user checks, snooze and restart requests) | - | NOT TESTED | CI runners have no interactive user session |

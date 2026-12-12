@@ -2,7 +2,7 @@
 
 English: [Deployment guide](../en-US/DEPLOYMENT-GUIDE.md)
 
-Este guia implanta o Intune Reboot Manager com o Microsoft Intune. As capturas de tela foram feitas em um tenant real em
+Este guia implanta o Intune Reboot Manager com o Microsoft Intune. As 29 capturas de tela foram feitas em um tenant real em
 12 de dezembro de 2026. Os objetos das capturas foram criados **sem nenhuma atribuição**, então não chegaram a nenhum
 dispositivo. A conta, o nome do tenant e os demais objetos desse tenant estão borrados ou substituídos.
 
@@ -122,28 +122,67 @@ os outros seis perfis de referência estão em [Perfis de referência](../../wik
 
 ## Passo 3: adicionar o app Win32
 
-*Apps > Windows > Create > Windows app (Win32)* e selecione o `Install.intunewin`.
+*Apps > Windows > Create*, tipo **Windows app (Win32)** e **Select**.
 
-> O tenant de documentação ainda não tem captura desta etapa: o pacote tem 82 MB e a ferramenta de captura não
-> conseguiu enviá-lo. Os valores abaixo são os testados na execução de ponta a ponta do CI no Windows Server 2025.
+![Tipo de app: Windows app (Win32)](../images/intune/19-win32-app-type.png)
+
+**App information**: selecione **Select app package file** e escolha o `.intunewin` da arquitetura dos dispositivos
+(`Intune-RebootManager-1.0.0-win-x64.intunewin` ou `-win-arm64`). O Intune lê o arquivo de instalação (`Install.ps1`) e o
+tamanho. As capturas usam o pacote arm64.
+
+![Arquivo do pacote: Intune-RebootManager-1.0.0-win-arm64.intunewin](../images/intune/20-win32-package-file.png)
+
+Preencha nome, descrição, publicador (*Jornada 365* ou a sua organização) e versão. A URL de informação e o logotipo são
+opcionais; o logotipo é o `assets/branding/app-icon-256.png`.
+
+![Informações do app](../images/intune/21-win32-app-information.png)
+
+![Desenvolvedor e logotipo](../images/intune/22-win32-app-information-logo.png)
+
+**Program**:
 
 | Campo | Valor |
 |---|---|
-| Name / Publisher | Intune Reboot Manager / Jornada 365 (ou a sua organização) |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
-| Installation time required | 30 minutos (padrão) |
+| Installation time required | 60 minutos (padrão) |
 | Install behavior | **System** |
-| Device restart behavior | No specific action (o instalador nunca reinicia o dispositivo) |
-| Return codes | Lista padrão. Os scripts retornam 0 (sucesso), 1 (falha) e 1603 (falha na verificação do pacote) |
-| Operating system architecture | x64 (use o pacote arm64 para dispositivos Arm) |
-| Minimum operating system | Windows 10 1809 |
-| Detection rules | Script de detecção personalizado: `Detect.ps1` do mesmo artefato. *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script signature check* = No, a menos que você assine o script |
-| Dependencies / Supersedence | Nenhuma na 1.0.0 |
-| Assignments | **Required** para o grupo de dispositivos piloto |
+| Device restart behavior | **No specific action** (o instalador nunca reinicia o dispositivo; o padrão é *App install may force a device restart*) |
+| Return codes | Mantenha a lista padrão. Os scripts retornam 0 (sucesso), 1 (falha) e 1603 (falha na verificação do pacote) |
 
-O `-ExecutionPolicy Bypass` vale só para aquele processo; o produto nunca altera a política de execução da máquina. Mais
-detalhes: [Intune: app Win32](../../wiki/pt-BR/Intune-App-Win32.md).
+O `-ExecutionPolicy Bypass` vale só para aquele processo; o produto nunca altera a política de execução da máquina.
+
+![Program: comandos de instalação e desinstalação, System, No specific action](../images/intune/23-win32-program.png)
+
+![Códigos de retorno padrão](../images/intune/24-win32-return-codes.png)
+
+**Requirements**: *Check operating system architecture* = **Yes** e marque a arquitetura do pacote (**x64** para o pacote
+x64, **ARM64** para o pacote arm64). Sistema mínimo **Windows 10 1809**.
+
+![Requisitos: ARM64 e Windows 10 1809](../images/intune/25-win32-requirements.png)
+
+**Detection rules**: *Rules format* = **Use a custom detection script**, arquivo `Detect-win-x64.ps1` (ou
+`Detect-win-arm64.ps1`) da versão publicada. *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
+signature check* = **No**, a menos que você assine o script. O script informa "detectado" só quando o serviço e os
+binários existem e a versão instalada é 1.0.0 ou mais nova.
+
+![Regras de detecção: script personalizado](../images/intune/26-win32-detection-script.png)
+
+**Dependencies** e **Supersedence**: nenhuma na 1.0.0.
+
+**Assignments**: adicione o grupo de dispositivos piloto em **Required**. A captura mostra o app de documentação **sem
+atribuição**.
+
+![Atribuições: nenhuma](../images/intune/27-win32-assignments-none.png)
+
+**Review + create**: confira o resumo e selecione **Create**. O Intune envia o pacote (cerca de um minuto para 75-80 MB);
+mantenha a página aberta até a notificação dizer que o envio terminou.
+
+![Revisão](../images/intune/28-win32-review.png)
+
+![App criado: Assigned = No](../images/intune/29-win32-created.png)
+
+Mais detalhes (códigos de retorno, o que o instalador faz, atualizações): [Intune: app Win32](../../wiki/pt-BR/Intune-App-Win32.md).
 
 ## Passo 4 (opcional): conformidade personalizada
 
