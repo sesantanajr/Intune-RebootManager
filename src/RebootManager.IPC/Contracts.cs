@@ -59,6 +59,10 @@ public sealed record StatusDto
     public string Stage { get; init; } = "";
     public Guid CycleId { get; init; }
     public long NotificationSeq { get; init; }
+
+    /// <summary>Increases on every status change; WaitForUpdate returns when it is greater than LastSeq.</summary>
+    public long StatusVersion { get; init; }
+
     public bool NotifyThisSession { get; init; }
     public bool AgentShouldExit { get; init; }
     public DateTime NowUtc { get; init; }
@@ -131,6 +135,8 @@ public sealed record UiPolicyDto
     public bool DeferDuringPresentation { get; init; } = true;
     public bool DeferDuringFullScreen { get; init; }
     public bool DeferDuringMeetings { get; init; } = true;
+    public bool UiAutoRestore { get; init; } = true;
+    public bool DiagnosticMode { get; init; }
 }
 
 [JsonSourceGenerationOptions(UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
