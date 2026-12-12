@@ -3,7 +3,7 @@
     Intune Remediations detection: is Reboot Manager installed, running and evaluating?
 .DESCRIPTION
     Issue (exit 1) when the service is missing, disabled or stopped, when a binary is missing, when the service has not
-    published a status for more than 2 hours while running, or when the policy is invalid. One line of output (max 2048 chars).
+    published a status for more than 2 hours while running, or when the policy is invalid. One line of output, cut at 2000 characters (Intune limit: 2048).
     Read-only. Runs as SYSTEM in 64-bit PowerShell (set "Run script in 64-bit PowerShell" = Yes).
 .NOTES
     Windows PowerShell 5.1. Standalone file. Exit codes: 0 healthy, 1 issue found.

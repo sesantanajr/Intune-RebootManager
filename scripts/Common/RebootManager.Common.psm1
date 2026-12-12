@@ -77,7 +77,8 @@ function Write-RmLog {
         $clean, $now.ToString('HH:mm:ss.fff', [Globalization.CultureInfo]::InvariantCulture), $sign, [Math]::Abs($bias),
         $now.ToString('MM-dd-yyyy', [Globalization.CultureInfo]::InvariantCulture), $script:RmComponent, $type, $PID
     if ($script:RmLogFile) {
-        try { [IO.File]::AppendAllText($script:RmLogFile, $line + "`r`n", [Text.UTF8Encoding]::new($false)) } catch { }
+        # Logging must never break the caller (file locked by CMTrace or rotation in progress): the line is dropped.
+        try { [IO.File]::AppendAllText($script:RmLogFile, $line + "`r`n", [Text.UTF8Encoding]::new($false)) } catch { $null = $_ }
     }
     Write-Verbose ('[{0}] {1}' -f $Level, $Message)
 }
@@ -201,7 +202,8 @@ function Stop-RmAgents {
     foreach ($p in @($agents)) {
         if ($null -eq $p) { continue }
         $exe = $null
-        try { $exe = $p.Path } catch { }
+        # The path of a process in another session can be unreadable; the process name check above still applies.
+        try { $exe = $p.Path } catch { $null = $_ }
         if ($exe -and -not $exe.StartsWith($paths.InstallDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
         if ($PSCmdlet.ShouldProcess(('RebootManager.UI pid {0}' -f $p.Id), 'Stop')) {
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

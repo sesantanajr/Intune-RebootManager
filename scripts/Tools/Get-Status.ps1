@@ -3,8 +3,8 @@
 .SYNOPSIS
     Shows the Reboot Manager status on this computer: service, cycle, deadline, snoozes and compliance.
 .DESCRIPTION
-    Reads the status published by the service (HKLM\SOFTWARE\Jornada365\RebootManager\Status) and, when available, the live status
-    from RebootManager.Diagnostics.exe. Read-only.
+    Reads the status published by the service (HKLM\SOFTWARE\Jornada365\RebootManager\Status) plus the OS uptime. It does
+    not contact the service; use RebootManager.Diagnostics.exe status for the live status. Read-only.
 .PARAMETER AsJson
     Returns compressed JSON instead of an object.
 .EXAMPLE

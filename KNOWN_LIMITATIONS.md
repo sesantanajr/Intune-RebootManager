@@ -21,15 +21,17 @@ Português (Brasil): [ver abaixo](#limitações-conhecidas-pt-br).
    as delivered.
 8. **Toasts need an AppUserModelID.** The service creates a Start menu shortcut and the agent registers the ID under HKCU. If
    both fail, the toast fails and the dialog fallback is used. Elevated processes cannot show toasts (the agent is never elevated).
-9. **Pending restart detection is partly heuristic.** `Microsoft.Update.SystemInfo.RebootRequired` is official; the
-   `RebootRequired`, `RebootPending` and `PendingFileRenameOperations` registry values are conventions and are reported as
-   heuristics.
+9. **Pending restart detection relies partly on registry conventions.** `Microsoft.Update.SystemInfo.RebootRequired` is the
+   official API. The Windows Update `RebootRequired` key and the Component Based Servicing `RebootPending` key are widely used
+   conventions, not documented contracts, and they also count as a pending restart. `PendingFileRenameOperations` is only logged
+   as a heuristic and never decides anything.
 10. **Windows Update, Intune and Configuration Manager restarts are never cancelled.** They may restart the device before the
     Reboot Manager deadline; that restart counts as a valid boot.
 11. **One cycle per device.** On shared devices every signed-in user sees the same cycle (or only the console user, by policy).
 12. **No telemetry and no central dashboard.** Reporting is local (registry status, logs, Event Log) and through Intune
     Remediations and Custom Compliance.
-13. **Self-contained publish size** is about 150 to 200 MB per architecture because the .NET and WPF runtimes are included.
+13. **Self-contained publish size**: the 1.0.0 win-x64 package measured 183 MB (318 files; 78 MB as a zip) because the .NET
+    and WPF runtimes are included.
 14. **ARM64** builds are produced by the release workflow but have not been tested on ARM64 hardware (see VALIDATION.md).
 15. **Windows Server and Windows 10 LTSC 2019 or older** are not tested. Supported target: Windows 10 22H2 and Windows 11.
 
@@ -48,10 +50,12 @@ Português (Brasil): [ver abaixo](#limitações-conhecidas-pt-br).
 6. **A detecção de reunião é heurística** (app de reunião conhecido usando o microfone). Nenhum conteúdo é lido.
 7. **O Assistente de foco / Não incomodar não é detectável.** O toast vai silenciosamente para a central de notificações.
 8. **Toasts precisam de AppUserModelID** (atalho no menu Iniciar + registro em HKCU). Se falhar, o diálogo é usado.
-9. **A detecção de reinicialização pendente é parcialmente heurística** (somente `RebootRequired` do Windows Update é oficial).
+9. **A detecção de reinicialização pendente depende em parte de convenções do registro.** Só `RebootRequired` da API do Windows
+   Update é oficial; as chaves `RebootRequired` (Windows Update) e `RebootPending` (Component Based Servicing) são convenções e
+   também contam; `PendingFileRenameOperations` é apenas registrado como heurística.
 10. **Reinicializações do Windows Update, Intune e Configuration Manager nunca são canceladas.**
 11. **Um ciclo por dispositivo.**
 12. **Sem telemetria e sem painel central.**
-13. **O pacote self-contained tem cerca de 150 a 200 MB por arquitetura.**
+13. **Tamanho do pacote self-contained**: o win-x64 da 1.0.0 mediu 183 MB (318 arquivos; 78 MB compactado).
 14. **ARM64** não foi testado em hardware ARM64.
 15. **Windows Server e LTSC 2019 ou anterior** não são testados. Alvo: Windows 10 22H2 e Windows 11.

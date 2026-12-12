@@ -26,5 +26,5 @@ First release candidate. See VALIDATION.md for what was tested and how.
 * Scripts: Install, Uninstall, Detect, Repair, Get-Status, Get-Configuration, Test-Configuration, Export-Diagnostics,
   Reset-State, Build, Build-IntunePackage; Remediations (health and reboot compliance); Custom Compliance discovery and rules.
 * CMTrace logs in the IME folder with fallback and rotation, Application Event Log, anonymized diagnostics ZIP.
-* Diagnostics CLI: status, validate-policy, effective-policy, simulate, preview, reevaluate, profiles.
+* Diagnostics CLI: status, validate-policy, effective-policy, simulate, preview, reevaluate, profiles, version.
 * CI on Windows runners (build, xUnit, Pester, PSScriptAnalyzer, end-to-end install, UI previews) and a manual draft release.

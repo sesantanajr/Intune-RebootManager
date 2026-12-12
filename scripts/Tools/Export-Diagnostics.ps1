@@ -5,7 +5,7 @@
 .DESCRIPTION
     Collects the J365-RebootManager-*.log files (IME logs folder and product Logs folder), the status and policy registry values,
     the service configuration, the product events of the last 14 days, the boot-related system events (6005, 6006, 6008, 1074,
-    Kernel-Boot 27) of the last 30 days, the cycle state file and the live status. Computer name, domain, user names, e-mail
+    Kernel-Boot 27, Kernel-Power 41) of the last 30 days, the cycle state file and the live status. Computer name, domain, user names, e-mail
     addresses, IPv4 addresses and user SIDs are replaced with tokens unless -NoAnonymize is used. No content of documents,
     meetings or windows is collected. The ZIP is written to C:\ProgramData\Jornada365\RebootManager\Diagnostics.
 .PARAMETER NoAnonymize
