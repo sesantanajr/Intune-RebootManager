@@ -1,0 +1,18 @@
+{
+  "$comment": "Reference profile (NOT an Intune import file). Apply with ADMX policies, GPO, or examples/Registry/Critical.reg in a lab.",
+  "profile": "Critical",
+  "description": "3 days, first reminder after 2 days, three snoozes.",
+  "descricao": "3 dias, primeiro aviso após 2 dias, três adiamentos.",
+  "registryKey": "HKLM\\SOFTWARE\\Policies\\Jornada365\\RebootManager",
+  "values": {
+    "AuditMode": 0,
+    "ManagementMode": 2,
+    "MandatoryRestart": 1,
+    "MaximumUptimeHours": 72,
+    "WarningThresholdHours": 48,
+    "SnoozeSequence": "120,60,30",
+    "MaximumSnoozes": 3,
+    "FinalCountdownMinutes": 10,
+    "MinimumNoticeHours": 2
+  }
+}

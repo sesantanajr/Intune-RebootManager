@@ -1,0 +1,17 @@
+{
+  "$comment": "Reference profile (NOT an Intune import file). Apply with ADMX policies, GPO, or examples/Registry/Balanced.reg in a lab.",
+  "profile": "Balanced",
+  "description": "7 days, first reminder after 5 days, five snoozes.",
+  "descricao": "7 dias, primeiro aviso após 5 dias, cinco adiamentos.",
+  "registryKey": "HKLM\\SOFTWARE\\Policies\\Jornada365\\RebootManager",
+  "values": {
+    "AuditMode": 0,
+    "ManagementMode": 2,
+    "MandatoryRestart": 1,
+    "MaximumUptimeHours": 168,
+    "WarningThresholdHours": 120,
+    "SnoozeSequence": "480,240,120,60,30",
+    "MaximumSnoozes": 5,
+    "FinalCountdownMinutes": 15
+  }
+}
