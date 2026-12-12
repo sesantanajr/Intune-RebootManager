@@ -352,9 +352,9 @@ def find_refs(name):
     hits = {"code": [], "tests": []}
     pat = re.compile(r"\b%s\b" % re.escape(name))
     for base, key in (("src", "code"), ("tests", "tests")):
-        for d, _, files in os.walk(os.path.join(ROOT, base)):
-            if any(s in d for s in ("bin", "obj")):
-                continue
+        for d, dirs, files in os.walk(os.path.join(ROOT, base)):
+            dirs[:] = sorted(x for x in dirs if x not in ("bin", "obj"))
+            files.sort()
             for f in files:
                 if not f.endswith((".cs", ".xaml", ".ps1")) or f.endswith(".g.cs"):
                     continue

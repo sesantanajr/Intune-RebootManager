@@ -38,9 +38,10 @@ if (-not $OutputRoot) { $OutputRoot = Join-Path $repo 'out' }
 
 try {
     $props = [xml](Get-Content -LiteralPath (Join-Path $repo 'Directory.Build.props') -Raw)
-    $version = $Version
-    if (-not $version) { $version = [string]($props.Project.PropertyGroup | Where-Object { $_.RmVersion } | Select-Object -First 1).RmVersion }
-    if (-not $version) { throw 'RmVersion not found in Directory.Build.props.' }
+    # PowerShell variable names are case-insensitive: use a different name than the validated -Version parameter.
+    $pkgVersion = $Version
+    if (-not $pkgVersion) { $pkgVersion = [string]($props.Project.PropertyGroup | Where-Object { $_.RmVersion } | Select-Object -First 1).RmVersion }
+    if (-not $pkgVersion) { throw 'RmVersion not found in Directory.Build.props.' }
     $bin = Join-Path $OutputRoot ('{0}\bin' -f $Runtime)
     if (-not (Test-Path -LiteralPath (Join-Path $bin 'RebootManager.Service.exe'))) { throw ('Binaries not found in {0}. Run build\Build.ps1 first.' -f $bin) }
 
@@ -73,7 +74,7 @@ try {
     }
     $manifest = [ordered]@{
         product  = 'Jornada 365 Reboot Manager'
-        version  = $version
+        version  = $pkgVersion
         runtime  = $Runtime
         builtUtc = (Get-Date).ToUniversalTime().ToString('o')
         commit   = (& git -C $repo rev-parse --short HEAD 2>$null)
@@ -85,7 +86,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $package 'SHA256SUMS.txt'), $sums + "`n", $utf8)
 
     # Detection script stamped with the version (UTF-8 with BOM, as recommended for Intune detection scripts).
-    $detect = (Get-Content -LiteralPath (Join-Path $repo 'scripts\Install\Detect.ps1') -Raw) -replace "\`$ExpectedVersion = '[0-9.]+'", ("`$ExpectedVersion = '{0}'" -f $version)
+    $detect = (Get-Content -LiteralPath (Join-Path $repo 'scripts\Install\Detect.ps1') -Raw) -replace "\`$ExpectedVersion = '[0-9.]+'", ("`$ExpectedVersion = '{0}'" -f $pkgVersion)
     [IO.File]::WriteAllText((Join-Path $intune 'Detect.ps1'), $detect, (New-Object Text.UTF8Encoding($true)))
     Copy-Item -Path (Join-Path $repo 'scripts\Remediations\*.ps1') -Destination $intune
     Copy-Item -Path (Join-Path $repo 'scripts\Compliance\*') -Destination $intune
@@ -100,7 +101,7 @@ try {
         Write-Host 'No .intunewin created. Run IntuneWinAppUtil.exe (Microsoft Win32 Content Prep Tool) with:'
         Write-Host ('  IntuneWinAppUtil.exe -c "{0}" -s Install.ps1 -o "{1}" -q' -f $package, $intune)
     }
-    Write-Host ('Package folder: {0} (version {1}, {2} files)' -f $package, $version, @($files).Count)
+    Write-Host ('Package folder: {0} (version {1}, {2} files)' -f $package, $pkgVersion, @($files).Count)
     exit 0
 }
 catch {
