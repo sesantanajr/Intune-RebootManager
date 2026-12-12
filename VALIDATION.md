@@ -25,19 +25,20 @@ Environments:
 | Core logic | xUnit: state machine, snooze, deadlines, calendar, exceptions, boot tracker, state store, policy validation, branding, templates, localization, simulator | Linux dev, CI Windows | PASSED | 127 passed, 0 failed |
 | Policies | ADMX/ADML well-formed, en-US and pt-BR parity, IDs, value names, ranges, size under 1 MB, no `comboBox`, generator up to date | Linux dev, CI Linux | PASSED | `python3 -m unittest discover -s tests/ADMX` (15 OK), `python3 tools/generate.py --check` |
 | Policies | Every registry value consumed by code (traceability) | Linux dev, CI Linux | PASSED | [docs/TRACEABILITY.md](docs/TRACEABILITY.md): 114 values, 0 without consumer |
-| Policies | Import into a real Intune tenant | - | NOT TESTED | XML validation does **not** confirm that Intune accepts the file |
+| Policies | Import into a real Intune tenant | Intune admin center, 2026-12-12 | PASSED | ADMX + en-US ADML imported with status Available; a profile from *Imported Administrative templates* was created with the 8 Balanced settings, no assignment. Screenshots: `docs/images/intune/01` to `11`. Delivery to a device (CSP) was not tested |
 | Policies | Group Policy Central Store with GPMC | - | NOT TESTED | |
 | Scripts | Parse, ASCII only, comment help, no PowerShell 7 syntax, forbidden commands absent, functional checks of the common module | CI Windows | PASSED | Pester static and functional: 92 passed, 0 failed |
 | Scripts | PSScriptAnalyzer | CI Windows | PASSED | 0 errors; remaining warnings: `PSUseSingularNouns` on internal helper names |
 | Scripts | Run locally on the dev machine | Linux dev | BLOCKED | No PowerShell on the dev machine (installing it was not possible); covered by CI Windows instead |
 | Package | `Build.ps1` + `Build-IntunePackage.ps1`: self-contained win-x64, manifest with SHA-256, stamped detection script, no `.intunewin` | CI Windows | PASSED | 318 files, 183 MB (78 MB zipped) |
-| Package | `.intunewin` creation with the Microsoft tool | - | NOT TESTED | The tool is not redistributed; run `Build-IntunePackage.ps1 -IntuneWinAppUtilPath` |
+| Package | `.intunewin` creation with the Microsoft tool | CI windows-2025 (workflow *Intune package*, run 49002300680) | PASSED | Tool downloaded at run time, Microsoft Authenticode signature checked; `Install.intunewin` 82 MB. Upload to Intune as a Win32 app: NOT TESTED |
 | Install | Install as LocalSystem service, Win32 detection script, data folder ACL, status in audit mode | CI Windows | PASSED | E2E `tests/E2E/Install.E2E.Tests.ps1`: 14 passed, 0 failed |
 | IPC | Status over the named pipe from an administrator process | CI Windows | PASSED | E2E |
 | IPC | Agent in a user session (CreateProcessAsUser, interactive-user checks, snooze and restart requests) | - | NOT TESTED | CI runners have no interactive user session |
 | Policy changes | NotificationOnly profile applied live, never an automatic restart mode; invalid policy reported, service keeps running | CI Windows | PASSED | E2E |
 | Remediations | Health detection, compliance discovery output | CI Windows | PASSED | E2E (scripts run locally on the runner) |
-| Remediations | Deployment through Intune Remediations and Custom Compliance | - | NOT TESTED | Needs a tenant and licensed devices |
+| Compliance | Custom compliance discovery script and policy in Intune | Intune admin center, 2026-12-12 | PARTIALLY VALIDATED | Script uploaded and `RebootCompliance.json` accepted by the portal validation (3 rules listed); policy created without assignment. Evaluation on a device: NOT TESTED |
+| Remediations | Deployment through Intune Remediations | Intune admin center, 2026-12-12 | BLOCKED | *Create* disabled in the documentation tenant: Windows license verification is not enabled (screenshot `12`). Not changed, because it is a tenant setting |
 | Operations | Repair restarts a stopped service; anonymized diagnostics export; reinstall keeps the cycle; tampered package refused (1603); uninstall keeps policies | CI Windows | PASSED | E2E |
 | User interface | Rendering of the reminder window: 4 stages x 2 languages x light/dark | CI Windows | PASSED | Preview mode with sample data, [docs/images/ui](docs/images/ui) |
 | User interface | Toast delivery, notification area icon, focus and keyboard flow in a real session, multi-monitor, high-DPI hardware | - | NOT TESTED | Implemented; needs a Windows 10/11 VM with a signed-in user |

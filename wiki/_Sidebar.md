@@ -17,6 +17,7 @@
 * [Windows Update integration](Windows-Update-Integration)
 
 **Deployment**
+* [**Intune deployment step by step**](Intune-Deployment-Step-by-Step)
 * [Building from source](Building-from-Source)
 * [Intune Win32 app](Intune-Win32-App)
 * [Intune ADMX import](Intune-ADMX-Import)
@@ -74,6 +75,7 @@
 * [Integração com o Windows Update](Integracao-com-Windows-Update)
 
 **Implantação**
+* [**Implantação no Intune passo a passo**](Implantacao-no-Intune-Passo-a-Passo)
 * [Compilando o código](Compilando-o-Codigo)
 * [Intune: app Win32](Intune-App-Win32)
 * [Intune: importação de ADMX](Intune-Importacao-ADMX)

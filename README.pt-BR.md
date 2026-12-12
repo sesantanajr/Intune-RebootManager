@@ -75,6 +75,10 @@ mockups, e o modo de pré-visualização não reinicia nada.
 
 ## Início rápido (Intune)
 
+**Guia passo a passo com capturas do portal: [docs/pt-BR/GUIA-DE-IMPLANTACAO.md](docs/pt-BR/GUIA-DE-IMPLANTACAO.md)**
+
+<p align="center"><img src="docs/images/intune/10-profile-review.png" width="780" alt="Perfil de configuração do Intune criado a partir do ADMX importado (valores Balanced)"></p>
+
 1. **Build**: `.\build\Build.ps1` e depois `.\build\Build-IntunePackage.ps1 -IntuneWinAppUtilPath <caminho do IntuneWinAppUtil.exe>`
    (baixe a [Microsoft Win32 Content Prep Tool](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32);
    ela não está incluída neste repositório).
@@ -119,6 +123,7 @@ Os perfis estão em [examples/Policies](examples/Policies) (documentação, não
 | [Limitações conhecidas](KNOWN_LIMITATIONS.md) | Inclui o limite de ADML só en-US da importação do Intune |
 | [Validação](VALIDATION.md) | O que foi testado, como, e o que não foi |
 | [Referências](docs/REFERENCES.md) | Documentação Microsoft usada em cada decisão |
+| [Guia de implantação](docs/pt-BR/GUIA-DE-IMPLANTACAO.md) | Intune passo a passo, com capturas de tela |
 | [Wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki/Inicio) | Implantação, operação, solução de problemas e perguntas frequentes |
 
 ## Segurança

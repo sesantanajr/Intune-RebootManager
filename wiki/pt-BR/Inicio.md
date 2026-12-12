@@ -62,6 +62,7 @@ O produto nunca desativa o Fast Startup, nunca cancela reinicializações do Win
 | Página | Conteúdo |
 |---|---|
 | [Compilando o código](Compilando-o-Codigo) | Build, pacote e `.intunewin` |
+| [Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo) | Guia com capturas de tela do portal |
 | [Intune: app Win32](Intune-App-Win32) | Instalação, desinstalação e detecção |
 | [Intune: importação de ADMX](Intune-Importacao-ADMX) | Limites da importação e perfil de configuração |
 | [Implantação via Group Policy](Implantacao-via-Group-Policy) | Central Store e ADML pt-BR |
