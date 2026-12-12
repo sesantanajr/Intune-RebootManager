@@ -1,0 +1,85 @@
+# Modos de reinicialização
+
+English: [Restart Modes](Restart-Modes)
+
+O modo efetivo resulta da combinação de cinco políticas e define o que o produto pode fazer quando um dispositivo ultrapassa os limites. Esta página explica a trava de três chaves, cada modo, como a reinicialização é executada e quais proteções existem. **O padrão só audita.**
+
+## A trava de três chaves
+
+A reinicialização automática exige as três condições ao mesmo tempo:
+
+| Chave | Valor de registro | Valor exigido |
+|---|---|---|
+| Selecionar o Modo de Gerenciamento | `ManagementMode` | `2` = Enforce |
+| Habilitar Reinicialização Obrigatória | `MandatoryRestart` | `1` (habilitada) |
+| Habilitar o Modo de Auditoria | `AuditMode` | `0` (desabilitado) |
+
+Os padrões são `AuditMode = 1`, `ManagementMode = 1` (NotifyOnly) e `MandatoryRestart = 0`, que nunca reiniciam um dispositivo. Uma única configuração errada não reinicia a frota. `Enforce` sem `MandatoryRestart` se comporta como somente notificar e o validador registra um aviso.
+
+## Como o modo é resolvido
+
+A avaliação segue esta ordem; a primeira condição verdadeira vence.
+
+| Ordem | Condição | Modo efetivo |
+|---|---|---|
+| 1 | `Enabled = 0` | Desativado |
+| 2 | `AuditMode = 1`, ou `ManagementMode = 0` (AuditOnly), ou `SnoozeStrategy = 4` (AuditOnly) | Somente auditoria |
+| 3 | `ManagementMode = 1` (NotifyOnly) ou `MandatoryRestart = 0` | Somente notificar |
+| 4 | Caso contrário, por `RestartBehavior`: `0` Graceful, `1` Mandatory (padrão), `2` ForceAppsAfterCountdown | Reinicialização automática |
+
+## Os modos
+
+| Modo | Notificações | Reinicia sozinho? | Observações |
+|---|---|---|---|
+| Desativado | Não | Não | Parada de emergência para toda a frota. Uma contagem em andamento é cancelada (evento 1502) e nenhum agente é iniciado. |
+| Somente auditoria | Não | Não | Calcula prazos e grava logs, eventos e status. Registra os marcos com o prefixo `[Audit]` (eventos 1200 e 1500). Nenhum agente é iniciado. |
+| Somente notificar | Sim | Não | Mostra lembretes até o estágio crítico, com repetição; não há contagem final automática. O usuário ainda pode reiniciar agora ou agendar. |
+| Graceful | Sim | Sim | Solicita a reinicialização **uma vez**; aplicativos com trabalho não salvo podem bloquear. |
+| Mandatory (padrão da reinicialização automática) | Sim | Sim | Como Graceful, mas tenta de novo após o intervalo, até `RestartRetryLimit`. Aplicativos podem bloquear. |
+| ForceAppsAfterCountdown | Sim | Sim | Fecha os aplicativos mesmo com trabalho não salvo (`SHUTDOWN_FORCE_OTHERS`). **Risco de perda de dados**; precisa ser escolhido explicitamente. |
+
+A mensagem crítica padrão muda conforme o modo. Em modo automático: "O computador será reiniciado automaticamente em {Deadline}. Salve seu trabalho e reinicie agora para escolher o momento." Em somente notificar: "O computador está com a reinicialização atrasada. Salve seu trabalho e reinicie assim que possível."
+
+## Como a reinicialização é executada
+
+1. O motor cria um pedido de reinicialização ao final da contagem (ou quando o usuário escolhe *Reiniciar agora*, ou no horário que o usuário agendou).
+2. Em reinicialização **automática**, o serviço **relê a política** no registro. Se ela não permitir mais (removida, em auditoria ou inválida), o pedido é cancelado e o evento 1502 é registrado.
+3. Se o Windows já estiver desligando, nada é enviado (evento 1604).
+4. O serviço chama `InitiateShutdownW` com período de espera 0 (a contagem já ocorreu na interface), `SHUTDOWN_RESTART` e, conforme o caso:
+   * `SHUTDOWN_FORCE_OTHERS`: somente em ForceAppsAfterCountdown e em reinicialização automática;
+   * `SHUTDOWN_INSTALL_UPDATES`: quando `CoordinateRestartRequests` e `DetectPendingRestart` estão habilitadas e há reinicialização pendente do Windows Update (se o Windows rejeitar o sinalizador, a chamada é repetida sem ele).
+5. A reinicialização só é **confirmada** por um novo boot de kernel (evento 1601). Sem ele em 10 minutos, a tentativa conta como falha (evento 1602).
+
+`AbortSystemShutdown` **nunca** é chamado. O produto não cancela reinicializações do Windows Update, do Intune ou do Configuration Manager e não desativa o Windows Update.
+
+## Falhas e novas tentativas
+
+| Política | Padrão | Efeito |
+|---|---|---|
+| `RestartRetryLimit` | 3 (faixa 0 a 10) | Novas tentativas automáticas em um ciclo, além da primeira. Em Graceful há uma única tentativa. |
+| `RestartRetryCooldownMinutes` | 30 (faixa 5 a 1440) | Espera depois de uma tentativa que não ocorreu, antes de nova contagem. |
+
+Esgotadas as tentativas, o estado passa a `RestartPending`, a reinicialização automática fica suspensa até o próximo ciclo e os lembretes críticos continuam. Reinicializações iniciadas pelo usuário não consomem tentativas automáticas.
+
+## Proteção contra loop de reinicialização
+
+Seis reinicializações automáticas em 24 horas, **ou** duas reinicializações automáticas seguidas menos de 60 minutos após o boot, bloqueiam novas reinicializações automáticas por 24 horas. O evento 1603 (Erro) registra o bloqueio, o motivo de deferimento passa a `RebootLoopProtection` e o histórico guarda os últimos pedidos (máximo de 50 registros, com retenção de 7 dias).
+
+## Comportamento do botão *Reiniciar agora*
+
+* Disponível em qualquer modo interativo (somente notificar, Graceful, Mandatory e Force).
+* Com `ConfirmRestartNow` habilitada (padrão), a janela pergunta "Reiniciar agora?" e avisa: "Salve seu trabalho antes. Os aplicativos abertos serão solicitados a fechar."
+* A reinicialização iniciada pelo usuário nunca usa o sinalizador de forçar aplicativos.
+
+## O que o modo nunca faz
+
+* Reiniciar com política inválida.
+* Reiniciar dentro do modo de auditoria ou de somente notificar.
+* Cancelar reinicializações de outras origens.
+
+## Veja também
+
+* [Prazos e contagem final](Prazos-e-Contagem-Final)
+* [Estratégia de implantação](Estrategia-de-Implantacao)
+* [Referência de políticas](Referencia-de-Politicas)
+* [IDs de evento](IDs-de-Evento)

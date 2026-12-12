@@ -1,0 +1,24 @@
+<Project>
+  <!-- Single source of the product version. Build.ps1 -Version x.y.z overrides it with /p:RmVersion=x.y.z. -->
+  <PropertyGroup>
+    <RmVersion>1.0.0</RmVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <Version>$(RmVersion)</Version>
+    <AssemblyVersion>$(RmVersion).0</AssemblyVersion>
+    <FileVersion>$(RmVersion).0</FileVersion>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Company>Jornada 365</Company>
+    <Authors>Sergio Sant'Ana Junior</Authors>
+    <Product>Intune-RebootManager</Product>
+    <Copyright>Copyright (c) 2026 Sergio Sant'Ana Junior</Copyright>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en;pt-BR</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

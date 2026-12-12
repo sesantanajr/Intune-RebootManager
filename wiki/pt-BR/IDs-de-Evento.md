@@ -1,0 +1,130 @@
+# IDs de evento
+
+English: [Event IDs](Event-IDs)
+
+Cada decisão ou ocorrência relevante do Reboot Manager tem um identificador numérico fixo. Esta página lista **todos os 37 identificadores** definidos no produto, com o nível, o significado e onde o evento é gravado. O mesmo número aparece no texto do log em arquivo (prefixo `[id]`) e como ID do evento no Log de Eventos do Windows (log Aplicativo, origem `Jornada365-RebootManager`). Os níveis e os locais abaixo foram obtidos do ponto do código em que cada evento é emitido.
+
+## Onde cada evento é gravado
+
+| Local | O que recebe |
+|---|---|
+| **Arquivo e Log de Eventos** | Eventos emitidos pelo motor de decisão e pelo ciclo de vida do serviço. Vão para o log em arquivo (filtrados por `LogLevel`) e para o Log de Eventos (se `EventLogEnabled` estiver habilitado; eventos Verbose nunca vão). |
+| **Somente arquivo** | Mensagens que o serviço grava direto no log, sem passar pelo Log de Eventos: carregamento de política, problemas por valor, comunicação com o agente, imagens, estado. |
+
+Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
+
+## Serviço e ciclo de vida (1000 a 1099)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1000 | ServiceStarted | Informação | Arquivo e Log de Eventos | Serviço iniciado: "Service started (version X, policy valid\|invalid)". |
+| 1001 | ServiceStopped | Informação | Arquivo e Log de Eventos | Serviço parado: "Service stopped (version X)". A **falha de inicialização** ("Initialization failed: ...") reutiliza o 1001 com nível **Erro**, somente em arquivo. |
+| 1010 | BootValidated | Informação | Arquivo e Log de Eventos | Um boot válido iniciou ou confirmou o ciclo: primeira observação do dispositivo, nova sessão de kernel aceita ou boot com Fast Startup aceito pela política. |
+| 1011 | BootNotAccepted | Aviso ou Informação | Arquivo e Log de Eventos | Nova sessão de kernel **não aceita** pela política, então o uptime continua acumulando. Aviso para um desligamento completo recusado (`AcceptFullShutdown = 0`); Informação para um boot com Fast Startup recusado. |
+| 1012 | ClockChanged | Aviso | Arquivo e Log de Eventos | Mudança de relógio maior que a tolerância (`BootTimeToleranceSeconds`). Os prazos usam relógio monotônico e não se movem. |
+| 1013 | ResumeDetected | Informação | Arquivo e Log de Eventos | Retomada de suspensão, hibernação ou Fast Startup detectada (dispositivo parado por mais de 60 s). |
+| 1014 | LogonGraceApplied | Informação | Arquivo e Log de Eventos | Carência pós-retorno ou pós-logon aplicada ao prazo ("extension n of 3"). Veja [Prazos e contagem final](Prazos-e-Contagem-Final). |
+
+## Política (1100 a 1199)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1100 | PolicyLoaded | Informação | Somente arquivo (`Policy.log`) | Política carregada na primeira leitura depois da inicialização do serviço (quantidade de valores e hash). |
+| 1101 | PolicyInvalid | Erro | Arquivo e Log de Eventos | A política é inválida ("Policy is invalid (N errors...)"): nenhuma reinicialização automática. Em `Policy.log`, cada problema também é gravado com este ID (Erro ou Aviso), e "Policy could not be read" (Erro, somente em arquivo no log do serviço) indica falha de leitura da chave. |
+| 1102 | PolicyChanged | Informação | Somente arquivo (`Policy.log`) | A política mudou depois do primeiro carregamento (novo hash). |
+| 1103 | ModeChanged | Informação | Arquivo e Log de Eventos | O modo efetivo mudou ("Effective mode: X"). Veja [Modos de reinicialização](Modos-de-Reinicializacao). |
+
+## Notificações (1200 a 1299)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1200 | WarningThresholdReached | Informação | Arquivo e Log de Eventos | O limite de aviso (`WarningThresholdHours`) foi atingido. Em auditoria, a mensagem começa com `[Audit]` e nada é exibido. |
+| 1201 | NotificationShown | Informação | Arquivo e Log de Eventos | Um lembrete foi exibido (canal e número da notificação). |
+| 1202 | NotificationFailed | Aviso | Arquivo e Log de Eventos | O canal de notificação falhou (por exemplo, o toast não pôde ser enviado). Veja [Notificações](Notificacoes). |
+| 1203 | NotificationClosed | Informação | Arquivo e Log de Eventos | O usuário fechou o lembrete sem escolher. Nunca concede nem consome adiamento. |
+| 1204 | NotificationIgnored | Informação | Arquivo e Log de Eventos | O lembrete ficou sem interação até o tempo limite (`IgnoredNotificationTimeoutMinutes`). |
+
+## Adiamentos e agendamento (1300 a 1399)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1300 | SnoozeRequested | Informação | Arquivo e Log de Eventos | Pedido de adiamento recebido, com o solicitante e a duração. |
+| 1301 | SnoozeGranted | Informação | Arquivo e Log de Eventos | Adiamento concedido, com o novo horário. |
+| 1302 | SnoozeRejected | Informação | Arquivo e Log de Eventos | Adiamento recusado, com o motivo (por exemplo, sem adiamentos, contagem ativa, duração inválida). Veja [Estratégias de adiamento](Estrategias-de-Adiamento). |
+| 1303 | RestartScheduledByUser | Informação | Arquivo e Log de Eventos | O usuário agendou a reinicialização para um horário anterior ao prazo. |
+
+## Exceções (1400 a 1499)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1400 | ExceptionApplied | Informação | Arquivo e Log de Eventos | Uma exceção (apresentação, reunião, bateria etc.) segurou a contagem ou a reinicialização, com os motivos e o orçamento usado. |
+| 1401 | ExceptionBudgetExhausted | Aviso | Arquivo e Log de Eventos | O orçamento `MaximumExceptionMinutes` acabou: as exceções passam a ser ignoradas. Veja [Exceções e adiamentos automáticos](Excecoes). |
+
+## Prazo e contagem (1500 a 1599)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1500 | DeadlineReached | Aviso | Arquivo e Log de Eventos | O prazo foi atingido. Em auditoria, a mensagem começa com `[Audit]` e informa que o dispositivo seria reiniciado em modo de imposição. |
+| 1501 | CountdownStarted | Aviso | Arquivo e Log de Eventos | A contagem final começou. |
+| 1502 | CountdownCancelled | Informação ou Aviso | Arquivo e Log de Eventos | Informação: a contagem final foi cancelada (política desativada, auditoria, exceção etc.). Aviso: um pedido de reinicialização automática foi cancelado porque a política não permite mais. |
+
+## Reinicialização (1600 a 1699)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1600 | RestartRequested | Aviso ou Informação | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | O pedido de reinicialização foi criado (Aviso: "Restart requested...") e aceito pelo Windows (Informação: "accepted by Windows"). O serviço também grava, somente em arquivo, "Restart ... sent to Windows". |
+| 1601 | RestartConfirmed | Informação | Arquivo e Log de Eventos | Um novo boot confirmou a reinicialização solicitada. |
+| 1602 | RestartFailed | Erro | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | A reinicialização não ocorreu (por exemplo, aplicativos bloquearam ou o Windows recusou); a mensagem diz se haverá nova tentativa. Em arquivo, o serviço registra também "Restart ... failed: erro". |
+| 1603 | RebootLoopProtection | Erro | Arquivo e Log de Eventos | A proteção contra loop bloqueou novas reinicializações automáticas por 24 horas. |
+| 1604 | RestartSkippedShutdownInProgress | Informação | Arquivo e Log de Eventos (e também somente em arquivo no envio) | A reinicialização não foi enviada porque o Windows já está desligando. |
+
+## Estado e atualização (1700 a 1899)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1700 | StateRecovered | Aviso | Arquivo e Log de Eventos | O estado do ciclo estava corrompido e o motor se recuperou (o ciclo recomeça a partir do boot atual). Somente em arquivo: "estado restaurado do backup" (Aviso) e "estado não pôde ser salvo" (Erro), com o mesmo ID. |
+| 1800 | ApplicationUpdated | Informação | Arquivo e Log de Eventos | A versão do produto mudou; o ciclo continua. Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao). |
+
+## Boot (1900 a 1999)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 1900 | BootInconclusive | Aviso | Arquivo e Log de Eventos | As informações de boot não puderam ser lidas: a reinicialização automática fica suspensa até que voltem a estar disponíveis. |
+
+## Comunicação com o agente e identidade visual (2000 a 2299)
+
+| ID | Nome | Nível | Onde | Significado |
+|---|---|---|---|---|
+| 2000 | IpcRejected | Aviso | Somente arquivo | Uma conexão ou um comando do pipe foi recusado (por exemplo, chamador sem permissão para o comando). |
+| 2100 | AgentLaunched | Informação | Somente arquivo | O agente foi iniciado em uma sessão de usuário (sessão, usuário e PID). |
+| 2101 | AgentLaunchFailed | Erro ou Aviso | Somente arquivo | Erro: `RebootManager.UI.exe` não encontrado ("Run Repair.ps1"). Aviso: o agente não pôde ser iniciado em uma sessão. |
+| 2200 | BrandingInvalid | Aviso | Somente arquivo | Uma imagem de identidade visual foi rejeitada ou não pôde ser atualizada; as imagens internas são usadas. Veja [Identidade visual](Identidade-Visual). |
+
+## Consultas úteis
+
+```powershell
+# Eventos de aviso e erro do produto nos últimos 7 dias
+Get-WinEvent -FilterHashtable @{
+    LogName = 'Application'; ProviderName = 'Jornada365-RebootManager'
+    Level = 1,2,3; StartTime = (Get-Date).AddDays(-7)
+} | Select-Object TimeCreated, Id, LevelDisplayName, Message
+```
+
+Níveis do Windows: 1 crítico, 2 erro, 3 aviso, 4 informação. O produto não grava eventos críticos.
+
+## Eventos que merecem alerta
+
+| Evento | Motivo |
+|---|---|
+| 1101 | Política inválida: nenhuma reinicialização automática. |
+| 1602 e 1603 | Falha ou bloqueio de reinicialização. |
+| 1700 | Estado recuperado; verifique o disco e o ciclo do dispositivo. |
+| 1900 | Boot inconclusivo: reinicialização automática suspensa. |
+| 2101 | Agente não encontrado: execute `Repair.ps1`. |
+
+Veja [Solução de problemas](Solucao-de-Problemas).
+
+## Veja também
+
+* [Registros de log](Registros-de-Log)
+* [Como funciona o ciclo](Como-Funciona-o-Ciclo)

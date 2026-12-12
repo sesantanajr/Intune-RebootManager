@@ -1,0 +1,24 @@
+{
+  "$comment": "Reference profile (NOT an Intune import file). Apply with ADMX policies, GPO, or examples/Registry/SharedDevices.reg in a lab.",
+  "profile": "SharedDevices",
+  "description": "Shared computers: one counter, all sessions notified, restarts in a night window.",
+  "descricao": "Computadores compartilhados: um contador, todas as sessões notificadas, reinicialização em janela noturna.",
+  "registryKey": "HKLM\\SOFTWARE\\Policies\\Jornada365\\RebootManager",
+  "values": {
+    "AuditMode": 0,
+    "ManagementMode": 2,
+    "MandatoryRestart": 1,
+    "MaximumUptimeHours": 168,
+    "WarningThresholdHours": 120,
+    "SnoozeSequence": "240,120,60",
+    "MaximumSnoozes": 3,
+    "FinalCountdownMinutes": 15,
+    "SharedDeviceBehavior": 2,
+    "MaintenanceWindowEnabled": 1,
+    "AllowedDays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+    "MaintenanceStartTime": "22:00",
+    "MaintenanceEndTime": "05:00",
+    "NoUserBehavior": 0,
+    "DeadlinePrecedence": 1
+  }
+}

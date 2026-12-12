@@ -1,0 +1,17 @@
+{
+  "$comment": "Reference profile (NOT an Intune import file). Apply with ADMX policies, GPO, or examples/Registry/Relaxed.reg in a lab.",
+  "profile": "Relaxed",
+  "description": "14 days, first reminder after 10 days, six snoozes.",
+  "descricao": "14 dias, primeiro aviso após 10 dias, seis adiamentos.",
+  "registryKey": "HKLM\\SOFTWARE\\Policies\\Jornada365\\RebootManager",
+  "values": {
+    "AuditMode": 0,
+    "ManagementMode": 2,
+    "MandatoryRestart": 1,
+    "MaximumUptimeHours": 336,
+    "WarningThresholdHours": 240,
+    "SnoozeSequence": "1440,720,480,240,120,60",
+    "MaximumSnoozes": 6,
+    "FinalCountdownMinutes": 30
+  }
+}

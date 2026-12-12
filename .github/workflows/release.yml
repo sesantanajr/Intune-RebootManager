@@ -1,0 +1,55 @@
+name: Release (manual, draft)
+
+# Runs only when started by hand. The "release" environment must require a reviewer (Settings > Environments), so nothing is
+# built for release without approval. The result is a DRAFT release: publishing it is a separate, manual decision.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (x.y.z) - must match RmVersion in Directory.Build.props'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-2025
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check version
+        shell: powershell
+        run: |
+          $v = '${{ inputs.version }}'
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
+          $props = [xml](Get-Content Directory.Build.props -Raw)
+          $rm = ($props.Project.PropertyGroup | Where-Object { $_.RmVersion } | Select-Object -First 1).RmVersion
+          if ($rm -ne $v) { throw "Directory.Build.props has $rm, input is $v." }
+      - name: Build, test and publish (x64 and arm64)
+        shell: powershell
+        run: .\build\Build.ps1 -Runtime win-x64, win-arm64
+      - name: Package
+        shell: powershell
+        run: |
+          foreach ($rid in 'win-x64', 'win-arm64') {
+            .\build\Build-IntunePackage.ps1 -Runtime $rid
+            if ($LASTEXITCODE -ne 0) { throw "Packaging failed for $rid" }
+            Compress-Archive -Path "out/package-$rid/*" -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-package.zip"
+            Compress-Archive -Path "out/intune-$rid/*" -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-intune-scripts.zip"
+          }
+          Compress-Archive -Path policies/* -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-ADMX.zip"
+          Get-ChildItem out/*.zip | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
+            Set-Content out/SHA256SUMS.txt -Encoding ascii
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create "v${{ inputs.version }}" out/*.zip out/SHA256SUMS.txt --draft --title "Intune-RebootManager ${{ inputs.version }}" --notes-file CHANGELOG.md --target "${{ github.sha }}"

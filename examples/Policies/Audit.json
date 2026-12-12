@@ -1,0 +1,14 @@
+{
+  "$comment": "Reference profile (NOT an Intune import file). Apply with ADMX policies, GPO, or examples/Registry/Audit.reg in a lab.",
+  "profile": "Audit",
+  "description": "Monitoring only, to measure impact before enforcing.",
+  "descricao": "Somente monitoramento, para medir o impacto antes de impor.",
+  "registryKey": "HKLM\\SOFTWARE\\Policies\\Jornada365\\RebootManager",
+  "values": {
+    "Enabled": 1,
+    "AuditMode": 1,
+    "ManagementMode": 0,
+    "MaximumUptimeHours": 168,
+    "WarningThresholdHours": 120
+  }
+}

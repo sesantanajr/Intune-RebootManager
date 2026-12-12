@@ -1,0 +1,95 @@
+# Como funciona o ciclo de reinicialização
+
+English: [How the Restart Cycle Works](How-the-Restart-Cycle-Works)
+
+Um **ciclo** começa em cada boot válido e termina no próximo. Esta página mostra as fases do ciclo, a máquina de estados do serviço e como cada decisão aparece no status e nos logs.
+
+## Visão do ciclo
+
+```mermaid
+stateDiagram-v2
+  [*] --> Monitoring
+  Monitoring --> Warning: limite de aviso
+  Warning --> Snoozed: usuário adia
+  Snoozed --> Warning: adiamento termina
+  Warning --> DeferredByException: apresentação, reunião, bateria, aplicativo crítico...
+  DeferredByException --> Warning: exceção termina ou orçamento esgotado
+  Warning --> FinalWarning: prazo menos contagem, ou adiamentos esgotados
+  FinalWarning --> RestartPending: contagem termina (espera de calendário)
+  FinalWarning --> RestartInitiated: contagem termina
+  RestartPending --> RestartInitiated: janela permitida
+  RestartInitiated --> RestartCompleted: novo boot de kernel confirmado
+  RestartInitiated --> Warning: sem confirmação em 10 min (nova tentativa após intervalo)
+  RestartCompleted --> Monitoring
+  Monitoring --> AuditOnly: modo de auditoria
+  Monitoring --> PolicyError: política inválida
+  Monitoring --> Recovery: estado ilegível
+  Recovery --> Monitoring
+  Monitoring --> Disabled: Enabled = 0
+```
+
+## Fases
+
+| Fase | O que acontece | Configuração principal |
+|---|---|---|
+| 1. Boot válido | O serviço registra o último boot válido e abre um ciclo novo. Veja [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup). | `BootValidationMode`, `AcceptFullShutdown`, `AcceptHybridShutdown` |
+| 2. Monitoramento | O serviço avalia o ciclo, sem mostrar nada ao usuário. | `EvaluationIntervalMinutes` (padrão 15) |
+| 3. Aviso | A partir do limite de aviso, o usuário recebe lembretes e pode adiar. | `WarningThresholdHours` (padrão 120) |
+| 4. Contagem final | Começa em *prazo menos contagem*, ou quando os adiamentos se esgotam. É sempre exibida na janela. | `MaximumUptimeHours` (168), `FinalCountdownMinutes` (15) |
+| 5. Reinicialização | Só em modo de reinicialização automática. O serviço relê a política e envia o pedido. | `ManagementMode`, `MandatoryRestart`, `AuditMode`, `RestartBehavior` |
+| 6. Confirmação | Um novo boot de kernel confirma. Sem ele em 10 minutos, a tentativa falha. | `RestartRetryLimit` (3), `RestartRetryCooldownMinutes` (30) |
+
+O tempo do ciclo é medido com relógio monotônico: mudanças de relógio, fuso ou horário de verão não movem prazos. Suspensão, hibernação, logoff, bloqueio e troca de usuário não zeram o ciclo.
+
+## Estados
+
+| Estado | Significado |
+|---|---|
+| `Disabled` | `Enabled = 0`. Sem notificações, contagem ou reinicialização; uma contagem em andamento é cancelada. |
+| `Monitoring` | Abaixo do limite de aviso. |
+| `Warning` | Acima do limite de aviso; lembretes ativos e nenhum adiamento em curso. |
+| `Snoozed` | Um adiamento está em curso. |
+| `DeferredByException` | A reinicialização automática está em espera por uma exceção, pelo calendário de manutenção, por proteção contra loop ou por falta de usuário (quando configurado para esperar). O motivo vai para o campo de deferimento. |
+| `FinalWarning` | A contagem final está em andamento. |
+| `RestartPending` | A reinicialização automática está suspensa (limite de tentativas ou intervalo após falha) ou não pôde ser criada (proteção contra loop). Lembretes críticos continuam. |
+| `RestartInitiated` | O pedido foi enviado; aguarda a confirmação por novo boot. |
+| `RestartCompleted` | Primeiro estado do ciclo aberto após uma reinicialização solicitada e confirmada. |
+| `PolicyError` | A política atual é inválida; vale a última política válida e não há reinicialização automática. |
+| `Recovery` | O estado foi recuperado de arquivo ausente ou corrompido; novo ciclo com carência. |
+| `AuditOnly` | Modo de auditoria: tudo é calculado e registrado, nada é exibido ou reiniciado. |
+
+## Estágios visuais
+
+O estágio define o título e a mensagem do lembrete. Os limites são configuráveis.
+
+| Estágio | Quando | Título padrão (pt-BR) |
+|---|---|---|
+| Normal | Primeiros lembretes | "Reinicialização recomendada" |
+| Warning | Algum adiamento já usado, ou faltam `WarningStageHours` (24 h) ou menos para o prazo | "Reinicie o computador" |
+| Critical | Sem adiamentos, prazo próximo (`CriticalStageHours`, 4 h) ou prazo vencido | "Reinicialização obrigatória" |
+| FinalCountdown | Contagem final em andamento | "O computador será reiniciado em breve" |
+
+Veja [Notificações](Notificacoes) e [Variáveis de mensagem](Variaveis-de-Mensagem).
+
+## Ações do usuário
+
+| Ação | Regra |
+|---|---|
+| Lembrar mais tarde / Adiar | Disponível enquanto há adiamento. Cada adiamento é encurtado para não passar do prazo e nunca é concedido durante a contagem final. Veja [Estratégias de adiamento](Estrategias-de-Adiamento). |
+| Agendar | O usuário escolhe um horário entre 15 minutos à frente e o prazo; nesse horário começa a contagem final. Não consome adiamento e nunca move o prazo. Depende de `AllowUserScheduledRestart` (padrão habilitado). |
+| Reiniciar agora | Disponível em qualquer modo interativo. Pede confirmação quando `ConfirmRestartNow` está habilitada (padrão). |
+| Fechar a janela | Nunca concede adiamento. O lembrete volta após `NotificationRepeatMinutes` (padrão 30). |
+
+## Onde observar
+
+| O que | Onde |
+|---|---|
+| Estado, modo, estágio, prazo | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` — veja [Status e relatórios](Status-e-Relatorios) |
+| Cada transição | Log `J365-RebootManager-Service.log` e Log de Eventos — veja [Registros de log](Registros-de-Log) e [IDs de evento](IDs-de-Evento) |
+| Comportamento sem tocar em dispositivos | `RebootManager.Diagnostics.exe simulate` — veja [Testes e simulação](Testes-e-Simulacao) |
+
+## Veja também
+
+* [Prazos e contagem final](Prazos-e-Contagem-Final)
+* [Modos de reinicialização](Modos-de-Reinicializacao)
+* [Exceções e adiamentos automáticos](Excecoes)

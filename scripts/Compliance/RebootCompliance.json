@@ -1,0 +1,46 @@
+{
+  "Rules": [
+    {
+      "SettingName": "RebootManagerInstalled",
+      "Operator": "IsEquals",
+      "DataType": "Boolean",
+      "Operand": true,
+      "MoreInfoUrl": "https://github.com/sesantanajr/Intune-RebootManager/wiki/Intune-Custom-Compliance",
+      "RemediationStrings": [
+        {
+          "Language": "en_US",
+          "Title": "Reboot Manager is not installed.",
+          "Description": "Contact your IT support so the Reboot Manager app can be installed on this device."
+        }
+      ]
+    },
+    {
+      "SettingName": "ServiceRunning",
+      "Operator": "IsEquals",
+      "DataType": "Boolean",
+      "Operand": true,
+      "MoreInfoUrl": "https://github.com/sesantanajr/Intune-RebootManager/wiki/Intune-Custom-Compliance",
+      "RemediationStrings": [
+        {
+          "Language": "en_US",
+          "Title": "The Reboot Manager service is not running.",
+          "Description": "Restart your computer. If the problem continues, contact your IT support."
+        }
+      ]
+    },
+    {
+      "SettingName": "WithinMaximumUptime",
+      "Operator": "IsEquals",
+      "DataType": "Boolean",
+      "Operand": true,
+      "MoreInfoUrl": "https://github.com/sesantanajr/Intune-RebootManager/wiki/Intune-Custom-Compliance",
+      "RemediationStrings": [
+        {
+          "Language": "en_US",
+          "Title": "Your computer needs a restart.",
+          "Description": "Your computer has been running longer than your organization allows. Save your work and restart it."
+        }
+      ]
+    }
+  ]
+}

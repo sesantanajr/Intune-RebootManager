@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
+  <title id="t">Intune Reboot Manager</title>
+  <desc id="d">Enterprise restart management for Windows with Microsoft Intune and Group Policy. Diagram of the restart cycle: monitoring, first reminder, progressive snoozes, final countdown and restart.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1F33"/>
+      <stop offset="1" stop-color="#0E2A47"/>
+    </linearGradient>
+    <linearGradient id="ic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1A7FD4"/>
+      <stop offset="1" stop-color="#0A3D73"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#grid)"/>
+
+  <g transform="translate(72,84)">
+    <rect width="88" height="88" rx="20" fill="url(#ic)"/>
+    <g transform="scale(0.34375)">
+      <path d="M 196 128 A 68 68 0 1 1 128 60" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+      <path d="M 124 34 L 162 60 L 124 86 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M 128 128 L 128 98 M 128 128 L 150 141" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="128" cy="128" r="9" fill="#FFFFFF"/>
+    </g>
+  </g>
+  <g font-family="Segoe UI, Inter, DejaVu Sans, Arial, sans-serif" fill="#FFFFFF">
+    <text x="72" y="232" font-size="46" font-weight="600">Intune Reboot Manager</text>
+    <text x="72" y="276" font-size="20" fill="#C9D6E3">Enterprise restart management for Windows 10 and 11</text>
+    <text x="72" y="304" font-size="20" fill="#C9D6E3">Microsoft Intune · Group Policy · ADMX/ADML</text>
+    <text x="72" y="352" font-size="15" fill="#8FA6BD" letter-spacing="0.4">PROGRESSIVE SNOOZE   ·   BRANDED NOTIFICATIONS   ·   MANDATORY RESTART</text>
+  </g>
+
+  <!-- Restart cycle diagram (not a screenshot) -->
+  <g transform="translate(720,118)" font-family="Segoe UI, Inter, DejaVu Sans, Arial, sans-serif">
+    <text x="0" y="0" font-size="14" fill="#8FA6BD" letter-spacing="0.6">RESTART CYCLE · BALANCED PROFILE</text>
+    <rect x="0" y="22" width="300" height="14" rx="7" fill="#1A7FD4"/>
+    <rect x="300" y="22" width="120" height="14" fill="#F7B500"/>
+    <rect x="420" y="22" width="68" height="14" rx="0" fill="#C42B1C"/>
+    <rect x="482" y="22" width="12" height="14" rx="6" fill="#C42B1C"/>
+    <circle cx="494" cy="29" r="11" fill="#0B1F33" stroke="#FFFFFF" stroke-width="3"/>
+    <g fill="#FFFFFF" font-size="15">
+      <text x="0" y="66">Day 0</text>
+      <text x="300" y="66" text-anchor="middle">Day 5</text>
+      <text x="494" y="66" text-anchor="end">Day 7</text>
+    </g>
+    <g fill="#C9D6E3" font-size="13">
+      <text x="0" y="88">Monitoring</text>
+      <text x="300" y="88" text-anchor="middle">First reminder</text>
+      <text x="494" y="88" text-anchor="end">Deadline</text>
+    </g>
+    <g transform="translate(0,128)">
+      <text x="0" y="0" font-size="14" fill="#8FA6BD" letter-spacing="0.6">SNOOZES</text>
+      <g font-size="14" fill="#FFFFFF">
+        <rect x="0" y="14" width="64" height="30" rx="15" fill="none" stroke="#3D5A78"/><text x="32" y="34" text-anchor="middle">8 h</text>
+        <rect x="74" y="14" width="64" height="30" rx="15" fill="none" stroke="#3D5A78"/><text x="106" y="34" text-anchor="middle">4 h</text>
+        <rect x="148" y="14" width="64" height="30" rx="15" fill="none" stroke="#3D5A78"/><text x="180" y="34" text-anchor="middle">2 h</text>
+        <rect x="222" y="14" width="64" height="30" rx="15" fill="none" stroke="#3D5A78"/><text x="254" y="34" text-anchor="middle">1 h</text>
+        <rect x="296" y="14" width="64" height="30" rx="15" fill="none" stroke="#3D5A78"/><text x="328" y="34" text-anchor="middle">30 m</text>
+        <rect x="370" y="14" width="124" height="30" rx="15" fill="#C42B1C"/><text x="432" y="34" text-anchor="middle">15 min</text>
+      </g>
+      <text x="494" y="64" text-anchor="end" font-size="13" fill="#C9D6E3">final countdown</text>
+    </g>
+  </g>
+</svg>
