@@ -2,7 +2,7 @@
 
 English: [Building from Source](Building-from-Source)
 
-Esta página mostra como compilar o Reboot Manager, executar os testes e gerar o pacote para o Intune. A compilação e o empacotamento são feitos em uma **estação de build Windows**; nada aqui precisa ser executado em um dispositivo gerenciado e **nenhum comando reinicia o computador**. O repositório publica os binários como autossuficientes (self-contained), então o dispositivo de destino não precisa instalar o .NET.
+Cada [versão publicada](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) já traz o `.intunewin` (x64 e arm64), os ZIPs do pacote e os scripts do Intune; compile só se quiser gerar tudo você mesmo. Esta página mostra como compilar o Reboot Manager, executar os testes e gerar o pacote para o Intune. A compilação e o empacotamento são feitos em uma **estação de build Windows**; nada aqui precisa ser executado em um dispositivo gerenciado e **nenhum comando reinicia o computador**. O repositório publica os binários como autossuficientes (self-contained), então o dispositivo de destino não precisa instalar o .NET.
 
 ## Pré-requisitos
 

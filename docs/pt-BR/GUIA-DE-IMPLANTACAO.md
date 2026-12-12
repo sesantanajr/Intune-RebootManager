@@ -24,12 +24,25 @@ referência **Balanced**, que reinicia o dispositivo automaticamente depois de 7
 
 ## Antes de começar
 
-1. Obtenha os arquivos:
-   * `policies/Intune-RebootManager.admx` e `policies/en-US/Intune-RebootManager.adml` deste repositório;
-   * `Install.intunewin`, `Detect.ps1`, os scripts de correção e de conformidade e o `RebootCompliance.json`: rode o
-     workflow **Intune package** (Actions > Intune package > Run workflow) e baixe o artefato `intune-win-x64`, ou gere
-     localmente ([Compilando o código](../../wiki/pt-BR/Compilando-o-Codigo.md)). O workflow baixa o Microsoft Win32
-     Content Prep Tool durante a execução e confere a assinatura da Microsoft. A ferramenta não fica neste repositório.
+1. Baixe os arquivos da [versão 1.0.0](https://github.com/sesantanajr/Intune-RebootManager/releases/tag/v1.0.0)
+   (links diretos abaixo). O `.intunewin` foi gerado no GitHub Actions com o Microsoft Win32 Content Prep Tool, baixado da
+   Microsoft durante o build e com a assinatura da Microsoft conferida; a ferramenta não faz parte deste repositório.
+
+   | Arquivo | Uso |
+   |---|---|
+   | [Intune-RebootManager.admx](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager.admx) | ADMX, passo 1 |
+   | [Intune-RebootManager.adml](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager.adml) | ADML en-US, passo 1 |
+   | [Intune-RebootManager-1.0.0-win-x64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-win-x64.intunewin) | App Win32, dispositivos x64, passo 3 |
+   | [Intune-RebootManager-1.0.0-win-arm64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-win-arm64.intunewin) | App Win32, dispositivos Arm64, passo 3 |
+   | [Detect-win-x64.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-win-x64.ps1) | Script de detecção do app Win32, passo 3 |
+   | [Discovery-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Discovery-RebootCompliance.ps1) | Script de descoberta da conformidade, passo 4 |
+   | [RebootCompliance.json](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/RebootCompliance.json) | Regras da conformidade, passo 4 |
+   | [Detect-RebootManagerHealth.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-RebootManagerHealth.ps1) | Correção: saúde do agente, detecção, passo 5 |
+   | [Remediate-RebootManagerHealth.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Remediate-RebootManagerHealth.ps1) | Correção: saúde do agente, correção, passo 5 |
+   | [Detect-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Detect-RebootCompliance.ps1) | Correção: tempo ligado, detecção, passo 5 |
+   | [Remediate-RebootCompliance.ps1](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Remediate-RebootCompliance.ps1) | Correção: tempo ligado, correção, passo 5 |
+   | [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 de todos os arquivos |
+
 2. Você precisa da função Intune Administrator (ou de uma função personalizada que gerencie configuração, apps e
    conformidade).
 3. As Correções (Remediations) exigem a verificação de licença do Windows ativada no tenant (passo 5).

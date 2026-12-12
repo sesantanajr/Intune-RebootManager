@@ -9,6 +9,8 @@
 <p align="center">
   <a href="https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="Licença: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <a href="https://github.com/sesantanajr/Intune-RebootManager/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/sesantanajr/Intune-RebootManager"></a>
+  <a href="https://github.com/sesantanajr/Intune-RebootManager/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/sesantanajr/Intune-RebootManager/total"></a>
 </p>
 
 # Intune Reboot Manager
@@ -79,9 +81,8 @@ mockups, e o modo de pré-visualização não reinicia nada.
 
 <p align="center"><img src="docs/images/intune/10-profile-review.png" width="780" alt="Perfil de configuração do Intune criado a partir do ADMX importado (valores Balanced)"></p>
 
-1. **Build**: `.\build\Build.ps1` e depois `.\build\Build-IntunePackage.ps1 -IntuneWinAppUtilPath <caminho do IntuneWinAppUtil.exe>`
-   (baixe a [Microsoft Win32 Content Prep Tool](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-win32);
-   ela não está incluída neste repositório).
+1. **Baixe** a [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest): o `.intunewin`, o
+   ADMX/ADML e os scripts do Intune estão anexados como arquivos separados (ou compile a partir do código, veja a wiki).
 2. **Políticas**: em *Dispositivos > Configuração > Importar ADMX*, envie `policies/Intune-RebootManager.admx` com
    `policies/en-US/Intune-RebootManager.adml` e crie um perfil a partir do modelo importado. O Intune aceita apenas o ADML en-US;
    o ADML pt-BR é para Group Policy.

@@ -8,7 +8,7 @@ Esta página descreve os testes do repositório, o que cada camada comprova e o 
 
 * **Testes estáticos e de XML não são testes funcionais em Windows.** Verificar a sintaxe de um script ou a estrutura de um ADMX não prova que o script funciona em um dispositivo nem que o Intune aceita o arquivo.
 * **Validar o XML do ADMX/ADML não confirma a importação no Intune.** A importação de ADMX do Intune é um recurso em preview; teste-a no seu tenant.
-* O repositório não traz um relatório de validação concluído: o arquivo `VALIDATION.md` é um rascunho sem tabela de status. O que foi ou não validado em dispositivos reais, em Windows de outros idiomas, em Windows Server e em ARM64 não está registrado. Veja [Limitações conhecidas](Limitacoes-Conhecidas).
+* O arquivo `VALIDATION.md` registra, item a item, o que foi testado e com qual status (PASSED, FAILED, NOT TESTED, BLOCKED, PARTIALLY VALIDATED). O que ainda não foi validado (dispositivos reais com usuário conectado, reinício automático real, Windows de outros idiomas) aparece lá como NOT TESTED. Veja [Limitações conhecidas](Limitacoes-Conhecidas).
 * A contagem de testes abaixo é uma contagem do **código-fonte**, não o resultado de uma execução.
 
 ## Camadas de teste
@@ -62,7 +62,7 @@ O fluxo `.github/workflows/ci.yml` tem quatro trabalhos:
 | `e2e` | `windows-2025` | Testes de ponta a ponta com política em auditoria e somente notificar |
 | `screenshots` | `windows-2025` | Renderiza as 16 pré-visualizações (en-US e pt-BR, quatro estágios, claro e escuro) |
 
-O CI ignora alterações que mexem apenas em `wiki/**` e `**/*.md`. O fluxo `release.yml` é manual, cria uma versão em rascunho com pacotes x64 e arm64, o ZIP do ADMX e as somas SHA-256, em um ambiente protegido `release`.
+O CI ignora alterações que mexem apenas em `wiki/**` e `**/*.md`. O fluxo `release.yml` é manual, cria uma versão em rascunho com os `.intunewin` e pacotes x64 e arm64, o ADMX/ADML, os scripts do Intune e as somas SHA-256, no ambiente `release`; a publicação é um passo manual à parte.
 
 ## Simulação
 
