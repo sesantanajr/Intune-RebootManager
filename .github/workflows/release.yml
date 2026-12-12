@@ -1,7 +1,8 @@
 name: Release (manual, draft)
 
-# Runs only when started by hand. The "release" environment must require a reviewer (Settings > Environments), so nothing is
-# built for release without approval. The result is a DRAFT release: publishing it is a separate, manual decision.
+# Runs only when started by hand. The "release" environment can require a reviewer (Settings > Environments). The result is a
+# DRAFT release: publishing it is a separate, manual decision. The Microsoft Win32 Content Prep Tool is downloaded from
+# Microsoft's repository at run time, checked for a valid Microsoft signature and never committed.
 on:
   workflow_dispatch:
     inputs:
@@ -35,21 +36,49 @@ jobs:
       - name: Build, test and publish (x64 and arm64)
         shell: powershell
         run: .\build\Build.ps1 -Runtime win-x64, win-arm64
+      - name: Download the Microsoft Win32 Content Prep Tool (not redistributed)
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $dir = Join-Path $env:RUNNER_TEMP 'contentprep'
+          New-Item -ItemType Directory $dir -Force | Out-Null
+          $exe = Join-Path $dir 'IntuneWinAppUtil.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool/raw/master/IntuneWinAppUtil.exe' -OutFile $exe
+          $sig = Get-AuthenticodeSignature $exe
+          Write-Host ('SHA-256: {0}' -f (Get-FileHash $exe -Algorithm SHA256).Hash)
+          Write-Host ('Signature: {0} / {1}' -f $sig.Status, $sig.SignerCertificate.Subject)
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw 'IntuneWinAppUtil.exe is not validly signed by Microsoft Corporation.'
+          }
+          "RM_CONTENTPREP=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Package
         shell: powershell
         run: |
+          $v = '${{ inputs.version }}'
           foreach ($rid in 'win-x64', 'win-arm64') {
-            .\build\Build-IntunePackage.ps1 -Runtime $rid
+            .\build\Build-IntunePackage.ps1 -Runtime $rid -IntuneWinAppUtilPath $env:RM_CONTENTPREP
             if ($LASTEXITCODE -ne 0) { throw "Packaging failed for $rid" }
+            Copy-Item "out/intune-$rid/Install.intunewin" "out/Intune-RebootManager-$v-$rid.intunewin"
+            Copy-Item "out/intune-$rid/Detect.ps1" "out/Detect-$rid.ps1"
             Compress-Archive -Path "out/package-$rid/*" -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-package.zip"
-            Compress-Archive -Path "out/intune-$rid/*" -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-intune-scripts.zip"
+            $scripts = Get-ChildItem "out/intune-$rid" -File | Where-Object { $_.Extension -ne '.intunewin' } | ForEach-Object FullName
+            Compress-Archive -LiteralPath $scripts -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-$rid-intune-scripts.zip"
           }
           Compress-Archive -Path policies/* -DestinationPath "out/Intune-RebootManager-${{ inputs.version }}-ADMX.zip"
-          Get-ChildItem out/*.zip | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
+          # Standalone Intune scripts (identical for both runtimes), attached individually for direct download
+          foreach ($f in 'Discovery-RebootCompliance.ps1', 'RebootCompliance.json', 'Detect-RebootCompliance.ps1', 'Remediate-RebootCompliance.ps1',
+                         'Detect-RebootManagerHealth.ps1', 'Remediate-RebootManagerHealth.ps1') {
+            Copy-Item "out/intune-win-x64/$f" "out/$f"
+          }
+          Copy-Item policies/Intune-RebootManager.admx out/
+          # en-US ADML with its original name (Intune accepts only en-US); pt-BR is in the ADMX zip for the Central Store
+          Copy-Item policies/en-US/Intune-RebootManager.adml out/Intune-RebootManager.adml
+          Get-ChildItem out -File | Where-Object { $_.Extension -in '.zip', '.intunewin', '.ps1', '.json', '.admx', '.adml' } | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
             Set-Content out/SHA256SUMS.txt -Encoding ascii
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create "v${{ inputs.version }}" out/*.zip out/SHA256SUMS.txt --draft --title "Intune-RebootManager ${{ inputs.version }}" --notes-file CHANGELOG.md --target "${{ github.sha }}"
+          $files = Get-ChildItem out -File | Where-Object { $_.Extension -in '.zip', '.intunewin', '.ps1', '.json', '.admx', '.adml' } | ForEach-Object FullName
+          gh release create "v${{ inputs.version }}" @files out/SHA256SUMS.txt --draft --title "Intune-RebootManager ${{ inputs.version }}" --notes-file .github/release-notes.md --target "${{ github.sha }}"
