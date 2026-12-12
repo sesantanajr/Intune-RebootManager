@@ -79,6 +79,14 @@ public sealed partial class LocalizationTests
         return dir?.FullName ?? throw new DirectoryNotFoundException("Repository root not found.");
     }
 
+    [Theory]
+    [InlineData("Exception:Meeting,OnBattery", "en-US", "meeting in progress; running on battery")]
+    [InlineData("Exception:CriticalApplication:cad.exe", "pt-BR", "aplicativo crítico em execução: cad.exe")]
+    [InlineData("MaintenanceWindow", "pt-BR", "aguardando a janela de manutenção")]
+    [InlineData("SomethingNew", "en-US", "SomethingNew")]
+    public void Deferral_codes_are_shown_as_text(string code, string language, string expected) =>
+        Assert.Equal(expected, UiText.DeferralReason(code, language));
+
     private static string[] Placeholders(string s) => [.. PlaceholderRegex().Matches(s).Select(m => m.Value).Order(StringComparer.Ordinal)];
 
     [GeneratedRegex(@"\{[A-Za-z0-9]+(:[^}]*)?\}")]

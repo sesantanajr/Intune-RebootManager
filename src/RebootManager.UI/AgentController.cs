@@ -179,7 +179,9 @@ internal sealed class AgentController : IReminderActions, IDisposable
         var ui = s.Ui;
         var text = ReminderText.Build(s, DateTime.UtcNow + _skew, _language, TimeZoneInfo.Local);
         var toastModes = ui.NotificationMode is "ToastOnly" or "ToastAndDialog" or "ToastWithDialogFallback";
-        var wantDialog = ui.DialogEnabled && (ui.NotificationMode is "DialogOnly" or "ToastAndDialog" || stage == Core.Engine.Stage.FinalCountdown);
+        // The final countdown always opens the window (a restart is minutes away), even when DialogEnabled is off.
+        var wantDialog = stage == Core.Engine.Stage.FinalCountdown
+            || (ui.DialogEnabled && ui.NotificationMode is "DialogOnly" or "ToastAndDialog");
         var toastShown = false;
 
         if (ui.ToastEnabled && toastModes && !(wantDialog && ui.PreventDuplicateNotifications && ui.NotificationMode != "ToastAndDialog"))
@@ -194,6 +196,11 @@ internal sealed class AgentController : IReminderActions, IDisposable
                 _ => false,
             };
             wantDialog |= ui.DialogEnabled && fallback && ui.NotificationMode is "ToastWithDialogFallback" or "ToastOnly";
+        }
+        else if (!ui.ToastEnabled && ui.ToastFallback == "OnFailureOrDisabled" && ui.NotificationMode is "ToastWithDialogFallback" or "ToastOnly")
+        {
+            // Toasts disabled by policy: "OnFailureOrDisabled" means the window takes over.
+            wantDialog |= ui.DialogEnabled;
         }
 
         if (wantDialog)

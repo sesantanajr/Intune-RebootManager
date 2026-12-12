@@ -91,7 +91,7 @@ internal sealed class ReminderText
 
         if (!string.IsNullOrEmpty(s.DeferralReason) && automatic)
         {
-            notes.Add(UiText.Format("Label.Deferred", language, s.DeferralReason));
+            notes.Add(UiText.Format("Label.Deferred", language, UiText.DeferralReason(s.DeferralReason, language)));
         }
 
         return new ReminderText

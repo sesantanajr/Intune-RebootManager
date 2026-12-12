@@ -67,6 +67,19 @@ public static class UiText
         ["Reason.Presentation"] = ("presentation in progress", "apresentação em andamento"),
         ["Reason.Meeting"] = ("meeting in progress", "reunião em andamento"),
         ["Reason.FullScreen"] = ("full-screen app", "aplicativo em tela cheia"),
+        ["Reason.OnBattery"] = ("running on battery", "funcionando na bateria"),
+        ["Reason.LowBattery"] = ("low battery", "bateria fraca"),
+        ["Reason.RemoteDesktop"] = ("remote desktop session", "sessão de área de trabalho remota"),
+        ["Reason.SessionLocked"] = ("session locked", "sessão bloqueada"),
+        ["Reason.MultipleUsers"] = ("several users signed in", "vários usuários conectados"),
+        ["Reason.WindowsInstaller"] = ("an installation is running", "uma instalação está em andamento"),
+        ["Reason.CriticalApplication"] = ("critical app running: {0}", "aplicativo crítico em execução: {0}"),
+        ["Reason.MaintenanceWindow"] = ("waiting for the maintenance window", "aguardando a janela de manutenção"),
+        ["Reason.ActiveHours"] = ("waiting until active hours end", "aguardando o fim do horário ativo"),
+        ["Reason.Weekend"] = ("waiting for a weekday", "aguardando um dia útil"),
+        ["Reason.RebootLoopProtection"] = ("paused after several recent restarts", "pausada após várias reinicializações recentes"),
+        ["Reason.WaitingForUserSession"] = ("waiting for a user to sign in", "aguardando um usuário entrar"),
+        ["Reason.SystemShuttingDown"] = ("Windows is already shutting down", "o Windows já está desligando"),
         ["Reason.Other"] = ("{0}", "{0}"),
         ["Duration.Days"] = ("{0} d {1} h", "{0} d {1} h"),
         ["Duration.Hours"] = ("{0} h {1} min", "{0} h {1} min"),
@@ -87,6 +100,21 @@ public static class UiText
         "PtBr" => Portuguese,
         _ => uiCulture.Name.StartsWith("pt", StringComparison.OrdinalIgnoreCase) ? Portuguese : English,
     };
+
+    /// <summary>Turns an engine deferral code ("Exception:Meeting,OnBattery", "MaintenanceWindow",
+    /// "CriticalApplication:app.exe") into user-facing text. Unknown codes are shown as they are.</summary>
+    public static string DeferralReason(string code, string language)
+    {
+        var body = code.StartsWith("Exception:", StringComparison.Ordinal) ? code["Exception:".Length..] : code;
+        var parts = body.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(part =>
+        {
+            var colon = part.IndexOf(':');
+            var kind = colon < 0 ? part : part[..colon];
+            var arg = colon < 0 ? "" : part[(colon + 1)..];
+            return Text.ContainsKey("Reason." + kind) ? Format("Reason." + kind, language, arg) : Format("Reason.Other", language, part);
+        });
+        return string.Join("; ", parts);
+    }
 
     public static string Get(string key, string language)
     {
