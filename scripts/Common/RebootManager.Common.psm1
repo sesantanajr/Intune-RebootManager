@@ -114,6 +114,14 @@ function Invoke-RmSysNativeRelaunch {
     return $false
 }
 
+function Invoke-RmIcacls {
+    <# Runs icacls.exe with /C /Q and throws on a non-zero exit code. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Arguments)
+    $out = & icacls.exe @Arguments /C /Q 2>&1
+    if ($LASTEXITCODE -ne 0) { throw ('icacls {0} failed ({1}): {2}' -f ($Arguments -join ' '), $LASTEXITCODE, ($out -join ' ')) }
+}
+
 function Set-RmDataAcl {
     <#
     ProgramData\Jornada365\RebootManager: inheritance removed; SYSTEM and Administrators full control.
@@ -130,12 +138,18 @@ function Set-RmDataAcl {
     $system = '*S-1-5-18'
     $admins = '*S-1-5-32-544'
     $users = '*S-1-5-32-545'
-    $out = & icacls.exe $paths.DataDir /inheritance:r /grant:r ('{0}:(OI)(CI)F' -f $system) ('{0}:(OI)(CI)F' -f $admins) /T /C /Q 2>&1
-    if ($LASTEXITCODE -ne 0) { throw ('icacls failed on {0}: {1}' -f $paths.DataDir, ($out -join ' ')) }
-    & icacls.exe $paths.DataDir /grant ('{0}:(RX)' -f $users) /C /Q | Out-Null
+    $subDirs = @($paths.AssetsDir, $paths.StateDir, $paths.CacheDir, $paths.LogsDir, $paths.DiagnosticsDir)
+    # 1. Root only (no /T): /inheritance:r and (OI)(CI) are folder settings; applied to files with /T they leave an empty DACL.
+    Invoke-RmIcacls @($paths.DataDir, '/inheritance:r', '/grant:r', ('{0}:(OI)(CI)F' -f $system), ('{0}:(OI)(CI)F' -f $admins))
+    # 2. Subfolders and everything below them go back to inherited ACEs only.
+    foreach ($dir in $subDirs) { Invoke-RmIcacls @($dir, '/reset', '/T') }
+    # 3. Users: read on the root folder itself (this folder only) and inheritable read on Assets and Cache.
+    Invoke-RmIcacls @($paths.DataDir, '/grant', ('{0}:(RX)' -f $users))
     foreach ($dir in @($paths.AssetsDir, $paths.CacheDir)) {
-        $out = & icacls.exe $dir /grant ('{0}:(OI)(CI)RX' -f $users) /T /C /Q 2>&1
-        if ($LASTEXITCODE -ne 0) { throw ('icacls failed on {0}: {1}' -f $dir, ($out -join ' ')) }
+        Invoke-RmIcacls @($dir, '/grant', ('{0}:(OI)(CI)RX' -f $users))
+        if (@(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue).Count -gt 0) {
+            Invoke-RmIcacls @((Join-Path $dir '*'), '/reset', '/T')
+        }
     }
     Write-RmLog ('ACL applied to {0} (SYSTEM/Administrators full; Users read on Assets and Cache).' -f $paths.DataDir)
 }

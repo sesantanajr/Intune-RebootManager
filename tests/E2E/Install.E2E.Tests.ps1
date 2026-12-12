@@ -26,6 +26,8 @@ BeforeAll {
     }
 
     function Invoke-Script([string]$Path, [string[]]$Arguments = @()) {
+        # Child stderr must be captured, not raised: the exit code is what the tests check.
+        $ErrorActionPreference = 'Continue'
         $out = & $ps -NoProfile -ExecutionPolicy Bypass -File $Path @Arguments 2>&1
         return [pscustomobject]@{ Exit = $LASTEXITCODE; Output = ($out | Out-String) }
     }
@@ -87,7 +89,8 @@ Describe 'Install' {
 Describe 'Policy changes' {
     It 'applies the NotificationOnly profile and never enables automatic restart' {
         $reg = Join-Path $repo 'examples\Registry\NotificationOnly.reg'
-        & reg.exe import $reg 2>&1 | Out-Null
+        # reg.exe writes its success message to stderr; run it through cmd so Windows PowerShell 5.1 does not raise it as an error.
+        & cmd.exe /c ('reg.exe import "{0}" >nul 2>&1' -f $reg)
         $LASTEXITCODE | Should -Be 0
         & $diag reevaluate | Out-Null
         $s = Wait-Status { param($x) $x.Mode -eq 'NotifyOnly' } 60
