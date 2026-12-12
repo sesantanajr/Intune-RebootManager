@@ -64,7 +64,7 @@ jobs:
       - name: PSScriptAnalyzer
         shell: powershell
         run: |
-          $r = Invoke-ScriptAnalyzer -Path scripts, build -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $r = @('scripts', 'build') | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 }
           $r | Format-Table RuleName, Severity, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 300 | Write-Host
           if (@($r | Where-Object Severity -eq 'Error').Count) { throw 'PSScriptAnalyzer found errors.' }
       - name: Pester (Windows PowerShell 5.1)
