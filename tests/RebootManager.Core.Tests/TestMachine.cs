@@ -78,7 +78,7 @@ internal sealed class TestMachine
     }
 
     public static IReadOnlyDictionary<string, object> Raw(PolicySettings p) =>
-        p.ToValues().Where(kv => kv.Key is not ("ActiveHoursStart" or "ActiveHoursEnd")).ToDictionary();
+        p.ToValues().Where(kv => kv.Key is not ("ActiveHoursStart" or "ActiveHoursEnd")).ToDictionary(kv => kv.Key, kv => kv.Value);
 
     public double UptimeHours => Biased / 3_600_000.0;
 

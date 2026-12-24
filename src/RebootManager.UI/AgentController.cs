@@ -345,9 +345,9 @@ internal sealed class AgentController : IReminderActions, IDisposable
         {
             target = url.AbsoluteUri;
         }
-        else if (ui.SupportEmail.Length > 0 && ui.SupportEmail.Contains('@', StringComparison.Ordinal) && !ui.SupportEmail.Any(char.IsWhiteSpace))
+        else if (ui.SupportEmail.Length > 0 && ui.SupportEmail.Contains('@') && !ui.SupportEmail.Any(char.IsWhiteSpace))
         {
-            target = "mailto:" + Uri.EscapeDataString(ui.SupportEmail).Replace("%40", "@", StringComparison.Ordinal);
+            target = "mailto:" + Uri.EscapeDataString(ui.SupportEmail).Replace("%40", "@");
         }
 
         if (target is null)

@@ -107,7 +107,7 @@ internal static class Program
                 return 2;
             }
 
-            foreach (var name in key.GetValueNames().Order(StringComparer.Ordinal))
+            foreach (var name in key.GetValueNames().OrderBy(n => n, StringComparer.Ordinal))
             {
                 Console.WriteLine($"  {name,-22} {key.GetValue(name)}");
             }
@@ -191,16 +191,17 @@ internal static class Program
         }
 
         var start = new ProcessStartInfo(ui) { UseShellExecute = false };
-        start.ArgumentList.Add("--preview");
-        start.ArgumentList.Add(Value(args, "--stage") ?? "Warning");
+        var arguments = new List<string> { "--preview", Value(args, "--stage") ?? "Warning" };
         foreach (var option in new[] { "--lang", "--theme", "--screenshot" })
         {
             if (Value(args, option) is string v)
             {
-                start.ArgumentList.Add(option);
-                start.ArgumentList.Add(option == "--screenshot" ? Path.GetFullPath(v) : v);
+                arguments.Add(option);
+                arguments.Add(option == "--screenshot" ? Path.GetFullPath(v) : v);
             }
         }
+
+        start.Arguments = string.Join(" ", arguments.Select(CommandLine.Quote));
 
         using var process = Process.Start(start)!;
         process.WaitForExit();

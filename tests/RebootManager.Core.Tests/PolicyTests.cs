@@ -1,6 +1,5 @@
 using RebootManager.Core.Engine;
 using RebootManager.Core.Policy;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 

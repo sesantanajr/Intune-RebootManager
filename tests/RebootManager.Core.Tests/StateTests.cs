@@ -2,7 +2,6 @@ using System.Text;
 using RebootManager.Core.Engine;
 using RebootManager.Core.Logging;
 using RebootManager.Core.State;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 

@@ -1,24 +1,34 @@
 <Project>
   <!-- Single source of the product version. Build.ps1 -Version x.y.z overrides it with /p:RmVersion=x.y.z. -->
   <PropertyGroup>
-    <RmVersion>1.0.0</RmVersion>
+    <RmVersion>2.0.0</RmVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
-    <Version>$(RmVersion)</Version>
-    <AssemblyVersion>$(RmVersion).0</AssemblyVersion>
-    <FileVersion>$(RmVersion).0</FileVersion>
-    <LangVersion>latest</LangVersion>
+    <!-- .NET Framework 4.7.2 or later is part of Windows since Windows 10 version 1809 and is patched by Windows Update, so the
+         package ships no runtime. One AnyCPU build serves x64 and ARM64. The reasons are in docs/adr/0001-runtime.md. -->
+    <TargetFramework>net472</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>$(RmVersion)</Version>
+    <AssemblyVersion>$(RmVersion).0</AssemblyVersion>
+    <FileVersion>$(RmVersion).0</FileVersion>
+    <InformationalVersion>$(RmVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>Jornada 365</Company>
     <Authors>Sergio Sant'Ana Junior</Authors>
     <Product>Intune-RebootManager</Product>
     <Copyright>Copyright (c) 2026 Sergio Sant'Ana Junior</Copyright>
     <Deterministic>true</Deterministic>
-    <InvariantGlobalization>false</InvariantGlobalization>
-    <SatelliteResourceLanguages>en;pt-BR</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <!-- Build-time only: attributes the C# compiler needs for init, required and nullable annotations. Nothing is shipped. -->
+    <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

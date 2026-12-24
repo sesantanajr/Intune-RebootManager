@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
+using System.Net.Http;
 using System.ServiceProcess;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Hosting;
 using RebootManager.Core.Branding;
 using RebootManager.Core.Engine;
 using RebootManager.Core.Logging;
@@ -18,7 +18,7 @@ namespace RebootManager.Service;
 
 /// <summary>Owns the cycle state, evaluates the policy on a timer and on system events, keeps one user agent per eligible session,
 /// answers the agents over the named pipe and executes restarts the engine authorized. Every engine call runs under one lock.</summary>
-internal sealed class RebootWorker : BackgroundService
+internal sealed class RebootWorker : IDisposable
 {
     private static readonly string ProductVersion = typeof(RebootWorker).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
     private static readonly TimeSpan WaitForUpdateTimeout = TimeSpan.FromSeconds(25);
@@ -50,7 +50,7 @@ internal sealed class RebootWorker : BackgroundService
     private EngineDecision? _last;
     private string _lastStatusKey = "";
     private long _statusVersion;
-    private TaskCompletionSource _changed = NewSignal();
+    private TaskCompletionSource<bool> _changed = NewSignal();
     private IReadOnlyList<SessionInfo> _sessions = [];
     private DateTime? _lastLogonUtc;
     private Guid? _restartInFlight;
@@ -68,9 +68,9 @@ internal sealed class RebootWorker : BackgroundService
         _bootInspector = new BootInspector(m => _log.Warn(m));
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>Runs until <paramref name="stoppingToken"/> is cancelled by the service control manager.</summary>
+    public async Task RunAsync(CancellationToken stoppingToken)
     {
-        await Task.Yield();
         try
         {
             Initialize();
@@ -145,12 +145,11 @@ internal sealed class RebootWorker : BackgroundService
         }
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         _fetcher.Dispose();
         _gate.Dispose();
         _wake.Dispose();
-        base.Dispose();
     }
 
     // ---------------------------------------------------------------- system events
@@ -266,14 +265,14 @@ internal sealed class RebootWorker : BackgroundService
         SaveState();
         _last = d;
         PublishStatus(d);
-        var key = string.Join('|', d.State, d.Mode, d.Stage, d.CycleId, d.NotificationSeq, d.DeadlineUtc, d.SnoozesUsed, d.SnoozeUntilUtc,
+        var key = string.Join("|", d.State, d.Mode, d.Stage, d.CycleId, d.NotificationSeq, d.DeadlineUtc, d.SnoozesUsed, d.SnoozeUntilUtc,
             d.CountdownEndsUtc, d.ScheduledRestartUtc, d.CanSnooze, d.CanSchedule, d.CanRestartNow, d.DeferralReason, d.PendingUpdateRestart,
             _policyHash, _ui.LogoFile, _ui.BannerFile, _ui.IconFile, d.ElapsedMs / 60_000);
         if (key != _lastStatusKey)
         {
             _lastStatusKey = key;
             Interlocked.Increment(ref _statusVersion);
-            Interlocked.Exchange(ref _changed, NewSignal()).TrySetResult();
+            Interlocked.Exchange(ref _changed, NewSignal()).TrySetResult(true);
         }
 
         EnsureAgents(d);
@@ -827,6 +826,5 @@ internal sealed class RebootWorker : BackgroundService
         }
     }
 
-    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
+    private static TaskCompletionSource<bool> NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

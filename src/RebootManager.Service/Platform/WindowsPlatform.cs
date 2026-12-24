@@ -123,12 +123,12 @@ internal sealed class BootInspector(Action<string> log)
 
         using var e = initiated[0];
         var type = e.Properties.Count > 4 ? (e.Properties[4].Value as string ?? "").ToLowerInvariant() : "";
-        if (RestartWords.Any(type.Contains))
+        if (RestartWords.Any(w => type.Contains(w)))
         {
             return ShutdownKind.Restart;
         }
 
-        return PowerOffWords.Any(type.Contains) ? ShutdownKind.PowerOff : ShutdownKind.Unknown;
+        return PowerOffWords.Any(w => type.Contains(w)) ? ShutdownKind.PowerOff : ShutdownKind.Unknown;
     }
 
     private static DateTime? LastKernelBoot(DateTime kernelBootUtc, int bootType)

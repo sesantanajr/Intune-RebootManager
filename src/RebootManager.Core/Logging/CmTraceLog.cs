@@ -61,7 +61,7 @@ public sealed class CmTraceLog
             text += $" (cid {correlationId})";
         }
 
-        var line = string.Create(CultureInfo.InvariantCulture,
+        var line = FormattableString.Invariant(
             $"<![LOG[{text}]LOG]!><time=\"{local:HH:mm:ss.fff}{(bias >= 0 ? "+" : "-")}{Math.Abs(bias):000}\" date=\"{local:MM-dd-yyyy}\" component=\"{Component}\" context=\"\" type=\"{type}\" thread=\"{Environment.CurrentManagedThreadId}\" file=\"\">\r\n");
         lock (_gate)
         {
@@ -90,7 +90,7 @@ public sealed class CmTraceLog
     public static string Sanitize(string message)
     {
         var sb = new StringBuilder(Math.Min(message.Length, 4096));
-        foreach (var ch in message.AsSpan(0, Math.Min(message.Length, 4096)))
+        foreach (var ch in message.Length > 4096 ? message[..4096] : message)
         {
             sb.Append(char.IsControl(ch) ? ' ' : ch);
         }
@@ -115,7 +115,7 @@ public sealed class CmTraceLog
         var limit = _clock().AddDays(-RetentionDays);
         foreach (var f in new DirectoryInfo(Directory).EnumerateFiles(prefix + "*.lo_"))
         {
-            var stamp = f.Name.Length >= prefix.Length + 14 && DateTime.TryParseExact(f.Name.AsSpan(prefix.Length, 14), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)
+            var stamp = f.Name.Length >= prefix.Length + 14 && DateTime.TryParseExact(f.Name.Substring(prefix.Length, 14), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t)
                 ? t
                 : f.LastWriteTimeUtc;
             if (stamp < limit)

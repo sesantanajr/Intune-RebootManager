@@ -111,7 +111,7 @@ public static class PolicyValidator
 
         foreach (var (name, value) in new[] { (nameof(s.PrimaryColor), s.PrimaryColor), (nameof(s.SecondaryColor), s.SecondaryColor), (nameof(s.WarningColor), s.WarningColor), (nameof(s.CriticalColor), s.CriticalColor) })
         {
-            if (!PolicySettings.ColorRegex().IsMatch(value))
+            if (!PolicySettings.ColorPattern.IsMatch(value))
             {
                 Warn(name, "Color must use #RRGGBB; the built-in color is used.");
             }
@@ -122,19 +122,19 @@ public static class PolicyValidator
             Warn(nameof(s.SupportUrl), "Support URL must be an https:// address without credentials; the link is hidden.");
         }
 
-        if (s.SupportEmail.Length > 0 && !PolicySettings.EmailRegex().IsMatch(s.SupportEmail))
+        if (s.SupportEmail.Length > 0 && !PolicySettings.EmailPattern.IsMatch(s.SupportEmail))
         {
             Warn(nameof(s.SupportEmail), "Support e-mail is not valid; it is hidden.");
         }
 
-        if (s.SupportPhone.Length > 0 && !PolicySettings.PhoneRegex().IsMatch(s.SupportPhone))
+        if (s.SupportPhone.Length > 0 && !PolicySettings.PhonePattern.IsMatch(s.SupportPhone))
         {
             Warn(nameof(s.SupportPhone), "Support phone accepts digits, spaces and + ( ) - . only; it is hidden.");
         }
 
         foreach (var (name, value) in new[] { (nameof(s.LogoSha256), s.LogoSha256), (nameof(s.BannerSha256), s.BannerSha256), (nameof(s.IconSha256), s.IconSha256) })
         {
-            if (value.Length > 0 && !PolicySettings.Sha256Regex().IsMatch(value))
+            if (value.Length > 0 && !PolicySettings.Sha256Pattern.IsMatch(value))
             {
                 Warn(name, "SHA-256 must have 64 hexadecimal characters; the image is rejected.");
             }
@@ -148,12 +148,12 @@ public static class PolicyValidator
             }
         }
 
-        if (PolicySettings.ParseNames(s.CriticalProcesses, PolicySettings.ProcessNameRegex(), true) is null)
+        if (PolicySettings.ParseNames(s.CriticalProcesses, PolicySettings.ProcessNamePattern, true) is null)
         {
             Err(nameof(s.CriticalProcesses), "Process list accepts names only (letters, digits, . _ - and spaces), comma-separated.");
         }
 
-        if (PolicySettings.ParseNames(s.AllowedBrandingHosts, PolicySettings.HostRegex(), false) is null)
+        if (PolicySettings.ParseNames(s.AllowedBrandingHosts, PolicySettings.HostPattern, false) is null)
         {
             Err(nameof(s.AllowedBrandingHosts), "Allowed hosts must be host names, comma-separated.");
         }

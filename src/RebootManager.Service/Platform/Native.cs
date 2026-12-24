@@ -3,7 +3,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RebootManager.Service.Platform;
 
-#pragma warning disable SYSLIB1054 // DllImport kept for structs with inline strings; all calls are documented Win32 APIs.
 #pragma warning disable CA1069
 internal static class Native
 {

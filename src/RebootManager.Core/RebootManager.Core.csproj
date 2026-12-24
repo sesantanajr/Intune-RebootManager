@@ -1,12 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>RebootManager.Core</RootNamespace>
-    <Description>Policy model, deterministic reboot state machine, persistent state and shared services (platform independent).</Description>
+    <Description>Policy model, deterministic reboot state machine, persistent state and shared services.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The base library additions in Compat are internal and shared with the other projects of this solution. -->
+    <InternalsVisibleTo Include="RebootManager.IPC" />
+    <InternalsVisibleTo Include="RebootManager.Service" />
+    <InternalsVisibleTo Include="RebootManager.UI" />
+    <InternalsVisibleTo Include="RebootManager.Diagnostics" />
     <InternalsVisibleTo Include="RebootManager.Core.Tests" />
   </ItemGroup>
 </Project>

@@ -70,7 +70,7 @@ internal static class SessionSignals
             }
 
             var lower = name.ToLowerInvariant();
-            if (!MeetingApps.Any(lower.Contains))
+            if (!MeetingApps.Any(a => lower.Contains(a)))
             {
                 continue;
             }

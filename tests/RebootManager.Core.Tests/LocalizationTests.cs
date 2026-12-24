@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 using RebootManager.Core.Localization;
 using RebootManager.Core.Policy;
 using RebootManager.Core.Templating;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 
@@ -68,9 +67,10 @@ public sealed partial class LocalizationTests
         }
     }
 
-    private static string RepoRoot()
+    /// <summary>From the location of this source file, so the tests can be built into any folder.</summary>
+    private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "")
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        var dir = new FileInfo(source).Directory;
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
         {
             dir = dir.Parent;
@@ -87,8 +87,7 @@ public sealed partial class LocalizationTests
     public void Deferral_codes_are_shown_as_text(string code, string language, string expected) =>
         Assert.Equal(expected, UiText.DeferralReason(code, language));
 
-    private static string[] Placeholders(string s) => [.. PlaceholderRegex().Matches(s).Select(m => m.Value).Order(StringComparer.Ordinal)];
+    private static string[] Placeholders(string s) => [.. PlaceholderPattern.Matches(s).Cast<Match>().Select(m => m.Value).OrderBy(v => v, StringComparer.Ordinal)];
 
-    [GeneratedRegex(@"\{[A-Za-z0-9]+(:[^}]*)?\}")]
-    private static partial Regex PlaceholderRegex();
+    private static readonly Regex PlaceholderPattern = new(@"\{[A-Za-z0-9]+(:[^}]*)?\}", RegexOptions.CultureInvariant);
 }

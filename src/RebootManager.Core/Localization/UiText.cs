@@ -106,7 +106,7 @@ public static class UiText
     public static string DeferralReason(string code, string language)
     {
         var body = code.StartsWith("Exception:", StringComparison.Ordinal) ? code["Exception:".Length..] : code;
-        var parts = body.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(part =>
+        var parts = body.SplitTrimmed(removeEmpty: true).Select(part =>
         {
             var colon = part.IndexOf(':');
             var kind = colon < 0 ? part : part[..colon];

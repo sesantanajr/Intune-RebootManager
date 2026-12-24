@@ -1,25 +1,37 @@
 using System.Runtime.InteropServices;
-using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
 
 namespace RebootManager.IPC;
 
-[SupportedOSPlatform("windows")]
-internal static partial class NativeMethods
+internal static class NativeMethods
 {
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
+    internal const uint PipeAccessDuplex = 0x3;
+    internal const uint FileFlagOverlapped = 0x4000_0000;
+    internal const uint FileFlagFirstPipeInstance = 0x0008_0000;
+    internal const uint PipeRejectRemoteClients = 0x8;
+    internal const uint PipeUnlimitedInstances = 255;
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool GetNamedPipeClientSessionId(SafePipeHandle pipe, out uint sessionId);
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SecurityAttributes
+    {
+        public int Length;
+        public IntPtr SecurityDescriptor;
+        public int InheritHandle;
+    }
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool GetNamedPipeServerSessionId(SafePipeHandle pipe, out uint sessionId);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateNamedPipeW")]
+    internal static extern SafePipeHandle CreateNamedPipe(
+        string name, uint openMode, uint pipeMode, uint maxInstances, uint outBufferSize, uint inBufferSize, uint defaultTimeout, ref SecurityAttributes security);
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+    internal static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetNamedPipeClientSessionId(SafePipeHandle pipe, out uint sessionId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetNamedPipeServerSessionId(SafePipeHandle pipe, out uint sessionId);
 }

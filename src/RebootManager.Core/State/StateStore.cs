@@ -62,7 +62,7 @@ public sealed class StateStore(string directory)
         var tmp = Path.Combine(directory, $"{FileName}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp");
         using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
         {
-            fs.Write(bytes);
+            fs.Write(bytes, 0, bytes.Length);
             fs.Flush(flushToDisk: true);
         }
 

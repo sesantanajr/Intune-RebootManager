@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using RebootManager.Core.Branding;
@@ -74,12 +75,11 @@ internal static class StatusPublisher
 /// bounded size and time. UNC paths are read with the computer account.</summary>
 internal sealed class RemoteFetcher : IRemoteResourceFetcher, IDisposable
 {
-    private readonly HttpClient _http = new(new SocketsHttpHandler
+    private readonly HttpClient _http = new(new HttpClientHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false,
-        Credentials = null,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        UseDefaultCredentials = false,
     })
     { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -88,7 +88,7 @@ internal sealed class RemoteFetcher : IRemoteResourceFetcher, IDisposable
         if (location.Kind == ResourceLocationKind.Unc)
         {
             var info = new FileInfo(location.Value);
-            return info.Exists && info.Length <= maxBytes ? await File.ReadAllBytesAsync(location.Value, ct).ConfigureAwait(false) : null;
+            return info.Exists && info.Length <= maxBytes ? await Task.Run(() => File.ReadAllBytes(location.Value), ct).ConfigureAwait(false) : null;
         }
 
         var uri = new Uri(location.Value);
@@ -100,7 +100,7 @@ internal sealed class RemoteFetcher : IRemoteResourceFetcher, IDisposable
             }
 
             using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            if (response.StatusCode is HttpStatusCode.Moved or HttpStatusCode.Redirect or HttpStatusCode.RedirectKeepVerb or HttpStatusCode.PermanentRedirect or HttpStatusCode.TemporaryRedirect)
+            if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
             {
                 if (response.Headers.Location is not Uri next)
                 {
@@ -116,11 +116,13 @@ internal sealed class RemoteFetcher : IRemoteResourceFetcher, IDisposable
                 return null;
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            // The client timeout ends with the headers: closing the response is what ends a stalled body.
+            using var stop = ct.Register(response.Dispose);
+            using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
             using var ms = new MemoryStream();
             var buffer = new byte[81920];
             int n;
-            while ((n = await stream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            while ((n = await stream.ReadAsync(buffer, 0, buffer.Length, ct).ConfigureAwait(false)) > 0)
             {
                 if (ms.Length + n > maxBytes)
                 {
