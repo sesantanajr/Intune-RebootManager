@@ -13,11 +13,9 @@ namespace RebootManager.Service.Platform;
 /// <summary>Writes the main events to the Application log (source registered by Install.ps1).</summary>
 internal sealed class EventLogSink
 {
-    public bool Enabled { get; set; } = true;
-
     public void Write(EngineEvent e)
     {
-        if (!Enabled || e.Level == EventLevel.Verbose)
+        if (e.Level == EventLevel.Verbose)
         {
             return;
         }

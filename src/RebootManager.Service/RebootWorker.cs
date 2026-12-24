@@ -35,11 +35,11 @@ internal sealed class RebootWorker : IDisposable
     private readonly CmTraceLog _log;
     private readonly CmTraceLog _uiLog;
     private readonly CmTraceLog _policyLog;
-    private readonly EventLogSink _eventLog = new();
-    private readonly BootInspector _bootInspector;
+    private readonly ServiceEnvironment _env;
     private readonly RemoteFetcher _fetcher = new();
     private readonly ConcurrentDictionary<int, (ClientSignals Signals, DateTime Utc)> _clientSignals = new();
     private readonly ConcurrentDictionary<int, DateTime> _launchAttempts = new();
+    private long _evaluations;
     private readonly string _agentPath = Path.Combine(AppContext.BaseDirectory, ProductPaths.AgentExeName);
 
     private StateStore _store = null!;
@@ -68,14 +68,17 @@ internal sealed class RebootWorker : IDisposable
     private DateTime _lastCleanupUtc = DateTime.MinValue;
     private volatile bool _systemShuttingDown;
 
-    public RebootWorker()
+    public RebootWorker(ServiceEnvironment? environment = null)
     {
+        _env = environment ?? new ServiceEnvironment();
         Directory.CreateDirectory(ProductPaths.LogsDir);
         _log = new CmTraceLog(ProductPaths.LogsDir, ProductPaths.LogFiles.Service, "RebootManager.Service");
         _uiLog = new CmTraceLog(ProductPaths.LogsDir, ProductPaths.LogFiles.UI, "RebootManager.UI");
         _policyLog = new CmTraceLog(ProductPaths.LogsDir, ProductPaths.LogFiles.Policy, "RebootManager.Policy");
-        _bootInspector = new BootInspector(m => _log.Warn(m));
     }
+
+    /// <summary>Passes of the main loop since the start, failed ones included.</summary>
+    internal long Evaluations => Interlocked.Read(ref _evaluations);
 
     /// <summary>Runs until <paramref name="stoppingToken"/> is cancelled by the service control manager.</summary>
     public async Task RunAsync(CancellationToken stoppingToken)
@@ -101,7 +104,8 @@ internal sealed class RebootWorker : IDisposable
             {
                 _log.Verbose(m);
             }
-        });
+        })
+        { PipeName = _env.PipeName, ServerSid = _env.PipeOwner };
         var pipeTask = Task.Run(() => server.RunAsync(stoppingToken), CancellationToken.None);
         using var watcher = new PolicyChangeWatcher(Wake, m => _log.Warn(m));
         watcher.Start();
@@ -112,7 +116,7 @@ internal sealed class RebootWorker : IDisposable
             TimeSpan next;
             try
             {
-                if (_brandingDirty || _brandingRetryUtc <= DateTime.UtcNow)
+                if (_brandingDirty || _brandingRetryUtc <= _env.UtcNow)
                 {
                     await RefreshBrandingAsync(stoppingToken).ConfigureAwait(false);
                 }
@@ -136,6 +140,7 @@ internal sealed class RebootWorker : IDisposable
                 throw;
             }
 
+            Interlocked.Increment(ref _evaluations);
             try
             {
                 await _wake.WaitAsync(next, stoppingToken).ConfigureAwait(false);
@@ -179,7 +184,7 @@ internal sealed class RebootWorker : IDisposable
     {
         if (reason == SessionChangeReason.SessionLogon)
         {
-            Interlocked.Exchange(ref _lastLogonTicks, DateTime.UtcNow.Ticks);
+            Interlocked.Exchange(ref _lastLogonTicks, _env.UtcNow.Ticks);
         }
 
         if (reason == SessionChangeReason.SessionLogoff)
@@ -270,9 +275,9 @@ internal sealed class RebootWorker : IDisposable
         var ctx = BuildContext();
         var decision = _engine.Evaluate(_settings, ctx);
         Apply(decision, ctx);
-        if (DateTime.UtcNow - _lastCleanupUtc > TimeSpan.FromHours(12))
+        if (_env.UtcNow - _lastCleanupUtc > TimeSpan.FromHours(12))
         {
-            _lastCleanupUtc = DateTime.UtcNow;
+            _lastCleanupUtc = _env.UtcNow;
             _log.CleanupArchives();
             _uiLog.CleanupArchives();
             _policyLog.CleanupArchives();
@@ -322,7 +327,7 @@ internal sealed class RebootWorker : IDisposable
         if (!request.UserInitiated)
         {
             // Re-read the policy right before acting: a policy removed or switched to audit in the last minutes cancels the restart.
-            var fresh = PolicyLoader.Load(new RegistryPolicySource());
+            var fresh = PolicyLoader.Load(_env.PolicySource);
             if (!_engine.ConfirmAutomaticRestart(fresh.Settings, fresh.IsValid, request.Id))
             {
                 SaveState();
@@ -331,7 +336,7 @@ internal sealed class RebootWorker : IDisposable
             }
         }
 
-        if (SystemClock.ShuttingDown || _systemShuttingDown)
+        if (_env.ShuttingDown || _systemShuttingDown)
         {
             _log.Info($"Restart {request.Id} not sent: Windows is already shutting down.", EventIds.RestartSkippedShutdownInProgress);
             return null;
@@ -340,7 +345,7 @@ internal sealed class RebootWorker : IDisposable
         _restartInFlight = request.Id;
         SaveState();
         var session = requestedBy ?? _sessions.OrderByDescending(s => s.IsConsole && s.IsActive).ThenByDescending(s => s.IsActive).FirstOrDefault()?.SessionId;
-        var outcome = RestartExecutor.Restart(request, $"{DisplayName()}: {request.Reason}", session);
+        var outcome = _env.Restart(request, $"{DisplayName()}: {request.Reason}", session);
         var error = outcome.Accepted ? null : $"{new Win32Exception(outcome.Error).Message} ({outcome.Error})";
         _log.Write(outcome.Accepted ? EventLevel.Information : EventLevel.Error,
             $"Restart {request.Id} ({request.Reason}): {(error is not null ? "not accepted, " + error : outcome.AlreadyUnderWay ? "Windows already has a restart under way" : "sent to Windows")}. Calls: {outcome.Trace}.",
@@ -365,7 +370,7 @@ internal sealed class RebootWorker : IDisposable
         if (!fresh)
         {
             _bootDirty = false;
-            _boot = (_bootInspector.Observe(now - TimeSpan.FromMilliseconds(biasedMs)), biasedMs, slept);
+            _boot = (_env.ObserveBoot(now - TimeSpan.FromMilliseconds(biasedMs), m => _log.Warn(m)), biasedMs, slept);
         }
 
         return _boot!.Value.Value;
@@ -374,12 +379,12 @@ internal sealed class RebootWorker : IDisposable
     private EvaluationContext BuildContext()
     {
         TimeZoneInfo.ClearCachedData();
-        var now = DateTime.UtcNow;
-        var biased = SystemClock.BiasedMs;
-        var unbiased = SystemClock.UnbiasedMs;
-        var sessions = WtsSessions.Enumerate();
+        var now = _env.UtcNow;
+        var biased = _env.BiasedMs;
+        var unbiased = _env.UnbiasedMs;
+        var sessions = _env.Sessions();
         _sessions = sessions;
-        var (onBattery, percent) = HostSignals.Power();
+        var (onBattery, percent) = _env.Power();
         var live = _clientSignals
             .Where(kv => now - kv.Value.Utc < ClientSignalLifetime && sessions.Any(s => s.SessionId == kv.Key))
             .Select(kv => kv.Value.Signals)
@@ -391,8 +396,8 @@ internal sealed class RebootWorker : IDisposable
             PresentationMode = live.Any(s => s.PresentationMode),
             FullScreen = live.Any(s => s.FullScreen),
             MeetingLikely = live.Any(s => s.MeetingLikely),
-            RunningProcessNames = _settings.DeferDuringCriticalApps && _settings.CriticalProcessNames.Count > 0 ? HostSignals.ProcessNames() : [],
-            WindowsInstallerBusy = HostSignals.WindowsInstallerBusy(),
+            RunningProcessNames = _settings.DeferDuringCriticalApps && _settings.CriticalProcessNames.Count > 0 ? _env.ProcessNames() : [],
+            WindowsInstallerBusy = _env.WindowsInstallerBusy(),
         };
 
         var pending = PendingRestartInfo.None;
@@ -401,7 +406,7 @@ internal sealed class RebootWorker : IDisposable
             if (_pendingCache is not { } p || _pendingDirty || now - p.Utc > TimeSpan.FromMinutes(5) || now < p.Utc)
             {
                 _pendingDirty = false;
-                _pendingCache = p = (now, PendingRestartDetector.Detect(m => _log.Verbose(m)));
+                _pendingCache = p = (now, _env.PendingRestart(m => _log.Verbose(m)));
             }
 
             pending = p.Value;
@@ -413,13 +418,13 @@ internal sealed class RebootWorker : IDisposable
             UtcNow = now,
             BiasedMs = biased,
             UnbiasedMs = unbiased,
-            KernelSessionId = KernelSession.Id(m => _log.Verbose(m)),
+            KernelSessionId = _env.KernelSessionId(m => _log.Verbose(m)),
             TimeZone = TimeZoneInfo.Local,
             Boot = ObserveBoot(now, biased, unbiased),
             Sessions = sessions,
             Signals = signals,
             Pending = pending,
-            SystemShuttingDown = _systemShuttingDown || SystemClock.ShuttingDown,
+            SystemShuttingDown = _systemShuttingDown || _env.ShuttingDown,
             LastLogonUtc = logon == 0 ? null : new DateTime(logon, DateTimeKind.Utc),
             PolicyValid = _policyValid,
         };
@@ -429,7 +434,7 @@ internal sealed class RebootWorker : IDisposable
 
     private void LoadPolicy()
     {
-        var result = PolicyLoader.Load(new RegistryPolicySource());
+        var result = PolicyLoader.Load(_env.PolicySource);
         var fingerprint = result.Hash + "\n" + string.Join("\n", result.Issues);
         if (fingerprint == _policyFingerprint)
         {
@@ -463,7 +468,7 @@ internal sealed class RebootWorker : IDisposable
             _policyHash = result.Hash;
             if (state.PolicyHash != result.Hash)
             {
-                state.PolicyChangedUtc = DateTime.UtcNow;
+                state.PolicyChangedUtc = _env.UtcNow;
                 state.PolicyHash = result.Hash;
             }
 
@@ -483,7 +488,7 @@ internal sealed class RebootWorker : IDisposable
         if (_toastName != DisplayName())
         {
             _toastName = DisplayName();
-            ToastShortcut.Ensure(_toastName, _agentPath, m => _log.Info(m));
+            _env.EnsureToastShortcut(_toastName, _agentPath, m => _log.Info(m));
         }
     }
 
@@ -505,7 +510,6 @@ internal sealed class RebootWorker : IDisposable
             }
         }
 
-        _eventLog.Enabled = _settings.EventLogEnabled;
     }
 
     private async Task RefreshBrandingAsync(CancellationToken ct)
@@ -538,7 +542,7 @@ internal sealed class RebootWorker : IDisposable
         ct.ThrowIfCancellationRequested();
         _brandingFailures = assets.Any(a => a.Retry) ? _brandingFailures + 1 : 0;
         var retry = TimeSpan.FromMinutes(15 * Math.Pow(2, Math.Clamp(_brandingFailures - 1, 0, 4))); // 15 min, doubling up to 4 h
-        _brandingRetryUtc = _brandingFailures > 0 ? DateTime.UtcNow + retry : null;
+        _brandingRetryUtc = _brandingFailures > 0 ? _env.UtcNow + retry : null;
         foreach (var a in assets.Where(a => a.Error is not null))
         {
             _log.Warn($"Branding {a.Asset}: {a.Error} {(a.CachePath is null ? "The built-in image is used." : "The last downloaded image is used.")}{(a.Retry ? $" Next attempt in {retry.TotalMinutes:F0} min." : "")}", EventIds.BrandingInvalid);
@@ -647,7 +651,7 @@ internal sealed class RebootWorker : IDisposable
 
         foreach (var s in _sessions.Where(s => SessionEligible(s.SessionId)))
         {
-            var now = DateTime.UtcNow;
+            var now = _env.UtcNow;
             if (_launchAttempts.TryGetValue(s.SessionId, out var last) && now - last < AgentRelaunchDelay)
             {
                 continue;
@@ -655,13 +659,13 @@ internal sealed class RebootWorker : IDisposable
 
             try
             {
-                if (UserProcessLauncher.IsAgentRunning(s.SessionId, _agentPath))
+                if (_env.IsAgentRunning(s.SessionId, _agentPath))
                 {
                     continue;
                 }
 
                 _launchAttempts[s.SessionId] = now;
-                var pid = UserProcessLauncher.Launch(s.SessionId, _agentPath);
+                var pid = _env.LaunchAgent(s.SessionId, _agentPath);
                 _log.Info($"Agent started in session {s.SessionId} ({s.UserName}), pid {pid}.", EventIds.AgentLaunched);
             }
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or UnauthorizedAccessException)
@@ -718,7 +722,7 @@ internal sealed class RebootWorker : IDisposable
                 }
 
                 var previous = _clientSignals.TryGetValue(who.SessionId, out var old) ? old.Signals : null;
-                _clientSignals[who.SessionId] = (req.Signals!, DateTime.UtcNow);
+                _clientSignals[who.SessionId] = (req.Signals!, _env.UtcNow);
                 if (previous != req.Signals)
                 {
                     Wake();
@@ -772,7 +776,7 @@ internal sealed class RebootWorker : IDisposable
         var version = Interlocked.Read(ref _statusVersion);
         if (d is null)
         {
-            return new StatusDto { State = "Starting", StatusVersion = version, NowUtc = DateTime.UtcNow, AgentShouldExit = false, Ui = _ui };
+            return new StatusDto { State = "Starting", StatusVersion = version, NowUtc = _env.UtcNow, AgentShouldExit = false, Ui = _ui };
         }
 
         var eligible = SessionEligible(who.SessionId);
@@ -787,7 +791,7 @@ internal sealed class RebootWorker : IDisposable
             StatusVersion = version,
             NotifyThisSession = eligible && needed,
             AgentShouldExit = !eligible || !needed,
-            NowUtc = DateTime.UtcNow,
+            NowUtc = _env.UtcNow,
             UptimeMs = d.ElapsedMs,
             LastBootUtc = d.LastValidBootUtc,
             DeadlineUtc = d.DeadlineUtc,
@@ -817,11 +821,11 @@ internal sealed class RebootWorker : IDisposable
         {
             if (_settings.ComplianceReporting)
             {
-                StatusPublisher.Publish(d, _policyValid, _policyHash, ProductVersion);
+                _env.PublishStatus(d, _policyValid, _policyHash, ProductVersion);
             }
             else
             {
-                StatusPublisher.Remove();
+                _env.RemoveStatus();
             }
 
             if (_settings.DiagnosticMode)
@@ -851,7 +855,10 @@ internal sealed class RebootWorker : IDisposable
     private void Log(EngineEvent e)
     {
         _log.Write(e.Level, e.Message, e.Id);
-        _eventLog.Write(e);
+        if (_settings.EventLogEnabled)
+        {
+            _env.WriteEvent(e);
+        }
     }
 
     private string DisplayName() =>
