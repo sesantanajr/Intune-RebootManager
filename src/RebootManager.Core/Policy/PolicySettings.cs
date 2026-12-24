@@ -44,6 +44,21 @@ public sealed partial record PolicySettings
     /// <summary>True when the policy writes ActiveHoursStart/End (element policies have no separate enabled flag).</summary>
     public bool ActiveHoursConfigured { get; init; }
 
+    /// <summary>False when the combination of channels leaves nothing but the icon in the notification area for a reminder.</summary>
+    public bool RemindersHaveAChannel => NotificationMode switch
+    {
+        NotificationMode.DialogOnly => DialogEnabled,
+        NotificationMode.ToastAndDialog => ToastEnabled || DialogEnabled,
+        _ => ToastEnabled || (DialogEnabled && ToastFallback == ToastFallback.OnFailureOrDisabled),
+    };
+
+    /// <summary>Support contacts as they may be shown: empty when the value is not valid.</summary>
+    public string ShownSupportUrl => Uri.TryCreate(SupportUrl, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.UserInfo.Length == 0 ? SupportUrl : "";
+
+    public string ShownSupportEmail => EmailPattern.IsMatch(SupportEmail) ? SupportEmail : "";
+
+    public string ShownSupportPhone => PhonePattern.IsMatch(SupportPhone) ? SupportPhone : "";
+
     public static PolicySettings Default { get; } = new();
 
     internal static IReadOnlyList<int>? ParseIntList(string text, int min, int max)

@@ -44,6 +44,7 @@ public static class UiText
         ["Label.ScheduledFor"] = ("Restart scheduled for {0}", "Reinicialização agendada para {0}"),
         ["Label.PendingUpdates"] = ("Windows updates are waiting for this restart.", "Atualizações do Windows aguardam esta reinicialização."),
         ["Label.Deferred"] = ("Automatic restart on hold: {0}", "Reinicialização automática em espera: {0}"),
+        ["Label.Contact"] = ("Support: {0}", "Suporte: {0}"),
         ["Label.Preview"] = ("Preview: sample data, no restart will happen", "Pré-visualização: dados de exemplo, nenhuma reinicialização ocorrerá"),
         ["Button.RestartNow"] = ("Restart now", "Reiniciar agora"),
         ["Button.Snooze"] = ("Remind me later", "Lembrar mais tarde"),

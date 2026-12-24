@@ -139,6 +139,26 @@ public sealed class WindowTests(WpfHost wpf) : IClassFixture<WpfHost>
     });
 
     [Fact]
+    public Task Support_phone_and_mail_are_shown() => wpf.RunAsync(async () =>
+    {
+        var s = Sample(Stage.Warning);
+        var w = await ShowAsync(s with { Ui = s.Ui with { SupportUrl = "", SupportEmail = "", SupportPhone = "+55 11 5555-0100" } }, language: Pt);
+        Assert.False(w.SupportButton.IsVisible); // no address to open
+        Assert.True(w.ContactText.IsVisible);
+        Assert.Equal("Suporte: +55 11 5555-0100", w.ContactText.Text);
+
+        w.Update(s with { Ui = s.Ui with { SupportEmail = "suporte@contoso.com", SupportPhone = "+55 11 5555-0100" } }, TimeSpan.Zero, Pt, false);
+        Assert.True(w.SupportButton.IsVisible);
+        Assert.Equal("Suporte: +55 11 5555-0100 · suporte@contoso.com", w.ContactText.Text);
+
+        w.Update(s with { Ui = s.Ui with { SupportPhone = "+55 11 5555-0100", ShowSupportLink = false } }, TimeSpan.Zero, Pt, false);
+        Assert.False(w.ContactText.IsVisible);
+        w.Update(s with { Ui = s.Ui with { SupportPhone = "" } }, TimeSpan.Zero, Pt, false);
+        Assert.False(w.ContactText.IsVisible);
+        w.CloseByCode();
+    });
+
+    [Fact]
     public Task Long_button_texts_from_the_policy_stay_inside_the_window() => wpf.RunAsync(async () =>
     {
         var s = Sample(Stage.Warning);

@@ -18,11 +18,11 @@ Políticas: **102** em 13 categorias; valores de registro: **115**.
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O serviço monitora o uptime e aplica as demais políticas.
+Se você habilitar esta política: O serviço monitora o uptime e aplica as demais políticas.
 
-Se você desabilitar esta configuração: O motor entra no estado Disabled: sem notificações, sem contagem regressiva e sem reinicialização. Uma contagem em andamento é cancelada e os agentes de notificação são fechados.
+Se você desabilitar esta política: O motor entra no estado Disabled: sem notificações, sem contagem regressiva e sem reinicialização. Uma contagem em andamento é cancelada e os agentes de notificação são fechados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - Enabled (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -33,7 +33,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Desabilitar é a parada de emergência para toda a frota.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -47,11 +47,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Somente auditoria: nada é exibido ao usuário e nada é reiniciado.
+Se você habilitar esta política: Somente auditoria: nada é exibido ao usuário e nada é reiniciado.
 
-Se você desabilitar esta configuração: O Modo de Gerenciamento, Habilitar Reinicialização Obrigatória e as demais políticas definem o comportamento.
+Se você desabilitar esta política: O Modo de Gerenciamento, Habilitar Reinicialização Obrigatória e as demais políticas definem o comportamento.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AuditMode (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -62,7 +62,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Uma instalação nova começa em auditoria. Desabilite explicitamente para sair da fase piloto.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -76,11 +76,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ManagementMode (REG_DWORD): padrão Somente notificar (sem reinicialização automática) (1); faixa 0 = AuditOnly, 1 = NotifyOnly, 2 = Enforce.
@@ -91,7 +91,7 @@ Dependências: O Modo de Auditoria precisa estar desabilitado; Habilitar Reinici
 
 Impacto operacional: Enforce sem Habilitar Reinicialização Obrigatória se comporta como Somente notificar e o diagnóstico informa a inconsistência.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -105,11 +105,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - EvaluationIntervalMinutes (REG_DWORD): padrão 15; faixa 5-240.
@@ -120,7 +120,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Valores menores só aumentam a precisão dos registros; os prazos já são agendados com exatidão.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -134,11 +134,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - Language (REG_DWORD): padrão Automático (idioma de exibição do usuário) (0); faixa 0 = Auto, 1 = EnUs, 2 = PtBr.
@@ -147,13 +147,13 @@ Exemplo: Language=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Modo de Validação do Boot
 
-`BootValidationMode` - Define qual tipo de inicialização satisfaz a política e inicia um novo ciclo. FullBootOnly e RestartOrFullShutdown são equivalentes no Windows: ambos exigem uma nova sessão de kernel (reinicialização, ou desligamento completo seguido de boot a frio). RestartOrShutdown também aceita o boot híbrido do Fast Startup, detectado pelo evento 27 do Kernel-Boot. Suspensão, hibernação, logoff, bloqueio e troca de usuário nunca satisfazem a política.
+`BootValidationMode` - Define qual tipo de inicialização satisfaz a política e inicia um novo ciclo. FullBootOnly e RestartOrFullShutdown fazem o mesmo e os dois existem apenas por compatibilidade: exigem uma nova sessão de kernel (reinicialização, ou desligamento completo seguido de boot a frio). RestartOrShutdown também aceita o boot híbrido do Fast Startup, detectado pelo evento 27 do Kernel-Boot. Suspensão, hibernação, logoff, bloqueio e troca de usuário nunca satisfazem a política.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -161,11 +161,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - BootValidationMode (REG_DWORD): padrão Somente boot completo (nova sessão de kernel) (0); faixa 0 = FullBootOnly, 1 = RestartOrFullShutdown, 2 = RestartOrShutdown.
@@ -176,7 +176,7 @@ Dependências: Combinada com Aceitar Desligamento Híbrido (OU): um boot com Fas
 
 Impacto operacional: Aceitar o Fast Startup permite cumprir a política com Desligar, mas atualizações pendentes e reinício de drivers podem não ser aplicados.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -184,7 +184,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 ### Configurar o Uptime Máximo
 
-`MaximumUptime` - Limite absoluto, em horas desde o último boot válido. Ao ser atingido inicia a contagem regressiva final (ou o dispositivo continua sendo notificado quando a reinicialização automática não é permitida). Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário.
+`MaximumUptime` - Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -192,11 +192,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaximumUptimeHours (REG_DWORD): padrão 168; faixa 4-8760.
@@ -207,7 +207,7 @@ Dependências: Precisa ser maior que o Limite do Aviso Inicial.
 
 Impacto operacional: 168 horas = 7 dias.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -221,11 +221,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - WarningThresholdHours (REG_DWORD): padrão 120; faixa 1-8760.
@@ -234,7 +234,7 @@ Exemplo: WarningThresholdHours=120
 
 Dependências: Precisa ser menor que o Uptime Máximo.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -248,11 +248,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - UptimeCalculation (REG_DWORD): padrão Incluir suspensão e hibernação (0); faixa 0 = IncludeSleep, 1 = ExcludeSleep.
@@ -261,13 +261,13 @@ Exemplo: UptimeCalculation=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Aceitar Desligamento Completo
 
-`AcceptFullShutdown` - Define se um desligamento completo seguido de boot a frio satisfaz a política, além da reinicialização. O tipo do desligamento anterior é lido do evento 1074 do User32. Quando o tipo não pode ser determinado, o boot é aceito para evitar uma reinicialização forçada indevida, e a decisão é registrada.
+`AcceptFullShutdown` - Define se um desligamento completo seguido de boot a frio satisfaz a política, além da reinicialização. O tipo do desligamento anterior é lido do log de eventos Sistema (evento 109 do Kernel-Power ou, na falta dele, evento 1074 do User32). Quando o tipo não pode ser determinado, o boot é aceito, para evitar uma reinicialização indevida, e a decisão é registrada.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -275,11 +275,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Um boot a frio após desligamento completo inicia um novo ciclo.
+Se você habilitar esta política: Um boot a frio após desligamento completo inicia um novo ciclo.
 
-Se você desabilitar esta configuração: Somente a reinicialização inicia um novo ciclo; o uptime continua acumulando após um desligamento.
+Se você desabilitar esta política: Somente a reinicialização inicia um novo ciclo; o uptime continua acumulando após um desligamento.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AcceptFullShutdown (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -288,7 +288,7 @@ Exemplo: AcceptFullShutdown=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -302,11 +302,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Um boot híbrido inicia um novo ciclo.
+Se você habilitar esta política: Um boot híbrido inicia um novo ciclo.
 
-Se você desabilitar esta configuração: Um boot híbrido não inicia um novo ciclo.
+Se você desabilitar esta política: Um boot híbrido não inicia um novo ciclo.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AcceptHybridShutdown (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -317,7 +317,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Mantenha desabilitada quando o objetivo é aplicar atualizações e reiniciar o kernel.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -331,11 +331,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - FirstInstallGraceHours (REG_DWORD): padrão 24; faixa 0-720.
@@ -344,7 +344,7 @@ Exemplo: FirstInstallGraceHours=24
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -360,11 +360,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Ao final da contagem regressiva o dispositivo é reiniciado conforme Configurar o Comportamento da Reinicialização.
+Se você habilitar esta política: Ao final da contagem regressiva o dispositivo é reiniciado conforme Configurar o Comportamento da Reinicialização.
 
-Se você desabilitar esta configuração: A contagem regressiva final é substituída por notificações críticas repetidas; o dispositivo nunca é reiniciado automaticamente.
+Se você desabilitar esta política: A contagem regressiva final é substituída por notificações críticas repetidas; o dispositivo nunca é reiniciado automaticamente.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MandatoryRestart (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -375,7 +375,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Usuários podem perder trabalho não salvo se Forçar Aplicativos Após a Contagem estiver selecionado.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -389,11 +389,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MinimumNoticeHours (REG_DWORD): padrão 4; faixa 0-168.
@@ -402,13 +402,13 @@ Exemplo: MinimumNoticeHours=4
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar a Contagem Regressiva Final
 
-`FinalCountdown` - Duração da contagem regressiva final exibida antes da reinicialização automática.
+`FinalCountdown` - Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo por pelo menos 5 minutos antes da reinicialização.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -416,11 +416,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - FinalCountdownMinutes (REG_DWORD): padrão 15; faixa 5-240.
@@ -429,13 +429,13 @@ Exemplo: FinalCountdownMinutes=15
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Comportamento da Reinicialização
 
-`RestartBehavior` - Como a reinicialização é solicitada ao final da contagem (InitiateShutdownW). Graceful solicita uma vez e permite que aplicativos com trabalho não salvo bloqueiem. Mandatory solicita da mesma forma, mas tenta de novo após o intervalo até o limite de tentativas. Forçar Aplicativos Após a Contagem fecha aplicativos mesmo com trabalho não salvo (SHUTDOWN_FORCE_OTHERS) e precisa ser escolhido explicitamente.
+`RestartBehavior` - O que acontece com os aplicativos abertos, e quantas vezes a reinicialização é tentada, ao final da contagem. Graceful pede ao Windows uma única vez e permite que um aplicativo com trabalho não salvo bloqueie a reinicialização. Mandatory faz o mesmo e tenta de novo, com nova contagem, até Configurar o Limite de Tentativas de Reinicialização. ForceAppsAfterCountdown fecha os aplicativos mesmo com trabalho não salvo e precisa ser escolhido explicitamente. Quando o próprio Windows recusa o pedido, nenhum aplicativo foi fechado e ele é repetido em qualquer modo. Uma reinicialização iniciada ou agendada pelo usuário nunca força o fechamento de aplicativos.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -443,11 +443,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - RestartBehavior (REG_DWORD): padrão Mandatory (novas tentativas, apps podem bloquear) (1); faixa 0 = Graceful, 1 = Mandatory, 2 = ForceAppsAfterCountdown.
@@ -458,7 +458,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Forçar Aplicativos Após a Contagem pode descartar documentos não salvos.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -472,11 +472,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O Windows reabre os aplicativos que fizeram o registro.
+Se você habilitar esta política: O Windows reabre os aplicativos que fizeram o registro.
 
-Se você desabilitar esta configuração: A solução não reabre aplicativos.
+Se você desabilitar esta política: A solução não reabre aplicativos.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ReopenAppsAfterRestart (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -485,13 +485,13 @@ Exemplo: ReopenAppsAfterRestart=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 2.0 ou posterior
 
 </details>
 
 ### Configurar o Comportamento Sem Usuário Conectado
 
-`NoUserLoggedOnBehavior` - O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem (não há quem avisar), respeitando as janelas de manutenção. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
+`NoUserLoggedOnBehavior` - O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -499,11 +499,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NoUserBehavior (REG_DWORD): padrão Reiniciar no prazo (0); faixa 0 = RestartAtDeadline, 1 = WaitForUser.
@@ -512,13 +512,13 @@ Exemplo: NoUserBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Comportamento de Dispositivo Vencido
 
-`OverdueDeviceBehavior` - Aplica-se quando o prazo já está vencido, por exemplo após o dispositivo ficar desligado, suspenso ou logo após a instalação. GraceThenCountdown concede o aviso mínimo com os adiamentos restantes. FinalCountdownAfterGrace aguarda a carência pós-logon ou pós-retorno e então inicia a contagem final.
+`OverdueDeviceBehavior` - Aplica-se quando o primeiro lembrete de um ciclo ocorre depois do prazo, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -526,11 +526,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - OverdueBehavior (REG_DWORD): padrão Aviso mínimo com adiamentos restantes (0); faixa 0 = GraceThenCountdown, 1 = FinalCountdownAfterGrace.
@@ -539,7 +539,7 @@ Exemplo: OverdueBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -553,11 +553,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - PostResumeGraceMinutes (REG_DWORD): padrão 30; faixa 5-1440.
@@ -566,7 +566,7 @@ Exemplo: PostResumeGraceMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -580,11 +580,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - PostLogonGraceMinutes (REG_DWORD): padrão 30; faixa 5-1440.
@@ -593,13 +593,13 @@ Exemplo: PostLogonGraceMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Limite de Tentativas de Reinicialização
 
-`RestartRetryLimit` - Número máximo de tentativas automáticas de reinicialização em um ciclo quando a reinicialização solicitada não ocorre (por exemplo, um aplicativo a bloqueou). Após o limite o dispositivo fica em RestartPending com notificações críticas e a falha é reportada.
+`RestartRetryLimit` - Quantas vezes a reinicialização automática é tentada de novo em um ciclo depois de uma tentativa que não reiniciou o dispositivo, por exemplo porque um aplicativo a bloqueou. Com 3 são até quatro tentativas. Depois da última o dispositivo fica em RestartPending com notificações críticas e a falha é reportada. No comportamento Graceful só é repetido um pedido que o Windows recusou.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -607,11 +607,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - RestartRetryLimit (REG_DWORD): padrão 3; faixa 0-10.
@@ -620,13 +620,13 @@ Exemplo: RestartRetryLimit=3
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Intervalo Após Falha de Reinicialização
 
-`RestartFailureCooldown` - Tempo de espera após uma tentativa de reinicialização que não ocorreu antes de uma nova contagem.
+`RestartFailureCooldown` - Tempo de espera, depois de uma tentativa que não reiniciou o dispositivo, até uma nova contagem.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -634,11 +634,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - RestartRetryCooldownMinutes (REG_DWORD): padrão 30; faixa 5-1440.
@@ -647,7 +647,7 @@ Exemplo: RestartRetryCooldownMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -663,11 +663,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Os adiamentos seguem Configurar a Estratégia de Adiamento.
+Se você habilitar esta política: Os adiamentos seguem Configurar a Estratégia de Adiamento.
 
-Se você desabilitar esta configuração: Nenhum adiamento é oferecido: o usuário só pode reiniciar agora ou agendar (quando permitido).
+Se você desabilitar esta política: Nenhum adiamento é oferecido: o usuário só pode reiniciar agora ou agendar (quando permitido).
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SnoozeEnabled (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -676,7 +676,7 @@ Exemplo: SnoozeEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -690,11 +690,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SnoozeStrategy (REG_DWORD): padrão Progressivo (0); faixa 0 = Progressive, 1 = Fixed, 2 = DeadlineOnly, 3 = NoSnooze, 4 = AuditOnly.
@@ -705,7 +705,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Nenhuma estratégia permite adiamentos infinitos: o prazo absoluto sempre se aplica.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -719,11 +719,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SnoozeSequence (REG_SZ): padrão "480,240,120,60,30"; faixa até 200 caracteres.
@@ -731,9 +731,9 @@ Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 
 Exemplo: SnoozeSequence="480,240,120,60,30"
 
-Dependências: Nenhuma.
+Dependências: Habilitar Adiamento precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -747,11 +747,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaximumSnoozes (REG_DWORD): padrão 5; faixa 0-20.
@@ -760,7 +760,7 @@ Exemplo: MaximumSnoozes=5
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -774,11 +774,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MinimumSnoozeMinutes (REG_DWORD): padrão 15; faixa 5-240.
@@ -787,7 +787,7 @@ Exemplo: MinimumSnoozeMinutes=15
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -801,11 +801,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O botão de adiamento oferece uma lista de durações.
+Se você habilitar esta política: O botão de adiamento oferece uma lista de durações.
 
-Se você desabilitar esta configuração: O adiamento sempre usa a duração definida pela estratégia.
+Se você desabilitar esta política: O adiamento sempre usa a duração definida pela estratégia.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AllowUserSelectedSnooze (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -814,7 +814,7 @@ Exemplo: AllowUserSelectedSnooze=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -829,11 +829,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - IgnoredNotificationBehavior (REG_DWORD): padrão Lembrar novamente (sem consumir adiamento) (0); faixa 0 = RemindAgain, 1 = ConsumeSnooze.
@@ -843,7 +843,7 @@ Exemplo: IgnoredNotificationBehavior=0; IgnoredNotificationTimeoutMinutes=10
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -857,11 +857,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NotificationRepeatMinutes (REG_DWORD): padrão 30; faixa 5-1440.
@@ -870,7 +870,7 @@ Exemplo: NotificationRepeatMinutes=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -886,11 +886,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NotificationMode (REG_DWORD): padrão Toast com janela de contingência (3); faixa 0 = ToastOnly, 1 = DialogOnly, 2 = ToastAndDialog, 3 = ToastWithDialogFallback.
@@ -899,7 +899,7 @@ Exemplo: NotificationMode=3
 
 Dependências: Habilitar Notificações Toast e Habilitar Notificações WPF podem desligar um canal.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -913,11 +913,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Os toasts são usados conforme o modo de notificação.
+Se você habilitar esta política: Os toasts são usados conforme o modo de notificação.
 
-Se você desabilitar esta configuração: Toasts nunca são usados; com Configurar a Contingência do Toast em OnFailureOrDisabled (padrão) os lembretes usam a janela.
+Se você desabilitar esta política: Toasts nunca são usados; com Configurar a Contingência do Toast em OnFailureOrDisabled (padrão) os lembretes usam a janela.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ToastEnabled (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -926,7 +926,7 @@ Exemplo: ToastEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -940,11 +940,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A janela é usada conforme o modo de notificação.
+Se você habilitar esta política: A janela é usada conforme o modo de notificação.
 
-Se você desabilitar esta configuração: Os lembretes usam somente toast (a contagem final ainda abre a janela).
+Se você desabilitar esta política: Os lembretes usam somente toast (a contagem final ainda abre a janela).
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DialogEnabled (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -953,13 +953,13 @@ Exemplo: DialogEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar a Contingência do Toast
 
-`ToastFallback` - Quando a janela substitui um toast. OnFailure: o toast não pôde ser exibido. OnFailureOrDisabled: também quando o usuário ou uma política desativou as notificações do aplicativo (ToastNotifier.Setting). Foco e Não Incomodar não podem ser detectados por API suportada.
+`ToastFallback` - Quando a janela substitui um toast. OnFailure: o toast não pôde ser exibido. OnFailureOrDisabled: também quando o usuário ou uma política desativou as notificações deste aplicativo, ou quando Habilitar Notificações Toast está desabilitada. O Windows não informa aos aplicativos o Foco e o Não Incomodar; portanto, um toast silenciado por eles conta como exibido.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -967,11 +967,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ToastFallback (REG_DWORD): padrão Quando falhar ou as notificações estiverem desativadas (2); faixa 0 = None, 1 = OnFailure, 2 = OnFailureOrDisabled.
@@ -980,7 +980,7 @@ Exemplo: ToastFallback=2
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -994,11 +994,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DialogPosition (REG_DWORD): padrão Centro (0); faixa 0 = Center, 1 = BottomRight, 2 = TopRight.
@@ -1007,13 +1007,13 @@ Exemplo: DialogPosition=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Som da Notificação
 
-`NotificationSound` - Som dos toasts e janelas. Alarm usa o som de alarme em repetição no toast da contagem final.
+`NotificationSound` - Som dos toasts e da janela. Alarm usa o som de lembrete e, no toast da contagem final (exibido no modo ToastAndDialog), o som de alarme em repetição. Silent não toca nada, inclusive na contagem final.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1021,11 +1021,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NotificationSound (REG_DWORD): padrão Padrão (0); faixa 0 = Default, 1 = Silent, 2 = Alarm.
@@ -1034,13 +1034,13 @@ Exemplo: NotificationSound=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar a Prioridade da Notificação
 
-`NotificationPriority` - Normal usa um toast padrão. High e Urgent (hoje idênticos) usam o cenário de lembrete do toast, que permanece na tela até a ação do usuário, e prioridade alta. O estágio crítico sempre usa prioridade alta e a contagem final sempre usa o cenário de lembrete.
+`NotificationPriority` - O quanto um toast insiste. Normal usa um toast padrão. High mantém o toast na tela até a ação do usuário. Urgent também pede ao Windows para exibi-lo durante o Não Incomodar, o que o usuário pode permitir ou não; exige o Windows 11 versão 22H2 ou posterior e é igual a High nas versões anteriores. O estágio crítico sempre usa prioridade alta e o toast da contagem final sempre permanece na tela.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1048,11 +1048,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NotificationPriority (REG_DWORD): padrão Alta (1); faixa 0 = Normal, 1 = High, 2 = Urgent.
@@ -1061,7 +1061,7 @@ Exemplo: NotificationPriority=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1075,11 +1075,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - WindowCloseBehavior (REG_DWORD): padrão Fechar e lembrar depois (0); faixa 0 = CloseAndRemind, 1 = MinimizeToTray.
@@ -1088,7 +1088,7 @@ Exemplo: WindowCloseBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1102,11 +1102,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - FinalCountdownVisibility (REG_DWORD): padrão Permitir minimizar (1); faixa 0 = AlwaysVisible, 1 = AllowMinimize, 2 = AllowCloseAndReopen.
@@ -1115,7 +1115,7 @@ Exemplo: FinalCountdownVisibility=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1131,11 +1131,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - CompanyName (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 100 caracteres.
@@ -1144,13 +1144,13 @@ Exemplo: CompanyName="Contoso"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Nome do Departamento
 
-`DepartmentName` - Departamento exibido como assinatura das mensagens e disponível como {DepartmentName}. Quando vazio, usa o texto interno Suporte de TI.
+`DepartmentName` - Departamento exibido ao lado do nome da empresa no cabeçalho da janela e disponível como {DepartmentName}. Texto simples. Nunca é interpretado como código, HTML ou XAML.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1158,11 +1158,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DepartmentName (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 100 caracteres.
@@ -1171,7 +1171,7 @@ Exemplo: DepartmentName="IT Service Desk"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1185,11 +1185,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ApplicationDisplayName (REG_SZ): padrão "Reboot Manager"; faixa até 64 caracteres.
@@ -1198,7 +1198,7 @@ Exemplo: ApplicationDisplayName="Reboot Manager"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1212,11 +1212,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - LogoPath (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
@@ -1225,7 +1225,7 @@ Exemplo: LogoPath="C:\ProgramData\Jornada365\RebootManager\Assets\logo.png"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1239,11 +1239,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - BannerPath (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
@@ -1252,7 +1252,7 @@ Exemplo: BannerPath="C:\ProgramData\Jornada365\RebootManager\Assets\banner.png"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1266,11 +1266,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NotificationIconPath (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
@@ -1279,7 +1279,7 @@ Exemplo: NotificationIconPath="C:\ProgramData\Jornada365\RebootManager\Assets\ic
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1293,11 +1293,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - PrimaryColor (REG_SZ): padrão "#0F6CBD"; faixa até 7 caracteres.
@@ -1306,7 +1306,7 @@ Exemplo: PrimaryColor="#0F6CBD"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1320,11 +1320,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SecondaryColor (REG_SZ): padrão "#0A3D73"; faixa até 7 caracteres.
@@ -1333,7 +1333,7 @@ Exemplo: SecondaryColor="#0A3D73"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1348,11 +1348,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - WarningColor (REG_SZ): padrão "#F7B500"; faixa até 7 caracteres.
@@ -1362,7 +1362,7 @@ Exemplo: WarningColor="#F7B500"; CriticalColor="#C42B1C"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1376,11 +1376,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ThemeMode (REG_DWORD): padrão Sistema (0); faixa 0 = System, 1 = Light, 2 = Dark.
@@ -1389,7 +1389,7 @@ Exemplo: ThemeMode=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1403,11 +1403,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SupportUrl (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 512 caracteres.
@@ -1416,13 +1416,13 @@ Exemplo: SupportUrl="https://support.contoso.com/restart"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o E-mail de Suporte
 
-`SupportEmail` - E-mail de suporte exibido na janela e disponível como {SupportEmail}.
+`SupportEmail` - E-mail de suporte exibido na janela e disponível como {SupportEmail}. O link de suporte escreve para este endereço quando Configurar a URL de Suporte Corporativo está vazia.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1430,11 +1430,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SupportEmail (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 254 caracteres.
@@ -1443,13 +1443,13 @@ Exemplo: SupportEmail="servicedesk@contoso.com"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Telefone de Suporte
 
-`SupportPhone` - Telefone de suporte exibido na janela e disponível como {SupportPhone}. Somente dígitos, espaços e + ( ) - .
+`SupportPhone` - Telefone de suporte exibido na janela e disponível como {SupportPhone}. Somente dígitos, espaços e os caracteres "+()-." são aceitos.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1457,11 +1457,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SupportPhone (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 40 caracteres.
@@ -1470,7 +1470,7 @@ Exemplo: SupportPhone="+1 555 0100"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1485,11 +1485,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AllowRemoteBranding (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -1502,7 +1502,7 @@ Dependências: Nenhuma.
 
 Impacto operacional: Os arquivos baixados são validados (bytes de assinatura, tamanho, dimensões, SHA-256 opcional) e nunca executados.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1518,22 +1518,22 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - LogoSha256 (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 64 caracteres.
 - BannerSha256 (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 64 caracteres.
 - IconSha256 (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 64 caracteres.
 
-Exemplo: LogoSha256="..."; BannerSha256="..."; IconSha256="..."
+Exemplo: LogoSha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"; BannerSha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"; IconSha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1550,11 +1550,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - NotificationTitle (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 200 caracteres.
@@ -1564,7 +1564,7 @@ Exemplo: NotificationTitle="Restart required"; WindowTitle="{CompanyName} - Rest
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1578,11 +1578,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - InitialMessage (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
@@ -1591,7 +1591,7 @@ Exemplo: InitialMessage="Hello {UserName}, {ComputerName} has been running for {
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1605,20 +1605,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - WarningMessage (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
 
-Exemplo: WarningMessage="..."
+Exemplo: WarningMessage="{ComputerName} must restart by {Deadline}. Save your work and choose a time."
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1632,20 +1632,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - CriticalMessage (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
 
-Exemplo: CriticalMessage="..."
+Exemplo: CriticalMessage="The restart of {ComputerName} cannot wait any longer. Time left: {RemainingTime}."
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1659,20 +1659,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - FinalCountdownMessage (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
 
-Exemplo: FinalCountdownMessage="..."
+Exemplo: FinalCountdownMessage="{ComputerName} restarts in {Countdown}. Save your work now."
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1686,20 +1686,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - FooterMessage (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
 
-Exemplo: FooterMessage="..."
+Exemplo: FooterMessage="Questions? {SupportPhone}"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1713,11 +1713,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - RestartNowButtonText (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 40 caracteres.
@@ -1726,7 +1726,7 @@ Exemplo: RestartNowButtonText="Restart now"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1740,11 +1740,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SnoozeButtonText (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 40 caracteres.
@@ -1753,7 +1753,7 @@ Exemplo: SnoozeButtonText="Remind me in {NextSnooze}"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1767,20 +1767,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ScheduleButtonText (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 40 caracteres.
 
-Exemplo: ScheduleButtonText="..."
+Exemplo: ScheduleButtonText="Choose a time"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1794,20 +1794,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SupportButtonText (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 40 caracteres.
 
-Exemplo: SupportButtonText="..."
+Exemplo: SupportButtonText="Service desk"
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1823,26 +1823,26 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Quando o prazo vence fora da janela, a contagem aguarda a próxima janela, salvo se Configurar a Precedência do Prazo determinar que o prazo prevalece.
+Se você habilitar esta política: Uma reinicialização automática aguarda a próxima janela. No prazo absoluto só aguarda quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece.
 
-Se você desabilitar esta configuração: As reinicializações automáticas podem ocorrer a qualquer hora quando o prazo vencer.
+Se você desabilitar esta política: As reinicializações automáticas podem ocorrer a qualquer hora quando o prazo vencer.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaintenanceWindowEnabled (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
 
 Exemplo: MaintenanceWindowEnabled=1
 
-Dependências: Dias Permitidos, Horário Inicial Permitido, Horário Final Permitido.
+Dependências: Configurar os Dias Permitidos, Configurar o Horário Inicial Permitido, Configurar o Horário Final Permitido e Configurar a Precedência do Prazo.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar os Dias Permitidos
 
-`AllowedDays` - Dias da janela de manutenção, separados por vírgula, usando Mon,Tue,Wed,Thu,Fri,Sat,Sun.
+`AllowedDays` - Dias da janela de manutenção, separados por vírgula, usando Mon,Tue,Wed,Thu,Fri,Sat,Sun. Uma janela que atravessa a meia-noite pertence ao dia em que começa.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1850,20 +1850,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AllowedDays (REG_SZ): padrão "Mon,Tue,Wed,Thu,Fri,Sat,Sun"; faixa até 40 caracteres.
 
 Exemplo: AllowedDays="Mon,Tue,Wed,Thu,Fri,Sat,Sun"
 
-Dependências: Nenhuma.
+Dependências: Habilitar Janelas de Manutenção precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1877,20 +1877,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaintenanceStartTime (REG_SZ): padrão "22:00"; faixa até 5 caracteres.
 
 Exemplo: MaintenanceStartTime="22:00"
 
-Dependências: Nenhuma.
+Dependências: Habilitar Janelas de Manutenção precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -1904,26 +1904,26 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaintenanceEndTime (REG_SZ): padrão "05:00"; faixa até 5 caracteres.
 
 Exemplo: MaintenanceEndTime="05:00"
 
-Dependências: Nenhuma.
+Dependências: Habilitar Janelas de Manutenção precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Horário Ativo
 
-`ActiveHours` - Horas em que o usuário normalmente trabalha. Reinicializações automáticas não começam dentro do horário ativo, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). É o horário ativo da própria solução; o horário ativo do Windows Update não é alterado.
+`ActiveHours` - Horas em que o usuário normalmente trabalha. Reinicializações automáticas não começam dentro do horário ativo; no prazo absoluto quem decide é Configurar a Precedência do Prazo e, por padrão, o prazo prevalece. É o horário ativo da própria solução; o horário ativo do Windows Update não é alterado.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1932,11 +1932,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O horário ativo é aplicado.
+Se você habilitar esta política: As reinicializações automáticas aguardam a hora final.
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: nenhum horário ativo é aplicado.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: nenhum horário ativo é aplicado.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ActiveHoursStart (REG_DWORD): padrão 8; faixa 0-23.
@@ -1946,13 +1946,13 @@ Exemplo: ActiveHoursStart=8; ActiveHoursEnd=17
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Permitir Reinicialização Agendada pelo Usuário
 
-`AllowUserScheduledRestart` - Exibe o botão Agendar reinicialização. O usuário escolhe um horário entre agora + 15 minutos e o prazo; nesse horário começa a contagem final. Agendar não consome adiamento e nunca move o prazo.
+`AllowUserScheduledRestart` - Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Agendar não consome adiamento e nunca move o prazo.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1960,11 +1960,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O botão Agendar reinicialização é exibido.
+Se você habilitar esta política: O botão Agendar reinicialização é exibido.
 
-Se você desabilitar esta configuração: O botão é ocultado.
+Se você desabilitar esta política: O botão é ocultado.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - AllowUserScheduledRestart (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -1973,13 +1973,13 @@ Exemplo: AllowUserScheduledRestart=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar a Precedência do Prazo
 
-`DeadlinePrecedence` - DeadlineWins: no prazo absoluto a contagem começa mesmo fora das janelas, do horário ativo ou com exceções. WindowsAndExceptionsFirst: a contagem aguarda um horário permitido e o fim das exceções (as exceções continuam limitadas pela Duração Máxima de Exceção).
+`DeadlinePrecedence` - DeadlineWins: no prazo absoluto a contagem começa mesmo fora da janela de manutenção, dentro do horário ativo ou durante uma exceção. WindowsAndExceptionsFirst: a contagem aguarda um horário permitido e o fim das exceções (as exceções continuam limitadas pela Duração Máxima de Exceção).
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1987,11 +1987,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeadlinePrecedence (REG_DWORD): padrão O prazo prevalece (0); faixa 0 = DeadlineWins, 1 = WindowsAndExceptionsFirst.
@@ -2000,13 +2000,13 @@ Exemplo: DeadlinePrecedence=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar o Comportamento no Fim de Semana
 
-`WeekendBehavior` - Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana; um prazo vencido é tratado na segunda-feira com a carência pós-logon, salvo se o prazo prevalecer.
+`WeekendBehavior` - Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Uma contagem final é sempre exibida.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2014,11 +2014,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - WeekendBehavior (REG_DWORD): padrão Normal (0); faixa 0 = Normal, 1 = PauseReminders.
@@ -2027,7 +2027,7 @@ Exemplo: WeekendBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2043,11 +2043,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
+Se você habilitar esta política: A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece. Os lembretes abaixo do estágio crítico também aguardam.
 
-Se você desabilitar esta configuração: A condição é ignorada.
+Se você desabilitar esta política: A condição é ignorada.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeferDuringPresentation (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2056,7 +2056,7 @@ Exemplo: DeferDuringPresentation=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2070,11 +2070,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
+Se você habilitar esta política: A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece. Os lembretes abaixo do estágio crítico também aguardam.
 
-Se você desabilitar esta configuração: A condição é ignorada.
+Se você desabilitar esta política: A condição é ignorada.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeferDuringFullScreen (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -2083,7 +2083,7 @@ Exemplo: DeferDuringFullScreen=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2097,11 +2097,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
+Se você habilitar esta política: A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece. Os lembretes abaixo do estágio crítico também aguardam.
 
-Se você desabilitar esta configuração: A condição é ignorada.
+Se você desabilitar esta política: A condição é ignorada.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeferDuringMeetings (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2110,7 +2110,7 @@ Exemplo: DeferDuringMeetings=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2124,11 +2124,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
+Se você habilitar esta política: A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece.
 
-Se você desabilitar esta configuração: A condição é ignorada.
+Se você desabilitar esta política: A condição é ignorada.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeferDuringRdp (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -2137,7 +2137,7 @@ Exemplo: DeferDuringRdp=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2151,11 +2151,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
+Se você habilitar esta política: A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece.
 
-Se você desabilitar esta configuração: A condição é ignorada.
+Se você desabilitar esta política: A condição é ignorada.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeferOnBattery (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -2164,7 +2164,7 @@ Exemplo: DeferOnBattery=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2178,11 +2178,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MinimumBatteryPercent (REG_DWORD): padrão 20; faixa 0-100.
@@ -2191,7 +2191,7 @@ Exemplo: MinimumBatteryPercent=20
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2205,11 +2205,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção.
+Se você habilitar esta política: A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece.
 
-Se você desabilitar esta configuração: A condição é ignorada.
+Se você desabilitar esta política: A condição é ignorada.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DeferDuringCriticalApps (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -2218,7 +2218,7 @@ Exemplo: DeferDuringCriticalApps=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2232,11 +2232,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - CriticalProcesses (REG_SZ): padrão vazio (texto ou imagem interna); faixa até 1024 caracteres.
@@ -2246,7 +2246,7 @@ Exemplo: CriticalProcesses="obs64.exe,sapgui.exe"
 
 Dependências: Adiar Durante Aplicativos Críticos precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2260,11 +2260,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaximumExceptionMinutes (REG_DWORD): padrão 120; faixa 0-1440.
@@ -2273,7 +2273,7 @@ Exemplo: MaximumExceptionMinutes=120
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2287,11 +2287,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - LockedSessionBehavior (REG_DWORD): padrão Adiar enquanto bloqueada (1); faixa 0 = ContinueCountdown, 1 = DeferWhileLocked.
@@ -2300,7 +2300,7 @@ Exemplo: LockedSessionBehavior=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2314,11 +2314,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - SharedDeviceBehavior (REG_DWORD): padrão Notificar todas as sessões (0); faixa 0 = NotifyAllSessions, 1 = NotifyConsoleOnly, 2 = DeferWhileMultipleUsers.
@@ -2327,7 +2327,7 @@ Exemplo: SharedDeviceBehavior=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2348,11 +2348,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ShowCompanyName (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2366,7 +2366,7 @@ Exemplo: ShowCompanyName=1; ShowUptime=1; ShowDeadline=1; ShowRemainingSnoozes=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2380,11 +2380,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Uma confirmação é exibida.
+Se você habilitar esta política: Uma confirmação é exibida.
 
-Se você desabilitar esta configuração: Reiniciar agora age imediatamente.
+Se você desabilitar esta política: Reiniciar agora age imediatamente.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ConfirmRestartNow (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2393,7 +2393,7 @@ Exemplo: ConfirmRestartNow=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2407,11 +2407,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A janela da contagem final volta quando ocultada.
+Se você habilitar esta política: A janela da contagem final volta quando ocultada.
 
-Se você desabilitar esta configuração: Uma vez ocultada (quando permitido), a janela da contagem final continua oculta; o ícone da área de notificação ainda a abre.
+Se você desabilitar esta política: Uma vez ocultada (quando permitido), a janela da contagem final continua oculta; o ícone da área de notificação ainda a abre.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - UiAutoRestore (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2420,7 +2420,7 @@ Exemplo: UiAutoRestore=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2436,11 +2436,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O estado pendente é detectado, exibido nas mensagens e usado por Configurar a Notificação de Reinicialização Pendente.
+Se você habilitar esta política: O estado pendente é detectado, exibido nas mensagens e usado por Configurar a Notificação de Reinicialização Pendente.
 
-Se você desabilitar esta configuração: Atualizações pendentes são ignoradas.
+Se você desabilitar esta política: Atualizações pendentes são ignoradas.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DetectPendingRestart (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2449,7 +2449,7 @@ Exemplo: DetectPendingRestart=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2463,11 +2463,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A coordenação é aplicada.
+Se você habilitar esta política: A coordenação é aplicada.
 
-Se você desabilitar esta configuração: A reinicialização é solicitada sem o sinalizador de instalar atualizações (as demais proteções sempre se aplicam).
+Se você desabilitar esta política: A reinicialização é solicitada sem o sinalizador de instalar atualizações (as demais proteções sempre se aplicam).
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - CoordinateRestartRequests (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2476,7 +2476,7 @@ Exemplo: CoordinateRestartRequests=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2490,20 +2490,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - PendingRestartNotification (REG_DWORD): padrão Manter o ciclo de uptime (0); faixa 0 = KeepUptimeCycle, 1 = AdvanceCycle.
 
 Exemplo: PendingRestartNotification=0
 
-Dependências: Detectar Reinicialização Pendente do Windows Update.
+Dependências: Detectar Reinicialização Pendente do Windows Update precisa estar habilitada.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2517,20 +2517,20 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - PendingRestartDeadlineHours (REG_DWORD): padrão 72; faixa 1-720.
 
 Exemplo: PendingRestartDeadlineHours=72
 
-Dependências: Nenhuma.
+Dependências: Configurar a Notificação de Reinicialização Pendente precisa estar em AdvanceCycle.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2544,11 +2544,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Um lembrete por vez.
+Se você habilitar esta política: Um lembrete por vez.
 
-Se você desabilitar esta configuração: Toasts podem se acumular e um toast pode aparecer junto com a janela.
+Se você desabilitar esta política: Toasts podem se acumular e um toast pode aparecer junto com a janela.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - PreventDuplicateNotifications (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2557,7 +2557,7 @@ Exemplo: PreventDuplicateNotifications=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2573,11 +2573,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - LogLevel (REG_DWORD): padrão Informação (2); faixa 0 = Error, 1 = Warning, 2 = Information, 3 = Verbose.
@@ -2586,7 +2586,7 @@ Exemplo: LogLevel=2
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2600,11 +2600,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - LogLocation (REG_DWORD): padrão Pasta de logs do Intune com contingência (0); faixa 0 = IntuneLogsWithFallback, 1 = ProductFolder.
@@ -2613,7 +2613,7 @@ Exemplo: LogLocation=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2627,11 +2627,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - LogRetentionDays (REG_DWORD): padrão 30; faixa 1-365.
@@ -2640,7 +2640,7 @@ Exemplo: LogRetentionDays=30
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2654,11 +2654,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - MaxLogSizeMB (REG_DWORD): padrão 5; faixa 1-100.
@@ -2667,7 +2667,7 @@ Exemplo: MaxLogSizeMB=5
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2681,11 +2681,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: Os eventos são gravados.
+Se você habilitar esta política: Os eventos são gravados.
 
-Se você desabilitar esta configuração: Somente os arquivos de log são gravados.
+Se você desabilitar esta política: Somente os arquivos de log são gravados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - EventLogEnabled (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2694,7 +2694,7 @@ Exemplo: EventLogEnabled=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2708,11 +2708,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: O modo de diagnóstico está ligado.
+Se você habilitar esta política: O modo de diagnóstico está ligado.
 
-Se você desabilitar esta configuração: Log normal.
+Se você desabilitar esta política: Log normal.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Desabilitado (0)).
+Se você não configurar esta política: o valor padrão do produto é usado: Desabilitado (0).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - DiagnosticMode (REG_DWORD): padrão Desabilitado (0); faixa 0-1.
@@ -2721,7 +2721,7 @@ Exemplo: DiagnosticMode=1
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2735,11 +2735,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: A chave de status é atualizada a cada avaliação.
+Se você habilitar esta política: A chave de status é atualizada a cada avaliação.
 
-Se você desabilitar esta configuração: A chave de status é removida; os scripts de conformidade usam o uptime do Windows.
+Se você desabilitar esta política: A chave de status é removida; os scripts de conformidade usam o uptime do Windows.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - ComplianceReporting (REG_DWORD): padrão Habilitado (1); faixa 0-1.
@@ -2748,7 +2748,7 @@ Exemplo: ComplianceReporting=0
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2765,11 +2765,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - WarningStageHours (REG_DWORD): padrão 24; faixa 1-168.
@@ -2779,13 +2779,13 @@ Exemplo: WarningStageHours=24; CriticalStageHours=4
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
 ### Configurar a Tolerância do Horário de Boot
 
-`BootTimeTolerance` - Dois horários de boot do kernel mais próximos que isto são o mesmo boot. Absorve ajustes de sincronização do relógio.
+`BootTimeTolerance` - Maior diferença entre dois horários de boot calculados que ainda conta como o mesmo boot. Absorve a sincronização do relógio. Um novo boot é reconhecido pela identidade do kernel em execução; esta tolerância só decide quando essa identidade não está disponível.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2793,11 +2793,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - BootTimeToleranceSeconds (REG_DWORD): padrão 120; faixa 30-900.
@@ -2806,7 +2806,7 @@ Exemplo: BootTimeToleranceSeconds=120
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>
 
@@ -2820,11 +2820,11 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
 
 <details><summary>Detalhes</summary>
 
-Se você habilitar esta configuração: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
+Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
-Se você desabilitar esta configuração: os valores padrão do produto são usados.
+Se você desabilitar esta política: os valores padrão do produto, abaixo, são usados.
 
-Se você não configurar esta configuração: o valor padrão do produto é usado.
+Se você não configurar esta política: os valores padrão do produto, abaixo, são usados.
 
 Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
 - IpcMaxRequestsPerMinute (REG_DWORD): padrão 60; faixa 10-600.
@@ -2833,6 +2833,6 @@ Exemplo: IpcMaxRequestsPerMinute=60
 
 Dependências: Nenhuma.
 
-Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior
 
 </details>

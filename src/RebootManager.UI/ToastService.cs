@@ -173,6 +173,7 @@ internal sealed class ToastService(Action<string, string> log, string appId = Pr
         sb.Append(sound switch
         {
             "Silent" => "<audio silent=\"true\"/>",
+            "Alarm" when stage == Stage.FinalCountdown => "<audio src=\"ms-winsoundevent:Notification.Looping.Alarm\" loop=\"true\"/>",
             "Alarm" => "<audio src=\"ms-winsoundevent:Notification.Reminder\"/>",
             _ => "<audio src=\"ms-winsoundevent:Notification.Default\"/>",
         });

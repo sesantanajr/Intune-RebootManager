@@ -93,28 +93,28 @@ def explain(p, lang):
                    nc="If you do not configure this policy setting:", deps="Dependencies:", imp="Operational impact:",
                    reg="Registry (HKLM\\%s):" % C.REGISTRY_KEY, sup="Supported on:", dflt="default", rng="range",
                    eon="the values below are written to the registry and applied at the next evaluation (within seconds).",
-                   eoff="the product defaults are used.", nct="the product default is used.",
+                   eoff="the product defaults below are used.", nct="the product default is used: %s.",
                    ex="Example:", none="None."),
-        "pt": dict(on="Se você habilitar esta configuração:", off="Se você desabilitar esta configuração:",
-                   nc="Se você não configurar esta configuração:", deps="Dependências:", imp="Impacto operacional:",
+        "pt": dict(on="Se você habilitar esta política:", off="Se você desabilitar esta política:",
+                   nc="Se você não configurar esta política:", deps="Dependências:", imp="Impacto operacional:",
                    reg="Registro (HKLM\\%s):" % C.REGISTRY_KEY, sup="Com suporte em:", dflt="padrão", rng="faixa",
                    eon="os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).",
-                   eoff="os valores padrão do produto são usados.", nct="o valor padrão do produto é usado.",
+                   eoff="os valores padrão do produto, abaixo, são usados.", nct="o valor padrão do produto é usado: %s.",
                    ex="Exemplo:", none="Nenhuma."),
     }[lang]
     out = [p["summary"][i], ""]
     if p["kind"] == "bool":
         out += [L["on"] + " " + p["enabled"][i], "", L["off"] + " " + p["disabled"][i], "",
-                L["nc"] + " " + L["nct"] + " (" + default_text(dict(type="bool", default=p["default"]), None, lang) + ")."]
+                L["nc"] + " " + L["nct"] % default_text(dict(type="bool", default=p["default"]), None, lang)]
     else:
         en = p["enabled"][i] if p["enabled"] else L["eon"]
-        out += [L["on"] + " " + en, "", L["off"] + " " + L["eoff"], "", L["nc"] + " " + L["nct"]]
+        unset = p["unset"][i] if p["unset"] else L["eoff"]
+        out += [L["on"] + " " + en, "", L["off"] + " " + unset, "", L["nc"] + " " + unset]
     out.append("")
     out.append(L["reg"])
     for pp, e, v in VALUES:
         if pp is not p:
             continue
-        label = e["label"][i].rstrip(":") if e else p["title"][i]
         out.append("- %s (%s): %s %s; %s %s." % (v["value"], reg_type(v), L["dflt"], default_text(v, e, lang), L["rng"], range_text(v, e, lang)))
         if e and e.get("fmt") and e["fmt"][i]:
             out.append("  " + e["fmt"][i])
@@ -123,8 +123,11 @@ def explain(p, lang):
     out += ["", L["deps"] + " " + (p["deps"][i] or L["none"])]
     if p["impact"][i]:
         out += ["", L["imp"] + " " + p["impact"][i]]
-    out += ["", L["sup"] + " " + (C.SUPPORTED_EN if i == 0 else C.SUPPORTED_PT)]
+    out += ["", L["sup"] + " " + C.SUPPORTED[p["since"]][i]]
     return "\n".join(out)
+
+
+SAMPLE_SHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
 
 def example(p):
@@ -141,8 +144,13 @@ def example(p):
                 "SupportUrl": "https://support.contoso.com/restart", "SupportEmail": "servicedesk@contoso.com", "SupportPhone": "+1 555 0100",
                 "AllowedBrandingHosts": "cdn.contoso.com", "CriticalProcesses": "obs64.exe,sapgui.exe", "NotificationTitle": "Restart required",
                 "WindowTitle": "{CompanyName} - Restart", "InitialMessage": "Hello {UserName}, {ComputerName} has been running for {UptimeDays} days.",
-                "RestartNowButtonText": "Restart now", "SnoozeButtonText": "Remind me in {NextSnooze}",
-            }.get(v["value"], "...")
+                "WarningMessage": "{ComputerName} must restart by {Deadline}. Save your work and choose a time.",
+                "CriticalMessage": "The restart of {ComputerName} cannot wait any longer. Time left: {RemainingTime}.",
+                "FinalCountdownMessage": "{ComputerName} restarts in {Countdown}. Save your work now.",
+                "FooterMessage": "Questions? {SupportPhone}", "RestartNowButtonText": "Restart now", "SnoozeButtonText": "Remind me in {NextSnooze}",
+                "ScheduleButtonText": "Choose a time", "SupportButtonText": "Service desk",
+                "LogoSha256": SAMPLE_SHA256, "BannerSha256": SAMPLE_SHA256, "IconSha256": SAMPLE_SHA256,
+            }[v["value"]]
             parts.append('%s="%s"' % (v["value"], sample))
         else:
             parts.append("%s=%s" % (v["value"], v["default"]))
@@ -150,6 +158,10 @@ def example(p):
 
 
 # --------------------------------------------------------------------------- ADMX
+def supported_id(version):
+    return "SUPPORTED_RebootManager_" + version.replace(".", "_")
+
+
 def admx():
     o = ['<?xml version="1.0" encoding="utf-8"?>',
          "<!--",
@@ -163,7 +175,7 @@ def admx():
          "  </policyNamespaces>",
          '  <resources minRequiredRevision="%s" />' % C.REVISION,
          "  <supportedOn>", "    <definitions>",
-         '      <definition name="SUPPORTED_RebootManager_1_0" displayName="$(string.SUPPORTED_RebootManager_1_0)" />',
+         *['      <definition name="%s" displayName="$(string.%s)" />' % (supported_id(v), supported_id(v)) for v in C.SUPPORTED],
          "    </definitions>", "  </supportedOn>", "  <categories>"]
     for cid, parent, _, _ in C.CATEGORIES:
         if parent:
@@ -180,7 +192,7 @@ def admx():
             attrs += ' valueName="%s"' % p["value"]
         o.append("    <policy %s>" % attrs)
         o.append('      <parentCategory ref="%s" />' % p["cat"])
-        o.append('      <supportedOn ref="SUPPORTED_RebootManager_1_0" />')
+        o.append('      <supportedOn ref="%s" />' % supported_id(p["since"]))
         if p["kind"] == "bool":
             o.append('      <enabledValue><decimal value="1" /></enabledValue>')
             o.append('      <disabledValue><decimal value="0" /></disabledValue>')
@@ -214,7 +226,7 @@ def adml(lang):
          "  <displayName>Intune-RebootManager</displayName>",
          "  <description>%s</description>" % x(("Reboot management policies for Intune-RebootManager.", "Políticas de gerenciamento de reinicialização do Intune-RebootManager.")[i]),
          "  <resources>", "    <stringTable>",
-         '      <string id="SUPPORTED_RebootManager_1_0">%s</string>' % x((C.SUPPORTED_EN, C.SUPPORTED_PT)[i])]
+         *['      <string id="%s">%s</string>' % (supported_id(v), x(t[i])) for v, t in C.SUPPORTED.items()]]
     for cid, _, en, pt in C.CATEGORIES:
         o.append('      <string id="%s">%s</string>' % (cid, x((en, pt)[i])))
     for p in C.POLICIES:

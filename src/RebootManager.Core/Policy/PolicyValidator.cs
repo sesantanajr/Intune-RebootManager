@@ -117,17 +117,27 @@ public static class PolicyValidator
             }
         }
 
-        if (s.SupportUrl.Length > 0 && !(Uri.TryCreate(s.SupportUrl, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(u.UserInfo)))
+        if (s.DeadlinePrecedence == DeadlinePrecedence.DeadlineWins && (s.MaintenanceWindowEnabled || s.ActiveHoursConfigured))
+        {
+            Warn(nameof(s.DeadlinePrecedence), "The deadline wins: at the maximum uptime the device restarts even outside the maintenance window or inside active hours. Set Configure Deadline Precedence to windows and exceptions first to wait for them.");
+        }
+
+        if (!s.RemindersHaveAChannel)
+        {
+            Warn(nameof(s.NotificationMode), "Toasts and the dialog are both unavailable with these values: reminders appear only as an icon in the notification area. The final countdown still opens the dialog.");
+        }
+
+        if (s.SupportUrl.Length > 0 && s.ShownSupportUrl.Length == 0)
         {
             Warn(nameof(s.SupportUrl), "Support URL must be an https:// address without credentials; the link is hidden.");
         }
 
-        if (s.SupportEmail.Length > 0 && !PolicySettings.EmailPattern.IsMatch(s.SupportEmail))
+        if (s.SupportEmail.Length > 0 && s.ShownSupportEmail.Length == 0)
         {
             Warn(nameof(s.SupportEmail), "Support e-mail is not valid; it is hidden.");
         }
 
-        if (s.SupportPhone.Length > 0 && !PolicySettings.PhonePattern.IsMatch(s.SupportPhone))
+        if (s.SupportPhone.Length > 0 && s.ShownSupportPhone.Length == 0)
         {
             Warn(nameof(s.SupportPhone), "Support phone accepts digits, spaces and + ( ) - . only; it is hidden.");
         }

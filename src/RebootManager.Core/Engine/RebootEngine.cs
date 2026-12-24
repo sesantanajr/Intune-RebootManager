@@ -333,7 +333,7 @@ public sealed class RebootEngine(DeviceState state)
 
         if (c.RestartRequestId is not null && c.RestartRequestedElapsedMs is long req && elapsed - req > ConfirmationTimeout(c))
         {
-            HandleRestartFailure(p, c, elapsed, mode, "the device did not restart within 10 minutes (an application may have blocked it)");
+            HandleRestartFailure(p, c, elapsed, mode, $"the device did not restart within {ConfirmationTimeout(c) / 60000} minutes (an application may have blocked it)");
             ev.AddRange(_actionEvents);
             _actionEvents.Clear();
         }

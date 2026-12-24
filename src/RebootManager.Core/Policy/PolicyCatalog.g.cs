@@ -6,7 +6,7 @@ namespace RebootManager.Core.Policy;
 public static partial class PolicyCatalog
 {
     public const string RegistryKey = "SOFTWARE\\Policies\\Jornada365\\RebootManager";
-    public const string AdmxNamespace = "Jornada365.Policies.RebootManager";
+    public const string AdmxNamespace = "Jornada365.Policies.RebootManager.V2";
     public const int PolicyCount = 102;
 
     public static readonly IReadOnlyList<PolicyValueDefinition> Values = new PolicyValueDefinition[]
@@ -153,7 +153,7 @@ public enum BootValidationMode
 {
     /// <summary>Full boot only (new kernel session)</summary>
     FullBootOnly = 0,
-    /// <summary>Restart or full shutdown (same as full boot)</summary>
+    /// <summary>Restart or full shutdown (same as Full boot only)</summary>
     RestartOrFullShutdown = 1,
     /// <summary>Restart or any shutdown, including Fast Startup</summary>
     RestartOrShutdown = 2,

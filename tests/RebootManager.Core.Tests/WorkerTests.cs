@@ -120,6 +120,26 @@ public sealed class WorkerTests
     }
 
     [Fact]
+    public async Task Support_contacts_that_are_not_valid_are_not_sent_to_the_agent()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        pc.Policy["SupportUrl"] = "https://support.contoso.com/restart";
+        pc.Policy["SupportEmail"] = "servicedesk@contoso.com";
+        pc.Policy["SupportPhone"] = "+1 555 0100";
+        await using var service = new Running(pc);
+        var ui = (await service.AskAsync(IpcCommand.GetStatus)).Status!.Ui;
+        Assert.Equal(("https://support.contoso.com/restart", "servicedesk@contoso.com", "+1 555 0100"), (ui.SupportUrl, ui.SupportEmail, ui.SupportPhone));
+
+        pc.Policy["SupportUrl"] = "http://support.contoso.com";
+        pc.Policy["SupportEmail"] = "service desk";
+        pc.Policy["SupportPhone"] = "call me";
+        await service.EvaluateAsync();
+
+        ui = (await service.AskAsync(IpcCommand.GetStatus)).Status!.Ui;
+        Assert.Equal(("", "", ""), (ui.SupportUrl, ui.SupportEmail, ui.SupportPhone));
+    }
+
+    [Fact]
     public async Task Unexpected_error_is_logged_and_the_service_keeps_working()
     {
         using var pc = new Computer(uptimeHours: 130);

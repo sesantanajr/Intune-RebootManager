@@ -27,6 +27,7 @@ NS = {"p": "http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions"}
 ADMX = ROOT / "policies" / "Intune-RebootManager.admx"
 ADMLS = {lang: ROOT / "policies" / lang / "Intune-RebootManager.adml" for lang in ("en-US", "pt-BR")}
 REF = re.compile(r"\$\((string|presentation)\.([A-Za-z0-9_]+)\)")
+VALUES_1_0 = json.loads((Path(__file__).parent / "registry-values-1.0.json").read_text(encoding="utf-8"))
 
 
 def adml_ids(path: Path) -> tuple[set[str], set[str], ET.Element]:
@@ -34,6 +35,11 @@ def adml_ids(path: Path) -> tuple[set[str], set[str], ET.Element]:
     strings = {s.get("id") for s in root.iterfind(".//p:stringTable/p:string", NS)}
     presentations = {p.get("id") for p in root.iterfind(".//p:presentationTable/p:presentation", NS)}
     return strings, presentations, root
+
+
+def adml_texts(lang: str) -> dict[str, str]:
+    root = ET.parse(ADMLS[lang]).getroot()
+    return {s.get("id"): s.text or "" for s in root.iterfind(".//p:stringTable/p:string", NS)}
 
 
 class AdmxTests(unittest.TestCase):
@@ -47,11 +53,73 @@ class AdmxTests(unittest.TestCase):
         for f in [ADMX, *ADMLS.values()]:
             self.assertLess(f.stat().st_size, 1024 * 1024, f"{f.name} must be under 1 MB for Intune import")
 
-    def test_namespace_and_prefix(self) -> None:
+    def test_namespace_tells_the_major_version(self) -> None:
+        """Intune refuses an ADMX whose namespace was already imported, so each major version has its own."""
         target = self.admx.find(".//p:policyNamespaces/p:target", NS)
-        self.assertEqual(target.get("namespace"), C.NAMESPACE)
-        self.assertEqual(target.get("prefix"), C.PREFIX)
+        major = C.REVISION.split(".")[0]
+        self.assertEqual(target.get("namespace"), f"Jornada365.Policies.RebootManager.V{major}")
+        self.assertEqual(target.get("prefix"), f"j365rm{major}")
+        for lang in ADMLS:  # with both versions imported, the administrator must be able to tell their settings apart
+            self.assertTrue(adml_texts(lang)["Cat_RebootManager"].endswith(" " + major))
         self.assertIsNone(self.admx.find(".//p:policyNamespaces/p:using", NS), "self-contained: no external namespaces")
+
+    def test_revision_follows_the_product_version(self) -> None:
+        props = (ROOT / "Directory.Build.props").read_text(encoding="utf-8")
+        version = re.search(r"<RmVersion>([0-9.]+)</RmVersion>", props).group(1)
+        self.assertEqual(self.admx.get("revision"), version.rsplit(".", 1)[0])
+        self.assertEqual(self.admx.find("p:resources", NS).get("minRequiredRevision"), self.admx.get("revision"))
+        for path in ADMLS.values():
+            self.assertEqual(ET.parse(path).getroot().get("revision"), self.admx.get("revision"))
+
+    def test_values_of_version_1_0_keep_their_meaning(self) -> None:
+        """A policy that was deployed with the ADMX of version 1.0 must do the same with every 1.x and 2.x application."""
+        now = {v["value"]: (p, e, v) for p, e, v in G.values()}
+        for name, was in VALUES_1_0.items():
+            with self.subTest(name):
+                self.assertIn(name, now, "value removed")
+                p, e, v = now[name]
+                self.assertEqual((p["name"], v["type"], v["default"]), (was["policy"], was["type"], was["default"]))
+                if was["type"] == "number":
+                    self.assertTrue(v["min"] <= was["min"] and v["max"] >= was["max"], "range is narrower")
+                elif was["type"] == "text":
+                    self.assertGreaterEqual(v["maxLength"], was["maxLength"])
+                elif was["type"] == "enum":
+                    items = {code: value for code, value, _ in e["items"]}
+                    self.assertEqual({c: items.get(c) for c in was["items"]}, was["items"])
+
+    def test_supported_on_tells_the_first_version_with_the_policy(self) -> None:
+        old = {v["policy"] for v in VALUES_1_0.values()}
+        for p in self.policies:
+            expected = "SUPPORTED_RebootManager_1_0" if p.get("name") in old else "SUPPORTED_RebootManager_2_0"
+            self.assertEqual(p.find("p:supportedOn", NS).get("ref"), expected, p.get("name"))
+        for lang in ADMLS:
+            texts = adml_texts(lang)
+            self.assertIn("1.0", texts["SUPPORTED_RebootManager_1_0"])
+            self.assertIn("2.0", texts["SUPPORTED_RebootManager_2_0"])
+            for ident in ("SUPPORTED_RebootManager_1_0", "SUPPORTED_RebootManager_2_0"):
+                self.assertNotRegex(texts[ident], r"(?i)test(ed|ado)", "what was tested is in VALIDATION.md, not in a policy")
+
+    def test_help_text_is_well_formed(self) -> None:
+        for lang in ADMLS:
+            for ident, text in adml_texts(lang).items():
+                with self.subTest(f"{lang} {ident}"):
+                    self.assertTrue(text.strip(), "empty text")
+                    self.assertNotRegex(text, r"\.\s*\(.*\)\.", "sentence ends before its parenthesis")
+                    self.assertNotRegex(text, r"\S {2,}\S|\.\.(?!\\)|\s[.;,](?!\w)", "stray space or punctuation")
+
+    def test_help_text_names_policies_by_their_title(self) -> None:
+        """"Configure Deadline Precedence" in a help text must be the title of a policy the administrator can find."""
+        for lang, start in (("en-US", r"\bConfigure (?=[A-Z])"), ("pt-BR", r"\bConfigurar (?=(?:o |a |os |as )?[A-Z])")):
+            texts = adml_texts(lang)
+            titles = [texts[p.get("name")] for p in self.policies]
+            for ident, text in texts.items():
+                for m in re.finditer(start, text):
+                    self.assertTrue(any(text.startswith(t, m.start()) for t in titles), f"{lang} {ident}: {text[m.start():m.start() + 60]!r}")
+
+    def test_help_text_does_not_offer_active_hours_as_a_default(self) -> None:
+        """Active hours exist only when the policy is enabled; 8 and 17 are what the editor proposes."""
+        self.assertIn("If you do not configure this policy setting: no active hours apply.", adml_texts("en-US")["ActiveHours_Help"])
+        self.assertIn("Se você não configurar esta política: nenhum horário ativo é aplicado.", adml_texts("pt-BR")["ActiveHours_Help"])
 
     def test_policies_are_machine_and_use_vendor_key(self) -> None:
         self.assertEqual(len(self.policies), len(C.POLICIES))
@@ -117,6 +185,12 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(len(rows), len(VALUE_NAMES))
         missing = [r["Registry"] for r in rows if not r["Code"].strip()]
         self.assertEqual(missing, [], "decorative policies (no consumer in src/)")
+
+    def test_consumers_in_the_catalog_exist(self) -> None:
+        sources = "\n".join(f.read_text(encoding="utf-8") for f in (ROOT / "src").rglob("*.cs") if not {"bin", "obj"} & set(f.parts))
+        for p in C.POLICIES:
+            for name in re.sub(r"\(.*?\)", "", p["consumer"].split("->")[1]).split(","):
+                self.assertRegex(sources, r"\b(class|record|struct) %s\b" % re.escape(name.strip().split(".")[0]), p["name"])
 
     def test_json_files_are_valid(self) -> None:
         files = list((ROOT / "examples").rglob("*.json")) + list((ROOT / "scripts").rglob("*.json"))

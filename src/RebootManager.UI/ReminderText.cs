@@ -26,6 +26,7 @@ internal sealed class ReminderText
     public required string SnoozeLabel { get; init; }
     public required string ScheduleLabel { get; init; }
     public required string SupportLabel { get; init; }
+    public required string Contact { get; init; }
     public required string WindowTitle { get; init; }
     public required string ToastTitle { get; init; }
     public double Progress { get; init; }
@@ -113,6 +114,8 @@ internal sealed class ReminderText
             SnoozeLabel = Label(ui.SnoozeButtonText, s.NextSnoozeMinutes is null ? "Button.Snooze" : "Button.SnoozeFor", language, vars, nextSnooze),
             ScheduleLabel = Label(ui.ScheduleButtonText, "Button.Schedule", language, vars),
             SupportLabel = Label(ui.SupportButtonText, "Button.Support", language, vars),
+            Contact = ui.SupportPhone.Length + ui.SupportEmail.Length == 0 ? ""
+                : UiText.Format("Label.Contact", language, string.Join(" · ", new[] { ui.SupportPhone, ui.SupportEmail }.Where(x => x.Length > 0))),
             WindowTitle = string.IsNullOrWhiteSpace(ui.WindowTitle) ? appName : MessageTemplate.Render(ui.WindowTitle, vars),
             ToastTitle = string.IsNullOrWhiteSpace(ui.NotificationTitle) ? UiText.Get(titleKey, language) : MessageTemplate.Render(ui.NotificationTitle, vars),
             Progress = s.ProgressPercent,

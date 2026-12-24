@@ -127,6 +127,20 @@ public sealed class AgentTests
     }
 
     [Theory]
+    [InlineData(Stage.Warning, "Default", "ms-winsoundevent:Notification.Default", false)]
+    [InlineData(Stage.Warning, "Alarm", "ms-winsoundevent:Notification.Reminder", false)]
+    [InlineData(Stage.FinalCountdown, "Alarm", "ms-winsoundevent:Notification.Looping.Alarm", true)]
+    [InlineData(Stage.FinalCountdown, "Silent", null, false)]
+    public void Toast_sound_is_the_one_the_policy_describes(Stage stage, string sound, string? source, bool loop)
+    {
+        var audio = System.Xml.Linq.XDocument.Parse(ToastXml(stage, "Normal", true, sound)).Root!.Element("audio")!;
+
+        Assert.Equal(source, audio.Attribute("src")?.Value);
+        Assert.Equal(source is null, audio.Attribute("silent")?.Value == "true");
+        Assert.Equal(loop, audio.Attribute("loop")?.Value == "true");
+    }
+
+    [Theory]
     [InlineData("OnFailureOrDisabled", "ToastWithDialogFallback", true, true, true)]
     [InlineData("OnFailure", "ToastWithDialogFallback", true, true, false)]
     [InlineData("OnFailure", "ToastOnly", true, true, false)]
@@ -162,11 +176,11 @@ public sealed class AgentTests
         }
     }
 
-    private static string ToastXml(Stage stage, string priority, bool urgentSupported)
+    private static string ToastXml(Stage stage, string priority, bool urgentSupported, string sound = "Default")
     {
         var status = PreviewMode.SampleStatus(stage, DateTime.UtcNow);
         status = status with { Ui = status.Ui with { CompanyName = "A & B <1>", DepartmentName = "" } };
-        return ToastService.BuildXml(ReminderText.Build(status, DateTime.UtcNow, UiText.English, TimeZoneInfo.Utc), stage, null, "Default", priority, true, UiText.English, urgentSupported);
+        return ToastService.BuildXml(ReminderText.Build(status, DateTime.UtcNow, UiText.English, TimeZoneInfo.Utc), stage, null, sound, priority, true, UiText.English, urgentSupported);
     }
 
     private static Task<IpcResponse> Answer(ref int count, IpcResponse response)

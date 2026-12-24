@@ -190,6 +190,8 @@ public partial class ReminderWindow : Window
         CancelScheduleButton.Visibility = _status.CanCancelSchedule ? Visibility.Visible : Visibility.Collapsed;
         SupportButton.Content = t.SupportLabel;
         SupportButton.Visibility = ui.ShowSupportLink && (IsHttps(ui.SupportUrl) || ui.SupportEmail.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+        ContactText.Text = t.Contact;
+        ContactText.Visibility = ui.ShowSupportLink && t.Contact.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetHelpText(RestartButton, UiText.Get("Confirm.Text", _language));
     }
 

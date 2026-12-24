@@ -95,6 +95,7 @@
             <Button x:Name="RestartButton" Margin="8,4,0,4" Style="{StaticResource AccentButton}" Click="OnRestart" />
           </WrapPanel>
         </DockPanel>
+        <TextBlock x:Name="ContactText" Style="{StaticResource Caption}" Margin="0,6,0,0" Visibility="Collapsed" />
         <TextBlock x:Name="FooterText" Style="{StaticResource Caption}" Margin="0,6,0,4" Visibility="Collapsed" />
       </StackPanel>
     </Border>

@@ -599,7 +599,7 @@ public class EngineTests
         m.Advance(TimeSpan.FromMinutes(2.1));
         d = m.Eval();
 
-        Assert.Contains(d.Events, e => e.Id == EventIds.RestartFailed);
+        Assert.Contains("within 3 minutes", Assert.Single(d.Events, e => e.Id == EventIds.RestartFailed).Message);
         Assert.True(d.CanRestartNow);
     }
 

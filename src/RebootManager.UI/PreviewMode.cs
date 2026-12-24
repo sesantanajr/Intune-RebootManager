@@ -114,6 +114,7 @@ internal static class PreviewMode
                 DepartmentName = "IT Service Desk",
                 ApplicationDisplayName = "Reboot Manager",
                 SupportUrl = "https://jornada365.cloud",
+                SupportPhone = "+1 425 555 0100",
                 FinalCountdownVisibility = "AllowMinimize",
             },
         };
