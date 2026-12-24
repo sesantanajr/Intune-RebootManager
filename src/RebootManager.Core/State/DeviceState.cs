@@ -78,6 +78,10 @@ public sealed class CycleState
 {
     public Guid CycleId { get; set; } = Guid.NewGuid();
     public DateTime KernelBootUtc { get; set; }
+
+    /// <summary>Identity of the kernel in which the cycle was last evaluated. Null in states written by version 1.0.</summary>
+    public string? KernelSessionId { get; set; }
+
     public DateTime ValidBootUtc { get; set; }
     public BootKind ValidBootKind { get; set; }
 
@@ -137,6 +141,18 @@ public sealed class CycleState
     public long ElapsedMs(UptimeCalculation calc, long biasedNow, long unbiasedNow) => calc == UptimeCalculation.ExcludeSleep
         ? AccumulatedUnbiasedMs + Math.Max(0, unbiasedNow - AnchorUnbiasedMs)
         : AccumulatedBiasedMs + Math.Max(0, biasedNow - AnchorBiasedMs);
+
+    /// <summary>Forgets a running countdown and a restart request that no longer apply.</summary>
+    public void ClearRestart()
+    {
+        CountdownStartedElapsedMs = null;
+        CountdownEndsElapsedMs = null;
+        CountdownUserScheduled = false;
+        RestartRequestId = null;
+        RestartRequestUserInitiated = false;
+        RestartRequestedUtc = null;
+        RestartRequestedElapsedMs = null;
+    }
 
     public void ResetTimers()
     {

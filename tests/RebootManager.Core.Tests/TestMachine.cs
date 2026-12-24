@@ -21,6 +21,9 @@ internal sealed class TestMachine
     public bool PolicyValid { get; set; } = true;
     public bool ShuttingDown { get; set; }
 
+    /// <summary>Null plays a device whose state comes from version 1.0 or whose registry key is not available.</summary>
+    public string? Kernel { get; set; }
+
     public DeviceState State { get; set; } = new();
     public RebootEngine Engine { get; set; }
     public PolicySettings Policy { get; set; }
@@ -45,6 +48,7 @@ internal sealed class TestMachine
     {
         UtcNow = Now,
         BiasedMs = Biased,
+        KernelSessionId = Kernel,
         UnbiasedMs = Unbiased,
         TimeZone = Zone,
         Sessions = Sessions.ToList(),
@@ -119,6 +123,7 @@ internal sealed class TestMachine
         Now += offline;
         Biased = Unbiased = 30_000;
         Boot = new BootObservation { PreviousShutdown = kind };
+        Kernel = Kernel is null ? null : Guid.NewGuid().ToString();
     }
 
     public void HybridBoot(TimeSpan offline)

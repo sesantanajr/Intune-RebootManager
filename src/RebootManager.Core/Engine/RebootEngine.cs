@@ -17,7 +17,16 @@ public sealed class RebootEngine(DeviceState state)
     public const long MinimumScheduleLeadMs = 15 * 60_000;
     public const long ExceptionRecheckMs = 5 * 60_000;
 
+    /// <summary>Least time a user gets in front of a visible countdown, whatever happened before.</summary>
+    public const long MinimumCountdownMs = 5 * 60_000;
+
+    /// <summary>A countdown is evaluated at least this often, so a longer silence means that nobody was showing it.</summary>
+    public const long CountdownHeartbeatMs = 60_000;
+
     private readonly List<EngineEvent> _actionEvents = [];
+    private bool _bootInconclusive;
+
+    private static readonly TimeSpan RestartSuspension = TimeSpan.FromHours(24);
 
     public DeviceState State { get; } = state ?? throw new ArgumentNullException(nameof(state));
 
@@ -160,6 +169,23 @@ public sealed class RebootEngine(DeviceState state)
         return new ActionResult(ActionCode.Accepted, "Restart scheduled.", Core(p, ctx, planNotifications: false));
     }
 
+    /// <summary>Withdraws a restart that the user scheduled, also during its countdown. A mandatory countdown is not affected.</summary>
+    public ActionResult CancelSchedule(PolicySettings p, EvaluationContext ctx, string actor)
+    {
+        var before = Core(p, ctx, planNotifications: false);
+        if (!before.CanCancelSchedule)
+        {
+            return new ActionResult(ActionCode.NotAllowed, "There is no scheduled restart to cancel.", before);
+        }
+
+        var c = State.Cycle!;
+        c.ScheduledRestartElapsedMs = null;
+        c.ClearRestart();
+        c.NextNotificationElapsedMs = before.ElapsedMs + p.NotificationRepeatMs;
+        _actionEvents.Add(new EngineEvent(EventIds.ScheduleCancelled, EventLevel.Information, $"Scheduled restart cancelled by {actor}."));
+        return new ActionResult(ActionCode.Accepted, "Scheduled restart cancelled.", Core(p, ctx, planNotifications: false));
+    }
+
     public ActionResult ReportNotification(PolicySettings p, EvaluationContext ctx, NotificationReport report, string channel, string actor)
     {
         var before = Core(p, ctx, planNotifications: false);
@@ -246,9 +272,12 @@ public sealed class RebootEngine(DeviceState state)
             State.LastMode = mode;
         }
 
-        if (boot.Inconclusive)
+        if (boot.Inconclusive != _bootInconclusive)
         {
-            ev.Add(new EngineEvent(EventIds.BootInconclusive, EventLevel.Warning, "Boot information could not be read; automatic restarts are suspended until it is available."));
+            _bootInconclusive = boot.Inconclusive;
+            ev.Add(boot.Inconclusive
+                ? new EngineEvent(EventIds.BootInconclusive, EventLevel.Warning, "Boot information could not be read; automatic restarts are suspended until it is available.")
+                : new EngineEvent(EventIds.BootInconclusive, EventLevel.Information, "Boot information is available again."));
         }
 
         var elapsed = c.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs);
@@ -319,6 +348,7 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var deadline = DeadlineCalculator.Compute(p, c, baseDeadline, warnAt);
+        var interrupted = boot.Resumed || boot.SinceLastSeenMs > 2 * CountdownHeartbeatMs;
         if (boot.Resumed)
         {
             ApplyGrace(p, c, deadline, elapsed + p.PostResumeGraceMs, "resume", ev);
@@ -329,6 +359,12 @@ public sealed class RebootEngine(DeviceState state)
             c.LastLogonHandledUtc = logon;
             var logonElapsed = elapsed - (long)Math.Max(0, (ctx.UtcNow - logon).TotalMilliseconds);
             ApplyGrace(p, c, deadline, logonElapsed + p.PostLogonGraceMs, "logon", ev);
+            interrupted = true;
+        }
+
+        if (interrupted)
+        {
+            EnsureVisibleCountdown(c, elapsed, ev);
         }
 
         deadline = DeadlineCalculator.Compute(p, c, baseDeadline, warnAt);
@@ -351,7 +387,7 @@ public sealed class RebootEngine(DeviceState state)
 
         if (c.CountdownEndsElapsedMs is not null && !c.CountdownUserScheduled && !canAuto)
         {
-            CancelCountdown(c, ev, ctx.PolicyValid ? "the policy no longer allows automatic restarts" : "the policy is invalid");
+            CancelCountdown(c, ev, !ctx.PolicyValid ? "the policy is invalid" : boot.Inconclusive ? "the boot information could not be read" : "the policy no longer allows automatic restarts");
         }
 
         EngineState st;
@@ -394,7 +430,8 @@ public sealed class RebootEngine(DeviceState state)
         else if (c.ScheduledRestartElapsedMs is long sr && elapsed >= sr - p.FinalCountdownMs && !ctx.SystemShuttingDown)
         {
             c.ScheduledRestartElapsedMs = null;
-            StartCountdown(c, elapsed, Math.Max(sr, elapsed + 60_000), userScheduled: true, ev);
+            // A time that passed while the device was asleep or off gets a whole countdown.
+            StartCountdown(c, elapsed, sr - elapsed >= MinimumCountdownMs ? sr : elapsed + p.FinalCountdownMs, userScheduled: true, ev);
             st = EngineState.FinalWarning;
         }
         else if (finalDue && canAuto && !c.AutomaticRestartSuspended && !(c.RetryNotBeforeElapsedMs > elapsed))
@@ -427,6 +464,11 @@ public sealed class RebootEngine(DeviceState state)
         else
         {
             st = ctx.PolicyValid ? EngineState.Warning : EngineState.PolicyError;
+        }
+
+        if (boot.Inconclusive && finalDue && ctx.PolicyValid && IsAutomaticRestartMode(mode))
+        {
+            b.Deferral ??= "BootInformationUnavailable";
         }
 
         if (st != EngineState.DeferredByException && c.ExceptionActiveSinceElapsedMs is not null)
@@ -468,9 +510,15 @@ public sealed class RebootEngine(DeviceState state)
 
     private string? Gate(PolicySettings p, EvaluationContext ctx, CycleState c, long elapsed, bool absoluteDue, DateTime local, Builder b)
     {
-        if (State.RestartBlockedUntilUtc is DateTime blocked && blocked > ctx.UtcNow)
+        if (State.RestartBlockedUntilUtc is DateTime blocked)
         {
-            return "RebootLoopProtection";
+            // The date comes from the system clock: a clock that was wrong at that moment cannot suspend restarts for longer than a day.
+            var latest = ctx.UtcNow + RestartSuspension;
+            State.RestartBlockedUntilUtc = blocked > latest ? latest : blocked > ctx.UtcNow ? blocked : null;
+            if (State.RestartBlockedUntilUtc is not null)
+            {
+                return "RebootLoopProtection";
+            }
         }
 
         if (ctx.SystemShuttingDown)
@@ -540,13 +588,13 @@ public sealed class RebootEngine(DeviceState state)
     {
         if (!userInitiated)
         {
-            State.RestartHistory.RemoveAll(r => ctx.UtcNow - r.RequestedUtc > TimeSpan.FromDays(7));
+            State.RestartHistory.RemoveAll(r => r.RequestedUtc > ctx.UtcNow || ctx.UtcNow - r.RequestedUtc > TimeSpan.FromDays(7));
             var auto = State.RestartHistory.Where(r => !r.UserInitiated).ToList();
             var last24 = auto.Count(r => ctx.UtcNow - r.RequestedUtc < TimeSpan.FromHours(24));
             var lastTwoEarly = auto.Count >= 2 && auto.TakeLast(2).All(r => r.ElapsedAtRequestMs < EarlyRestartMs) && elapsed < EarlyRestartMs;
             if (last24 >= MaxAutomaticRestartsPer24Hours || lastTwoEarly)
             {
-                State.RestartBlockedUntilUtc = ctx.UtcNow.AddHours(24);
+                State.RestartBlockedUntilUtc = ctx.UtcNow + RestartSuspension;
                 CancelCountdown(c, _actionEvents, "reboot loop protection");
                 _actionEvents.Add(new EngineEvent(EventIds.RebootLoopProtection, EventLevel.Error,
                     $"Reboot loop protection: {last24} automatic restarts in 24 h{(lastTwoEarly ? " and repeated restarts shortly after boot" : "")}. Automatic restarts suspended until {State.RestartBlockedUntilUtc:O}."));
@@ -612,6 +660,16 @@ public sealed class RebootEngine(DeviceState state)
         c.SnoozeUntilElapsedMs = null;
         ev.Add(new EngineEvent(EventIds.CountdownStarted, EventLevel.Warning,
             $"Final countdown started ({(ends - elapsed) / 60000.0:F0} min){(userScheduled ? " for the restart scheduled by the user" : "")}."));
+    }
+
+    private static void EnsureVisibleCountdown(CycleState c, long elapsed, List<EngineEvent> ev)
+    {
+        if (c.CountdownEndsElapsedMs is long ends && ends < elapsed + MinimumCountdownMs)
+        {
+            c.CountdownEndsElapsedMs = elapsed + MinimumCountdownMs;
+            ev.Add(new EngineEvent(EventIds.CountdownStarted, EventLevel.Information,
+                $"Final countdown shown again for {MinimumCountdownMs / 60000} min: it could not be seen while the device was asleep, signed out or without the service."));
+        }
     }
 
     private static void CancelCountdown(CycleState c, List<EngineEvent> ev, string reason)
@@ -696,6 +754,7 @@ public sealed class RebootEngine(DeviceState state)
                 SnoozeOptionsMinutes = snooze.OptionsMinutes,
                 CanSnooze = interactive && inPhase && snooze.Available && !busy && !snoozeRunning,
                 CanSchedule = interactive && inPhase && p.AllowUserScheduledRestart && !busy && dl - elapsed > MinimumScheduleLeadMs + 60_000,
+                CanCancelSchedule = interactive && c.RestartRequestId is null && Restart is null && (c.ScheduledRestartElapsedMs is not null || c.CountdownUserScheduled),
                 CanRestartNow = interactive && c.RestartRequestId is null && Restart is null,
                 SnoozeUntilUtc = snoozeRunning ? ToUtc(c.SnoozeUntilElapsedMs!.Value) : null,
                 CountdownEndsUtc = c.CountdownEndsElapsedMs is long e ? ToUtc(e) : null,
@@ -729,6 +788,11 @@ public sealed class RebootEngine(DeviceState state)
                 {
                     next = Math.Min(next, v - elapsed);
                 }
+            }
+
+            if (c.CountdownEndsElapsedMs is not null)
+            {
+                next = Math.Min(next, CountdownHeartbeatMs);
             }
 
             if (Deferral is not null)

@@ -585,10 +585,8 @@ public class EngineTests
         m2.State.Cycle!.FirstNotificationElapsedMs = 0;
         m2.State.Cycle.CountdownEndsElapsedMs = 5 * 60_000;
         m2.State.Cycle.CountdownStartedElapsedMs = 0;
-        m2.Advance(TimeSpan.FromMinutes(10));
-        var d = m2.Eval();
+        var d = m2.RunUntil(x => x.Events.Any(e => e.Id == EventIds.RebootLoopProtection), TimeSpan.FromMinutes(10), x => Assert.Null(x.Restart));
         Assert.Null(d.Restart);
-        Assert.Contains(d.Events, e => e.Id == EventIds.RebootLoopProtection);
         Assert.NotNull(m2.State.RestartBlockedUntilUtc);
     }
 

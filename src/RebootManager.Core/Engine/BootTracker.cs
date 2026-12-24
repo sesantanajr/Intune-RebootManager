@@ -3,15 +3,22 @@ using RebootManager.Core.State;
 
 namespace RebootManager.Core.Engine;
 
-public sealed record BootUpdate(bool NewCycle, bool Resumed, bool Inconclusive);
+/// <param name="NewCycle">A boot that satisfies the policy started a new cycle.</param>
+/// <param name="Resumed">The device was asleep, hibernated or in Fast Startup since the last evaluation.</param>
+/// <param name="Inconclusive">The boot information could not be read.</param>
+/// <param name="SinceLastSeenMs">Time since the last evaluation in the same kernel session.</param>
+public sealed record BootUpdate(bool NewCycle, bool Resumed, bool Inconclusive, long SinceLastSeenMs = 0);
 
 /// <summary>Detects new kernel sessions, Fast Startup boots, resumes and clock changes, and decides whether a boot satisfies the policy.
-/// A new kernel session is recognized when the monotonic tick count went backwards (it restarts from zero at every kernel boot),
-/// or when the device was last seen before the current kernel started. Sleep, hibernation, logoff, lock and user switching keep
-/// the same kernel session and never reset the cycle.</summary>
+/// A new kernel session is recognized by its identity, kept in a place that disappears with the kernel. The monotonic tick count and
+/// the clock decide when an identity is missing. Sleep, hibernation, logoff, lock and user switching keep the same kernel session
+/// and never reset the cycle.</summary>
 public static class BootTracker
 {
     public const long SleepDetectionMs = 60_000;
+
+    /// <summary>Largest difference between the clock and the tick count that still proves that the same kernel kept running.</summary>
+    private const long SameKernelToleranceMs = 15_000;
 
     public static bool HybridAccepted(PolicySettings p) =>
         p.AcceptHybridShutdown || p.BootValidationMode == BootValidationMode.RestartOrShutdown;
@@ -40,10 +47,7 @@ public static class BootTracker
             return new BootUpdate(true, false, !ctx.Boot.Available);
         }
 
-        var wallSinceSeen = (ctx.UtcNow - c.LastSeenUtc).TotalMilliseconds;
-        var tickWentBack = ctx.BiasedMs + tol < c.LastSeenBiasedMs;
-        var seenBeforeThisKernel = wallSinceSeen > ctx.BiasedMs + tol && (kernelBoot - c.KernelBootUtc).TotalMilliseconds > tol;
-        if (tickWentBack || seenBeforeThisKernel)
+        if (IsNewKernel(c, ctx, kernelBoot, tol))
         {
             var kind = ctx.Boot.PreviousShutdown switch
             {
@@ -53,14 +57,14 @@ public static class BootTracker
                 _ => BootKind.ColdBootUnknownCause,
             };
 
-            if (c.RestartRequestId is Guid rid)
-            {
-                ev.Add(new EngineEvent(EventIds.RestartConfirmed, EventLevel.Information,
-                    $"Restart request {rid} confirmed: new kernel session started at {kernelBoot:O}."));
-            }
-
             if (IsAccepted(p, kind))
             {
+                if (c.RestartRequestId is Guid rid)
+                {
+                    ev.Add(new EngineEvent(EventIds.RestartConfirmed, EventLevel.Information,
+                        $"Restart request {rid} confirmed: new kernel session started at {kernelBoot:O}."));
+                }
+
                 var prev = c;
                 s.Cycle = c = NewCycle(kernelBoot, kernelBoot, kind, 0, 0, ctx);
                 c.State = prev.RestartRequestId is not null ? EngineState.RestartCompleted : EngineState.Monitoring;
@@ -77,6 +81,8 @@ public static class BootTracker
             c.KernelBootUtc = kernelBoot;
             c.LastHybridHandledUtc = null;
             c.LastHibernateHandledUtc = null;
+            c.KernelSessionId = null;
+            c.ClearRestart();
             Touch(c, ctx);
             ev.Add(new EngineEvent(EventIds.BootNotAccepted, EventLevel.Warning,
                 $"Boot at {kernelBoot:O} ({kind}) does not satisfy the policy (Accept Full Shutdown is disabled). Cycle {c.CycleId} continues."));
@@ -124,8 +130,28 @@ public static class BootTracker
             resumed = true;
         }
 
+        var sinceLastSeen = ctx.BiasedMs - c.LastSeenBiasedMs;
         Touch(c, ctx);
-        return new BootUpdate(false, resumed, !ctx.Boot.Available);
+        return new BootUpdate(false, resumed, !ctx.Boot.Available, sinceLastSeen);
+    }
+
+    private static bool IsNewKernel(CycleState c, EvaluationContext ctx, DateTime kernelBoot, long tol)
+    {
+        if (ctx.BiasedMs < c.LastSeenBiasedMs)
+        {
+            return true; // the tick count never goes back while a kernel runs
+        }
+
+        var wallSinceSeen = (ctx.UtcNow - c.LastSeenUtc).TotalMilliseconds;
+        if (ctx.KernelSessionId is not null && c.KernelSessionId is not null)
+        {
+            // Another identity is another kernel, unless the clock and the tick count advanced together since the last evaluation:
+            // then the same kernel kept running and the identity was deleted and created again (reinstallation).
+            return ctx.KernelSessionId != c.KernelSessionId &&
+                Math.Abs(wallSinceSeen - (ctx.BiasedMs - c.LastSeenBiasedMs)) > SameKernelToleranceMs;
+        }
+
+        return wallSinceSeen > ctx.BiasedMs + tol && (kernelBoot - c.KernelBootUtc).TotalMilliseconds > tol;
     }
 
     internal static CycleState NewCycle(DateTime kernelBoot, DateTime validBoot, BootKind kind, long anchorBiased, long anchorUnbiased, EvaluationContext ctx)
@@ -148,5 +174,6 @@ public static class BootTracker
         c.LastSeenBiasedMs = ctx.BiasedMs;
         c.LastSeenUnbiasedMs = ctx.UnbiasedMs;
         c.LastSeenUtc = ctx.UtcNow;
+        c.KernelSessionId = ctx.KernelSessionId ?? c.KernelSessionId;
     }
 }

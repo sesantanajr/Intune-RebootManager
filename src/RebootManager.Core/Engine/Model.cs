@@ -96,6 +96,7 @@ public static class EventIds
     public const int SnoozeGranted = 1301;
     public const int SnoozeRejected = 1302;
     public const int RestartScheduledByUser = 1303;
+    public const int ScheduleCancelled = 1304;
     public const int ExceptionApplied = 1400;
     public const int ExceptionBudgetExhausted = 1401;
     public const int DeadlineReached = 1500;
@@ -175,6 +176,10 @@ public sealed record EvaluationContext
     /// <summary>Milliseconds since kernel start excluding sleep and hibernation (QueryUnbiasedInterruptTime).</summary>
     public required long UnbiasedMs { get; init; }
 
+    /// <summary>Identity of the running kernel, kept where it disappears when the kernel stops (volatile registry key).
+    /// Null when it is not available: the clocks decide then.</summary>
+    public string? KernelSessionId { get; init; }
+
     public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Utc;
     public BootObservation Boot { get; init; } = BootObservation.Unknown;
     public IReadOnlyList<SessionInfo> Sessions { get; init; } = [];
@@ -212,6 +217,7 @@ public sealed record EngineDecision
     public IReadOnlyList<int> SnoozeOptionsMinutes { get; init; } = [];
     public bool CanSnooze { get; init; }
     public bool CanSchedule { get; init; }
+    public bool CanCancelSchedule { get; init; }
     public bool CanRestartNow { get; init; }
     public DateTime? SnoozeUntilUtc { get; init; }
     public DateTime? CountdownEndsUtc { get; init; }
