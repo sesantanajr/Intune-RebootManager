@@ -19,6 +19,9 @@ public static class UiText
         ["Message.Normal"] = (
             "Your computer has been running for {UptimeDays} days without a restart. Restart when convenient to finish updates and keep it running well.",
             "O computador está ligado há {UptimeDays} dias sem reiniciar. Reinicie quando for conveniente para concluir atualizações e manter o bom funcionamento."),
+        ["Message.Normal.Hours"] = (
+            "Your computer has been running for {UptimeHours} hours without a restart. Restart when convenient to finish updates and keep it running well.",
+            "O computador está ligado há {UptimeHours} horas sem reiniciar. Reinicie quando for conveniente para concluir atualizações e manter o bom funcionamento."),
         ["Message.Warning"] = (
             "Your computer needs a restart. Save your work and restart before {Deadline}.",
             "O computador precisa ser reiniciado. Salve seu trabalho e reinicie antes de {Deadline}."),
@@ -46,6 +49,7 @@ public static class UiText
         ["Button.Snooze"] = ("Remind me later", "Lembrar mais tarde"),
         ["Button.SnoozeFor"] = ("Postpone {0}", "Adiar {0}"),
         ["Button.Schedule"] = ("Schedule", "Agendar"),
+        ["Button.CancelSchedule"] = ("Cancel schedule", "Cancelar agendamento"),
         ["Button.Support"] = ("Get help", "Obter ajuda"),
         ["Button.Close"] = ("Close", "Fechar"),
         ["Button.Ok"] = ("OK", "OK"),
@@ -62,7 +66,24 @@ public static class UiText
         ["Result.Snoozed"] = ("Reminder postponed.", "Lembrete adiado."),
         ["Result.Scheduled"] = ("Restart scheduled.", "Reinicialização agendada."),
         ["Result.Restarting"] = ("Restart requested. Windows is closing your apps.", "Reinicialização solicitada. O Windows está fechando os aplicativos."),
+        ["Result.ScheduleCancelled"] = ("Scheduled restart cancelled.", "Agendamento cancelado."),
+        ["Result.NotRestarted"] = (
+            "The restart did not happen. An app may have stopped it. Save your work, close your apps and try again.",
+            "A reinicialização não aconteceu. Um aplicativo pode ter impedido. Salve seu trabalho, feche os aplicativos e tente de novo."),
         ["Result.Rejected"] = ("The request was not accepted: {0}", "A solicitação não foi aceita: {0}"),
+        ["Rejected.NotAllowed"] = ("This option is not available at the moment.", "Esta opção não está disponível no momento."),
+        ["Rejected.AlreadySnoozed"] = ("The reminder is already postponed.", "O lembrete já está adiado."),
+        ["Rejected.NoSnoozeLeft"] = ("There are no postponements left.", "Não há mais adiamentos disponíveis."),
+        ["Rejected.InvalidDuration"] = ("This postponement is no longer available. Choose another one.", "Este adiamento não está mais disponível. Escolha outro."),
+        ["Rejected.InvalidTime"] = (
+            "This time is no longer available. Choose a time at least 15 minutes from now and before the deadline.",
+            "Este horário não está mais disponível. Escolha um horário a pelo menos 15 minutos de agora e antes do prazo."),
+        ["Rejected.CountdownActive"] = ("The restart can no longer be postponed. Save your work now.", "A reinicialização não pode mais ser adiada. Salve seu trabalho agora."),
+        ["Rejected.RateLimited"] = ("Too many requests in a short time. Wait a minute and try again.", "Muitas solicitações em pouco tempo. Aguarde um minuto e tente de novo."),
+        ["Rejected.Denied"] = ("This session cannot control the restart of this computer.", "Esta sessão não pode controlar a reinicialização deste computador."),
+        ["Rejected.RestartRefused"] = (
+            "Windows did not accept the restart: {0}. Save your work and restart from the Start menu.",
+            "O Windows não aceitou a reinicialização: {0}. Salve seu trabalho e reinicie pelo menu Iniciar."),
         ["Error.Service"] = ("The Reboot Manager service is not available. Try again in a few minutes.", "O serviço do Reboot Manager não está disponível. Tente novamente em alguns minutos."),
         ["Reason.Presentation"] = ("presentation in progress", "apresentação em andamento"),
         ["Reason.Meeting"] = ("meeting in progress", "reunião em andamento"),
@@ -80,6 +101,7 @@ public static class UiText
         ["Reason.RebootLoopProtection"] = ("paused after several recent restarts", "pausada após várias reinicializações recentes"),
         ["Reason.WaitingForUserSession"] = ("waiting for a user to sign in", "aguardando um usuário entrar"),
         ["Reason.SystemShuttingDown"] = ("Windows is already shutting down", "o Windows já está desligando"),
+        ["Reason.BootInformationUnavailable"] = ("Windows has not reported its last start yet", "o Windows ainda não informou a última inicialização"),
         ["Reason.Other"] = ("{0}", "{0}"),
         ["Duration.Days"] = ("{0} d {1} h", "{0} d {1} h"),
         ["Duration.Hours"] = ("{0} h {1} min", "{0} h {1} min"),

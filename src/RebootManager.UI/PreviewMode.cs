@@ -13,24 +13,21 @@ namespace RebootManager.UI;
 /// With --screenshot the window content is rendered to a PNG (used for the documentation images) and the process exits.</summary>
 internal static class PreviewMode
 {
-    public static void Run(Stage stage, string? language, string? theme, string? screenshot)
+    public static void Run(Stage stage, bool scheduled, string? language, string? theme, string? screenshot)
     {
         var lang = language ?? UiText.ResolveLanguage("Auto", CultureInfo.CurrentUICulture);
         var status = SampleStatus(stage, DateTime.UtcNow);
         var ui = status.Ui with { ThemeMode = theme is "Light" or "Dark" ? theme : status.Ui.ThemeMode };
-        status = status with { Ui = ui };
-        var window = new ReminderWindow(new PreviewActions(lang), preview: true);
-        window.Closed += (_, _) => Application.Current.Shutdown(0);
-        if (screenshot is not null)
+        status = status with
         {
-            window.ShowActivated = false;
-            window.Left = -32000;
-            window.Top = -32000;
-            window.WindowStartupLocation = WindowStartupLocation.Manual;
-        }
-
+            Ui = ui,
+            ScheduledRestartUtc = scheduled ? DateTime.Today.AddDays(1).AddHours(8).ToUniversalTime() : null,
+            CanCancelSchedule = scheduled,
+        };
+        var window = new ReminderWindow(new PreviewActions(lang), preview: true) { OffScreen = screenshot is not null };
+        window.Closed += (_, _) => Application.Current.Shutdown(0);
         window.Update(status, TimeSpan.Zero, lang, startIgnoredTimer: false);
-        window.Show();
+        window.Display(activate: screenshot is null);
         if (screenshot is null)
         {
             return;
@@ -134,6 +131,9 @@ internal static class PreviewMode
 
         public Task<(bool Ok, string Message)> ScheduleAsync(DateTime utc) =>
             Done($"{UiText.Get("Result.Scheduled", language)} ({UiText.Get("Label.Preview", language)})");
+
+        public Task<(bool Ok, string Message)> CancelScheduleAsync() =>
+            Done(UiText.Get("Label.Preview", language));
 
         public void ReportClosed()
         {

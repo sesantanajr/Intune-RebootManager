@@ -19,20 +19,31 @@ internal enum ToastOutcome
 /// <summary>Windows toast notifications for an unpackaged app. The AppUserModelID is registered by the service through a Start menu
 /// shortcut and, per user, under HKCU\Software\Classes\AppUserModelId (display name and icon). Toast images must be local files.
 /// Windows does not report Focus assist / Do not disturb to apps: in that case the toast goes to the notification center silently.</summary>
-internal sealed class ToastService(Action<string, string> log)
+internal sealed class ToastService(Action<string, string> log, string appId = ProductPaths.AppUserModelId)
 {
     private const string Group = "j365rm";
+
+    /// <summary>Windows 11 build with the "urgent" scenario; older versions ignore the attribute, and the toast would lose "reminder".</summary>
+    private static readonly bool UrgentSupported = Environment.OSVersion.Version.Build >= 22546;
+
     private ToastNotifier? _notifier;
+    private ToastNotification? _current;
 
     public event Action<string>? Activated;
 
     public event Action<bool>? Dismissed;
 
+    /// <summary>Windows reported, after accepting it, that the toast was not shown.</summary>
+    public event Action? Failed;
+
+    /// <summary>Sends the toast to the notification center only.</summary>
+    public bool Quiet { get; init; }
+
     public void Register(string displayName, string? iconFile)
     {
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey($@"Software\Classes\AppUserModelId\{ProductPaths.AppUserModelId}");
+            using var key = Registry.CurrentUser.CreateSubKey($@"Software\Classes\AppUserModelId\{appId}");
             key.SetValue("DisplayName", displayName);
             if (!string.IsNullOrEmpty(iconFile) && File.Exists(iconFile))
             {
@@ -53,55 +64,87 @@ internal sealed class ToastService(Action<string, string> log)
     {
         try
         {
-            _notifier ??= ToastNotificationManager.CreateToastNotifier(ProductPaths.AppUserModelId);
-            if (_notifier.Setting != NotificationSetting.Enabled)
+            _notifier ??= ToastNotificationManager.CreateToastNotifier(appId);
+            if (IsDisabled(_notifier))
             {
-                log("Warning", $"Toasts are disabled for this app or by the user ({_notifier.Setting}).");
                 return ToastOutcome.Disabled;
             }
 
             var xml = new XmlDocument();
-            xml.LoadXml(BuildXml(t, stage, logoFile, sound, priority, canSnooze, language));
+            xml.LoadXml(BuildXml(t, stage, logoFile, sound, priority, canSnooze, language, UrgentSupported));
             var toast = new ToastNotification(xml)
             {
                 Tag = replace ? "reminder" : "reminder-" + DateTime.UtcNow.Ticks,
                 Group = Group,
+                SuppressPopup = Quiet,
                 Priority = priority is "High" or "Urgent" || stage >= Stage.Critical ? ToastNotificationPriority.High : ToastNotificationPriority.Default,
                 ExpirationTime = DateTimeOffset.Now.AddHours(stage == Stage.FinalCountdown ? 1 : 12),
             };
             toast.Activated += (_, args) => Activated?.Invoke((args as ToastActivatedEventArgs)?.Arguments ?? "");
             toast.Dismissed += (_, args) => Dismissed?.Invoke(args.Reason == ToastDismissalReason.UserCanceled);
-            toast.Failed += (_, args) => log("Warning", "Toast failed: " + args.ErrorCode?.Message);
+            toast.Failed += (_, args) =>
+            {
+                log("Warning", "Toast failed: " + args.ErrorCode?.Message);
+                Failed?.Invoke();
+            };
             if (replace)
             {
-                ToastNotificationManager.History.Clear(ProductPaths.AppUserModelId);
+                ToastNotificationManager.History.Clear(appId);
             }
 
             _notifier.Show(toast);
-            return ToastOutcome.Shown;
+            _current = toast; // Without a reference the object may be collected, and its events with it.
+            return IsDisabled(_notifier) ? ToastOutcome.Disabled : ToastOutcome.Shown;
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex)
         {
+            // Whatever the reason, the window takes over when the policy allows it.
+            _notifier = null;
             log("Warning", $"Toast could not be shown: {ex.GetType().Name} {ex.Message}");
             return ToastOutcome.Failed;
         }
+    }
+
+    /// <summary>Before the first toast of a user Windows has no setting for this app and answers "element not found". That is not a
+    /// reason to give up: the setting exists once a toast was sent, so it is read again afterwards.</summary>
+    private bool IsDisabled(ToastNotifier notifier)
+    {
+        NotificationSetting setting;
+        try
+        {
+            setting = notifier.Setting;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+
+        if (setting == NotificationSetting.Enabled)
+        {
+            return false;
+        }
+
+        log("Warning", $"Toasts are disabled for this app or by the user ({setting}).");
+        return true;
     }
 
     public void ClearAll()
     {
         try
         {
-            ToastNotificationManager.History.Clear(ProductPaths.AppUserModelId);
+            _current = null;
+            ToastNotificationManager.History.Clear(appId);
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException)
         {
         }
     }
 
-    internal static string BuildXml(ReminderText t, Stage stage, string? logoFile, string sound, string priority, bool canSnooze, string language)
+    internal static string BuildXml(ReminderText t, Stage stage, string? logoFile, string sound, string priority, bool canSnooze, string language, bool urgentSupported)
     {
         static string E(string s) => SecurityElement.Escape(s) ?? "";
-        var scenario = stage == Stage.FinalCountdown || priority is "High" or "Urgent" ? " scenario=\"reminder\"" : "";
+        var scenario = priority == "Urgent" && urgentSupported ? " scenario=\"urgent\""
+            : stage == Stage.FinalCountdown || priority is "High" or "Urgent" ? " scenario=\"reminder\"" : "";
         var sb = new StringBuilder();
         sb.Append("<toast launch=\"action=open\" activationType=\"foreground\" duration=\"long\"").Append(scenario).Append('>');
         sb.Append("<visual><binding template=\"ToastGeneric\">");

@@ -70,7 +70,7 @@ internal sealed class ReminderText
             Stage.FinalCountdown => ("Title.FinalCountdown", ui.FinalCountdownMessage, "Message.FinalCountdown"),
             Stage.Critical => ("Title.Critical", ui.CriticalMessage, automatic ? "Message.Critical.Automatic" : "Message.Critical.NotifyOnly"),
             Stage.Warning => ("Title.Warning", ui.WarningMessage, "Message.Warning"),
-            _ => ("Title.Normal", ui.InitialMessage, "Message.Normal"),
+            _ => ("Title.Normal", ui.InitialMessage, elapsed.TotalDays >= 2 ? "Message.Normal" : "Message.Normal.Hours"),
         };
 
         var appName = string.IsNullOrWhiteSpace(ui.ApplicationDisplayName) ? UiText.Get("AppName", language) : ui.ApplicationDisplayName;

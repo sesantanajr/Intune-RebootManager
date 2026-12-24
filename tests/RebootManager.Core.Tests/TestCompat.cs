@@ -14,5 +14,12 @@ internal static class TestCompat
         return text.Replace(oldValue, newValue);
     }
 
+    /// <summary>Awaits the task, or fails instead of hanging the test run.</summary>
+    public static async Task WaitOrThrow(this Task task, int milliseconds)
+    {
+        Assert.True(await Task.WhenAny(task, Task.Delay(milliseconds)) == task, $"Not finished after {milliseconds} ms.");
+        await task;
+    }
+
     public static void Write(this Stream stream, byte[] data) => stream.Write(data, 0, data.Length);
 }

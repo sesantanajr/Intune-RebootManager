@@ -11,12 +11,11 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <Image x:Name="Banner" Grid.Row="0" MaxHeight="110" Stretch="UniformToFill" Visibility="Collapsed"
-           />
+    <Image x:Name="Banner" Grid.Row="0" MaxHeight="110" Stretch="UniformToFill" Visibility="Collapsed" />
 
     <Border x:Name="PreviewBadge" Grid.Row="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
             BorderThickness="0,0,0,1" Padding="24,6" Visibility="Collapsed">
@@ -32,65 +31,71 @@
       </StackPanel>
     </DockPanel>
 
-    <StackPanel Grid.Row="3" Margin="24,18,24,0">
-      <Border x:Name="StageBar" Height="4" Width="48" CornerRadius="2" HorizontalAlignment="Left" Background="{DynamicResource Stage}" Margin="0,0,0,12" />
-      <TextBlock x:Name="TitleText" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"
-                 FontFamily="Segoe UI Variable Display, Segoe UI" />
-      <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="21" />
+    <!-- On a small screen the text scrolls and the buttons stay in view. -->
+    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="24,18,24,22">
+        <Border x:Name="StageBar" Height="4" Width="48" CornerRadius="2" HorizontalAlignment="Left" Background="{DynamicResource Stage}" Margin="0,0,0,12" />
+        <TextBlock x:Name="TitleText" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"
+                   FontFamily="Segoe UI Variable Display, Segoe UI" />
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="21" />
 
-      <StackPanel x:Name="CountdownPanel" Margin="0,16,0,0" Visibility="Collapsed">
-        <TextBlock x:Name="CountdownLabel" Style="{StaticResource Caption}" />
-        <TextBlock x:Name="CountdownText" FontSize="40" FontWeight="SemiBold" Foreground="{DynamicResource Stage}"
-                   FontFamily="Segoe UI Variable Display, Segoe UI" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel x:Name="CountdownPanel" Margin="0,16,0,0" Visibility="Collapsed">
+          <TextBlock x:Name="CountdownLabel" Style="{StaticResource Caption}" />
+          <TextBlock x:Name="CountdownText" FontSize="40" FontWeight="SemiBold" Foreground="{DynamicResource Stage}"
+                     FontFamily="Segoe UI Variable Display, Segoe UI" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <Grid x:Name="InfoGrid" Margin="0,18,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <StackPanel x:Name="UptimeCell" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Bottom">
+            <TextBlock x:Name="UptimeLabel" Style="{StaticResource Caption}" />
+            <TextBlock x:Name="UptimeValue" Style="{StaticResource Value}" />
+          </StackPanel>
+          <StackPanel x:Name="DeadlineCell" Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Bottom">
+            <TextBlock x:Name="DeadlineLabel" Style="{StaticResource Caption}" />
+            <TextBlock x:Name="DeadlineValue" Style="{StaticResource Value}" />
+          </StackPanel>
+          <StackPanel x:Name="SnoozeCell" Grid.Column="2" VerticalAlignment="Bottom">
+            <TextBlock x:Name="SnoozesLabel" Style="{StaticResource Caption}" />
+            <TextBlock x:Name="SnoozesValue" Style="{StaticResource Value}" />
+          </StackPanel>
+        </Grid>
+
+        <ProgressBar x:Name="Progress" Height="4" Margin="0,14,0,0" Minimum="0" Maximum="100" BorderThickness="0"
+                     Foreground="{DynamicResource Stage}" Background="{DynamicResource Line}" />
+
+        <TextBlock x:Name="NoteText" Style="{StaticResource Caption}" Margin="0,12,0,0" Visibility="Collapsed" />
+
+        <Border x:Name="ChoicePanel" Margin="0,16,0,0" Padding="14,12" CornerRadius="6" Background="{DynamicResource Surface}"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1" Visibility="Collapsed">
+          <StackPanel>
+            <TextBlock x:Name="ChoiceTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="ChoiceText" Style="{StaticResource Caption}" Margin="0,2,0,8" />
+            <WrapPanel x:Name="ChoiceButtons" Margin="-8,0,0,0" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap" Visibility="Collapsed" FontWeight="SemiBold"
+                   AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
+    </ScrollViewer>
 
-      <Grid x:Name="InfoGrid" Margin="0,18,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <StackPanel x:Name="UptimeCell" Grid.Column="0" Margin="0,0,12,0">
-          <TextBlock x:Name="UptimeLabel" Style="{StaticResource Caption}" />
-          <TextBlock x:Name="UptimeValue" Style="{StaticResource Value}" />
-        </StackPanel>
-        <StackPanel x:Name="DeadlineCell" Grid.Column="1" Margin="0,0,12,0">
-          <TextBlock x:Name="DeadlineLabel" Style="{StaticResource Caption}" />
-          <TextBlock x:Name="DeadlineValue" Style="{StaticResource Value}" />
-        </StackPanel>
-        <StackPanel x:Name="SnoozeCell" Grid.Column="2">
-          <TextBlock x:Name="SnoozesLabel" Style="{StaticResource Caption}" />
-          <TextBlock x:Name="SnoozesValue" Style="{StaticResource Value}" />
-        </StackPanel>
-      </Grid>
-
-      <ProgressBar x:Name="Progress" Height="4" Margin="0,14,0,0" Minimum="0" Maximum="100" BorderThickness="0"
-                   Foreground="{DynamicResource Stage}" Background="{DynamicResource Line}" />
-
-      <TextBlock x:Name="NoteText" Style="{StaticResource Caption}" Margin="0,12,0,0" Visibility="Collapsed" />
-
-      <Border x:Name="ChoicePanel" Margin="0,16,0,0" Padding="14,12" CornerRadius="6" Background="{DynamicResource Surface}"
-              BorderBrush="{DynamicResource Line}" BorderThickness="1" Visibility="Collapsed">
-        <StackPanel>
-          <TextBlock x:Name="ChoiceTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock x:Name="ChoiceText" Style="{StaticResource Caption}" Margin="0,2,0,8" />
-          <WrapPanel x:Name="ChoiceButtons" Margin="-8,0,0,0" />
-        </StackPanel>
-      </Border>
-
-      <TextBlock x:Name="ResultText" Margin="0,12,0,0" TextWrapping="Wrap" Visibility="Collapsed" FontWeight="SemiBold"
-                 AutomationProperties.LiveSetting="Polite" />
-    </StackPanel>
-
-    <Border Grid.Row="4" Margin="0,22,0,0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14,24,14">
+    <Border Grid.Row="4" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,10,24,10">
       <StackPanel>
-        <DockPanel LastChildFill="False">
-          <Button x:Name="SupportButton" DockPanel.Dock="Left" Style="{StaticResource LinkButton}" Click="OnSupport" />
-          <Button x:Name="RestartButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Click="OnRestart" />
-          <Button x:Name="ScheduleButton" DockPanel.Dock="Right" Click="OnSchedule" />
-          <Button x:Name="SnoozeButton" DockPanel.Dock="Right" Click="OnSnooze" />
+        <DockPanel>
+          <Button x:Name="SupportButton" DockPanel.Dock="Left" Style="{StaticResource LinkButton}" VerticalAlignment="Center" Click="OnSupport" />
+          <WrapPanel HorizontalAlignment="Right">
+            <Button x:Name="SnoozeButton" Margin="8,4,0,4" Click="OnSnooze" />
+            <Button x:Name="ScheduleButton" Margin="8,4,0,4" Click="OnSchedule" />
+            <Button x:Name="CancelScheduleButton" Margin="8,4,0,4" Click="OnCancelSchedule" />
+            <Button x:Name="RestartButton" Margin="8,4,0,4" Style="{StaticResource AccentButton}" Click="OnRestart" />
+          </WrapPanel>
         </DockPanel>
-        <TextBlock x:Name="FooterText" Style="{StaticResource Caption}" Margin="0,10,0,0" Visibility="Collapsed" />
+        <TextBlock x:Name="FooterText" Style="{StaticResource Caption}" Margin="0,6,0,4" Visibility="Collapsed" />
       </StackPanel>
     </Border>
   </Grid>

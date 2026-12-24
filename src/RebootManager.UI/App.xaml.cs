@@ -7,7 +7,7 @@ namespace RebootManager.UI;
 /// <summary>Entry point. Modes:
 /// <list type="bullet">
 /// <item><c>--agent</c> (default): started by the service in the user's session; talks to the service over the named pipe.</item>
-/// <item><c>--preview &lt;Normal|Warning|Critical|FinalCountdown&gt;</c>: shows the reminder with sample data; never restarts.</item>
+/// <item><c>--preview &lt;Normal|Warning|Critical|FinalCountdown|Scheduled&gt;</c>: shows the reminder with sample data; never restarts.</item>
 /// <item><c>--preview &lt;stage&gt; --screenshot &lt;file.png&gt;</c>: renders the preview to a PNG and exits (documentation).</item>
 /// </list>
 /// Optional: <c>--lang en-US|pt-BR</c>, <c>--theme Light|Dark</c>.</summary>
@@ -23,6 +23,7 @@ public partial class App : Application
         var preview = Value(args, "--preview");
         if (preview is not null)
         {
+            var scheduled = string.Equals(preview, "Scheduled", StringComparison.OrdinalIgnoreCase);
             if (!Enum.TryParse<Stage>(preview, ignoreCase: true, out var stage) || stage == Stage.None)
             {
                 stage = Stage.Warning;
@@ -31,7 +32,7 @@ public partial class App : Application
             var lang = Value(args, "--lang") is "pt-BR" ? "pt-BR" : Value(args, "--lang") is "en-US" ? "en-US" : null;
             var theme = Value(args, "--theme");
             var screenshot = Value(args, "--screenshot");
-            PreviewMode.Run(stage, lang, theme, screenshot);
+            PreviewMode.Run(stage, scheduled, lang, theme, screenshot);
             return;
         }
 
@@ -44,6 +45,13 @@ public partial class App : Application
         }
 
         _agent = new AgentController(this);
+        DispatcherUnhandledException += (_, error) =>
+        {
+            // The service starts the agent again while a reminder is due, which is safer than going on in an unknown state.
+            error.Handled = true;
+            _agent.ReportCrash(error.Exception);
+            Shutdown(1);
+        };
         _agent.Start();
     }
 

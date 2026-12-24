@@ -24,12 +24,15 @@ internal static class Theme
             r["Text"] = SystemColors.WindowTextBrush;
             r["SubText"] = SystemColors.WindowTextBrush;
             r["Line"] = SystemColors.WindowTextBrush;
+            r["Link"] = SystemColors.HotTrackBrush;
             r["Accent"] = SystemColors.HighlightBrush;
             r["AccentHover"] = SystemColors.HighlightBrush;
             r["AccentText"] = SystemColors.HighlightTextBrush;
             r["Stage"] = SystemColors.WindowTextBrush;
             r["ButtonBg"] = SystemColors.ControlBrush;
+            r["ButtonText"] = SystemColors.ControlTextBrush;
             r["ButtonHover"] = SystemColors.HighlightBrush;
+            r["ButtonHoverText"] = SystemColors.HighlightTextBrush;
             r["Focus"] = SystemColors.WindowTextBrush;
             IsDark = false;
             return;
@@ -49,7 +52,9 @@ internal static class Theme
         r["SubText"] = Brush(IsDark ? "#C8C8C8" : "#5C5C5C");
         r["Line"] = Brush(IsDark ? "#3D3D3D" : "#D6D6D6");
         r["ButtonBg"] = Brush(IsDark ? "#2D2D2D" : "#FFFFFF");
+        r["ButtonText"] = r["Text"];
         r["ButtonHover"] = Brush(IsDark ? "#383838" : "#F0F0F0");
+        r["ButtonHoverText"] = r["Text"];
         r["Focus"] = Brush(IsDark ? "#FFFFFF" : "#1B1B1B");
 
         var accent = Parse(ui.PrimaryColor, "#0F6CBD");
@@ -60,23 +65,19 @@ internal static class Theme
             accent = Mix(accent, Colors.White, 0.45);
         }
 
+        var accentText = Contrast(accent, Colors.White) >= 4.5 ? Colors.White : Colors.Black;
+        var hover = Luminance(secondary) < Luminance(accent) ? secondary : Mix(accent, Colors.Black, 0.15);
         r["Accent"] = new SolidColorBrush(accent);
-        r["AccentHover"] = new SolidColorBrush(Luminance(secondary) < Luminance(accent) ? secondary : Mix(accent, Colors.Black, 0.15));
-        r["AccentText"] = new SolidColorBrush(Contrast(accent, Colors.White) >= 4.5 ? Colors.White : Colors.Black);
+        r["AccentText"] = new SolidColorBrush(accentText);
+        r["AccentHover"] = new SolidColorBrush(Readable(hover, accentText, 4.5));
+        r["Link"] = new SolidColorBrush(Readable(accent, ((SolidColorBrush)r["Surface"]).Color, 4.5));
         var stageColor = stage switch
         {
             Stage.Warning => Parse(ui.WarningColor, "#F7B500"),
             Stage.Critical or Stage.FinalCountdown => Parse(ui.CriticalColor, "#C42B1C"),
             _ => accent,
         };
-        var bg = IsDark ? Parse("#202020", "#202020") : Colors.White;
-        if (Contrast(stageColor, bg) < 3)
-        {
-            // Keep the stage color readable as text (WCAG 3:1 for large text) by darkening or lightening it.
-            stageColor = Mix(stageColor, IsDark ? Colors.White : Colors.Black, 0.35);
-        }
-
-        r["Stage"] = new SolidColorBrush(stageColor);
+        r["Stage"] = new SolidColorBrush(Readable(stageColor, ((SolidColorBrush)r["Bg"]).Color, 3)); // large text
     }
 
     /// <summary>Dark title bar on Windows 10 2004+ and Windows 11 (DWMWA_USE_IMMERSIVE_DARK_MODE).</summary>
@@ -122,6 +123,22 @@ internal static class Theme
         {
             return (Color)ColorConverter.ConvertFromString(fallback);
         }
+    }
+
+    /// <summary>The color itself, or the closest shade of it with the wanted WCAG contrast ratio against the other color.</summary>
+    internal static Color Readable(Color color, Color against, double ratio)
+    {
+        var target = Contrast(against, Colors.White) > Contrast(against, Colors.Black) ? Colors.White : Colors.Black;
+        for (var t = 0.0; t < 1; t += 0.05)
+        {
+            var shade = Mix(color, target, t);
+            if (Contrast(shade, against) >= ratio)
+            {
+                return shade;
+            }
+        }
+
+        return target;
     }
 
     private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
