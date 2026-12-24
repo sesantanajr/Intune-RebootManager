@@ -194,7 +194,7 @@ public sealed record EvaluationContext
     public bool PolicyValid { get; init; } = true;
 }
 
-public sealed record RestartRequest(Guid Id, bool UserInitiated, bool ForceApplications, bool InstallUpdates, string Reason);
+public sealed record RestartRequest(Guid Id, bool UserInitiated, bool ForceApplications, bool InstallUpdates, string Reason, bool ReopenApps = false);
 
 /// <summary>Result of an evaluation or a user action: what the service must publish, show and do.</summary>
 public sealed record EngineDecision
