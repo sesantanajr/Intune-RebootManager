@@ -11,6 +11,9 @@ namespace RebootManager.Core.Engine;
 public sealed class RebootEngine(DeviceState state)
 {
     public const long RestartConfirmationTimeoutMs = 10 * 60_000;
+
+    /// <summary>Users who went back to an application that blocked their own restart can ask again sooner.</summary>
+    public const long UserRestartConfirmationTimeoutMs = 3 * 60_000;
     public const int MaxAutomaticRestartsPer24Hours = 6;
     public const long EarlyRestartMs = 60 * 60_000;
     public const int MaxGraceExtensions = 3;
@@ -256,7 +259,7 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var elapsed = c.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs);
-        HandleRestartFailure(p, c, elapsed, ResolveMode(p), $"Windows rejected the request: {error}");
+        HandleRestartFailure(p, c, elapsed, ResolveMode(p), $"Windows did not accept the request: {error}", refused: true);
     }
 
     private EngineDecision Core(PolicySettings p, EvaluationContext ctx, bool planNotifications)
@@ -295,7 +298,7 @@ public sealed class RebootEngine(DeviceState state)
         var (warnAt, baseDeadline) = DeadlineCalculator.Thresholds(p, c, pending && p.PendingRestartNotification == PendingRestartNotification.AdvanceCycle);
         var compliance = elapsed < p.WarningThresholdMs ? ComplianceStatus.Compliant : elapsed < p.MaximumUptimeMs ? ComplianceStatus.WarningPeriod : ComplianceStatus.Overdue;
 
-        if (c.RestartRequestId is not null && c.RestartRequestedElapsedMs is long req && elapsed - req > RestartConfirmationTimeoutMs)
+        if (c.RestartRequestId is not null && c.RestartRequestedElapsedMs is long req && elapsed - req > ConfirmationTimeout(c))
         {
             HandleRestartFailure(p, c, elapsed, mode, "the device did not restart within 10 minutes (an application may have blocked it)");
             ev.AddRange(_actionEvents);
@@ -604,7 +607,7 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var force = !userInitiated && ResolveMode(p) == EffectiveMode.ForceRestartAfterCountdown;
-        var request = new RestartRequest(Guid.NewGuid(), userInitiated, force, p.CoordinateRestartRequests && p.DetectPendingRestart && ctx.Pending.Required, reason);
+        var request = new RestartRequest(Guid.NewGuid(), userInitiated, force, p.CoordinateRestartRequests && p.DetectPendingRestart && ctx.Pending.Required, reason, p.ReopenAppsAfterRestart);
         c.RestartRequestId = request.Id;
         c.RestartRequestUserInitiated = userInitiated;
         c.RestartRequestedUtc = ctx.UtcNow;
@@ -624,7 +627,10 @@ public sealed class RebootEngine(DeviceState state)
         return request;
     }
 
-    private void HandleRestartFailure(PolicySettings p, CycleState c, long elapsed, EffectiveMode mode, string reason)
+    private static long ConfirmationTimeout(CycleState c) => c.RestartRequestUserInitiated ? UserRestartConfirmationTimeoutMs : RestartConfirmationTimeoutMs;
+
+    /// <summary>A refused request (Windows did not accept it) never reached the applications, so it does not use up the graceful attempt.</summary>
+    private void HandleRestartFailure(PolicySettings p, CycleState c, long elapsed, EffectiveMode mode, string reason, bool refused = false)
     {
         var user = c.RestartRequestUserInitiated;
         c.RestartRequestId = null;
@@ -632,7 +638,7 @@ public sealed class RebootEngine(DeviceState state)
         c.RestartRequestedUtc = null;
         c.RestartRequestUserInitiated = false;
         c.NextNotificationElapsedMs = elapsed;
-        var allowed = mode == EffectiveMode.GracefulRestart ? 1 : 1 + p.RestartRetryLimit;
+        var allowed = mode == EffectiveMode.GracefulRestart && !refused ? 1 : 1 + p.RestartRetryLimit;
         string next;
         if (user)
         {
@@ -779,7 +785,7 @@ public sealed class RebootEngine(DeviceState state)
             var candidates = new List<long?>
             {
                 warnAt, deadline - p.FinalCountdownMs, deadline, c.SnoozeUntilElapsedMs, c.NextNotificationElapsedMs, c.CountdownEndsElapsedMs,
-                c.ScheduledRestartElapsedMs - p.FinalCountdownMs, c.RetryNotBeforeElapsedMs, c.RestartRequestedElapsedMs + RestartConfirmationTimeoutMs + 1000,
+                c.ScheduledRestartElapsedMs - p.FinalCountdownMs, c.RetryNotBeforeElapsedMs, c.RestartRequestedElapsedMs + ConfirmationTimeout(c) + 1000,
             };
             var next = max;
             foreach (var t in candidates)

@@ -1,4 +1,5 @@
-using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using RebootManager.Core.Policy;
 
 namespace RebootManager.Core.Branding;
@@ -17,10 +18,16 @@ public interface IRemoteResourceFetcher
     Task<byte[]?> FetchAsync(ResourceLocation location, int maxBytes, IReadOnlyCollection<string> allowedHosts, CancellationToken ct);
 }
 
-public sealed record ResolvedAsset(BrandingAsset Asset, string? CachePath, string Source, string? Error);
+/// <param name="Asset">Which image.</param>
+/// <param name="CachePath">Validated copy to show, or null for the built-in image.</param>
+/// <param name="Source">Where the copy came from.</param>
+/// <param name="Error">What went wrong, also when an older copy is used.</param>
+/// <param name="Retry">The failure may be temporary: try again later.</param>
+public sealed record ResolvedAsset(BrandingAsset Asset, string? CachePath, string Source, string? Error, bool Retry = false);
 
 /// <summary>Resolves each branding image to a validated copy in the protected cache folder. Missing or invalid images resolve to
-/// null and the UI uses its built-in image; branding problems never stop the solution.</summary>
+/// null and the UI uses its built-in image; a remote image that cannot be downloaded resolves to its last good copy. Branding problems
+/// never stop the solution.</summary>
 public sealed class BrandingResolver(string cacheDirectory, IRemoteResourceFetcher? fetcher)
 {
     public async Task<IReadOnlyList<ResolvedAsset>> ResolveAsync(PolicySettings policy, CancellationToken ct)
@@ -37,62 +44,57 @@ public sealed class BrandingResolver(string cacheDirectory, IRemoteResourceFetch
 
     private async Task<ResolvedAsset> ResolveOneAsync(BrandingAsset asset, string path, string sha, PolicySettings policy, CancellationToken ct)
     {
+        ResolvedAsset BuiltIn(string? error) => new(asset, null, "built-in", error);
+
         var loc = ResourceLocation.Parse(path);
         if (loc.Kind == ResourceLocationKind.None)
         {
-            return new ResolvedAsset(asset, null, "built-in", loc.Error);
+            return BuiltIn(loc.Error);
         }
 
-        byte[]? data;
+        if (sha.Length is not (0 or 64))
+        {
+            return BuiltIn("Invalid SHA-256 in policy.");
+        }
+
+        if (loc.IsRemote && !policy.AllowRemoteBranding)
+        {
+            return BuiltIn("Remote branding resources are disabled by policy.");
+        }
+
+        if (loc.IsRemote && !policy.AllowedBrandingHostNames.Contains(loc.Host!.ToLowerInvariant()))
+        {
+            return BuiltIn($"Host {loc.Host} is not in the allowed list.");
+        }
+
+        // The name says which address the copy came from, so that it can stand in for that address, and no other, when a download fails.
+        var name = $"{asset.ToString().ToLowerInvariant()}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(loc.Value)))[..8]}-";
+        string error;
         try
         {
-            if (loc.IsRemote)
+            var data = loc.IsRemote
+                ? await (fetcher ?? throw new InvalidOperationException("No remote fetcher available.")).FetchAsync(loc, ImageValidator.MaxBytes, policy.AllowedBrandingHostNames, ct).ConfigureAwait(false)
+                : ReadLocal(loc.Value);
+            var check = data is null ? null : ImageValidator.Check(data, sha.Length == 64 ? sha : null);
+            if (data is not null && check is { IsValid: true })
             {
-                if (!policy.AllowRemoteBranding)
-                {
-                    return new ResolvedAsset(asset, null, "built-in", "Remote branding resources are disabled by policy.");
-                }
-
-                if (!policy.AllowedBrandingHostNames.Contains(loc.Host!.ToLowerInvariant()))
-                {
-                    return new ResolvedAsset(asset, null, "built-in", $"Host {loc.Host} is not in the allowed list.");
-                }
-
-                if (fetcher is null)
-                {
-                    return new ResolvedAsset(asset, null, "built-in", "No remote fetcher available.");
-                }
-
-                data = await fetcher.FetchAsync(loc, ImageValidator.MaxBytes, policy.AllowedBrandingHostNames, ct).ConfigureAwait(false);
+                var ext = check.Format switch { ImageFormat.Png => ".png", ImageFormat.Jpeg => ".jpg", _ => ".ico" };
+                return new ResolvedAsset(asset, Store(name + check.Sha256[..16] + ext, data), loc.Kind.ToString(), null);
             }
-            else
-            {
-                data = ReadLocal(loc.Value);
-            }
+
+            error = check is null ? "Image not found or too large." : check.Error ?? "Invalid image.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
-            return new ResolvedAsset(asset, null, "built-in", ex.Message);
+            error = ex.Message; // whatever went wrong with an image, the solution keeps working without it
         }
 
-        if (data is null)
-        {
-            return new ResolvedAsset(asset, null, "built-in", "Image not found or too large.");
-        }
+        return loc.IsRemote ? new ResolvedAsset(asset, LastCopy(name, sha), "cache", error, Retry: true) : BuiltIn(error);
+    }
 
-        var check = ImageValidator.Check(data, sha.Length == 64 ? sha : null);
-        if (!check.IsValid)
-        {
-            return new ResolvedAsset(asset, null, "built-in", check.Error);
-        }
-
-        if (sha.Length > 0 && sha.Length != 64)
-        {
-            return new ResolvedAsset(asset, null, "built-in", "Invalid SHA-256 in policy.");
-        }
-
-        var ext = check.Format switch { ImageFormat.Png => ".png", ImageFormat.Jpeg => ".jpg", _ => ".ico" };
-        var target = Path.Combine(cacheDirectory, $"{asset.ToString().ToLowerInvariant()}-{check.Sha256[..16]}{ext}");
+    private string Store(string name, byte[] data)
+    {
+        var target = Path.Combine(cacheDirectory, name);
         if (!File.Exists(target))
         {
             Directory.CreateDirectory(cacheDirectory);
@@ -101,7 +103,20 @@ public sealed class BrandingResolver(string cacheDirectory, IRemoteResourceFetch
             File.Move(tmp, target, overwrite: true);
         }
 
-        return new ResolvedAsset(asset, target, loc.Kind.ToString(), null);
+        return target;
+    }
+
+    private string? LastCopy(string name, string sha)
+    {
+        if (!Directory.Exists(cacheDirectory))
+        {
+            return null;
+        }
+
+        return new DirectoryInfo(cacheDirectory).GetFiles(name + "*")
+            .Where(f => f.Extension != ".tmp" && f.Length <= ImageValidator.MaxBytes)
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .FirstOrDefault(f => ImageValidator.Check(File.ReadAllBytes(f.FullName), sha.Length == 64 ? sha : null).IsValid)?.FullName;
     }
 
     private static byte[]? ReadLocal(string path)

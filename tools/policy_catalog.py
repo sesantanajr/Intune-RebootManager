@@ -232,6 +232,14 @@ elements("RestartBehavior", "Cat_Enforcement",
          impact=("Force Apps After Countdown can discard unsaved documents.", "Forçar Aplicativos Após a Contagem pode descartar documentos não salvos."),
          consumer="PolicySettings.RestartBehavior -> RebootEngine, RestartExecutor")
 
+boolean("ReopenAppsAfterRestart", "Cat_Enforcement", "ReopenAppsAfterRestart", 1,
+        ("Reopen Applications After Restart", "Reabrir Aplicativos Após a Reinicialização"),
+        ("Asks Windows to reopen the applications that support it, such as Microsoft Office apps and browsers, when the user signs in after a restart made by this solution (SHUTDOWN_RESTARTAPPS). Applications decide by themselves whether they register for this with RegisterApplicationRestart.",
+         "Pede ao Windows para reabrir os aplicativos compatíveis, como os do Microsoft Office e navegadores, quando o usuário entrar após uma reinicialização feita por esta solução (SHUTDOWN_RESTARTAPPS). Cada aplicativo decide se faz esse registro com RegisterApplicationRestart."),
+        ("Windows reopens the applications that registered for it.", "O Windows reabre os aplicativos que fizeram o registro."),
+        ("Applications are not reopened by this solution.", "A solução não reabre aplicativos."),
+        consumer="PolicySettings.ReopenAppsAfterRestart -> RebootEngine, RestartPlan")
+
 elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
          ("Configure Behavior When No User Is Logged On", "Configurar o Comportamento Sem Usuário Conectado"),
          ("What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts without a countdown (there is nobody to warn), respecting maintenance windows. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.",

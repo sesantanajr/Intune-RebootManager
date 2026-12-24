@@ -7,8 +7,10 @@ namespace RebootManager.Service.Platform;
 internal static class Native
 {
     public const uint SHUTDOWN_FORCE_OTHERS = 0x1;
+    public const uint SHUTDOWN_FORCE_SELF = 0x2;
     public const uint SHUTDOWN_RESTART = 0x4;
     public const uint SHUTDOWN_INSTALL_UPDATES = 0x40;
+    public const uint SHUTDOWN_RESTARTAPPS = 0x80;
     public const uint SHTDN_REASON_FLAG_PLANNED = 0x80000000;
     public const uint SHTDN_REASON_MAJOR_OTHER = 0x00000000;
     public const uint SHTDN_REASON_MINOR_OTHER = 0x00000000;
@@ -155,6 +157,19 @@ internal static class Native
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern uint InitiateShutdownW(string? machineName, string? message, uint gracePeriod, uint shutdownFlags, uint reason);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool InitiateSystemShutdownExW(string? machineName, string? message, uint timeout, [MarshalAs(UnmanagedType.Bool)] bool forceAppsClosed,
+        [MarshalAs(UnmanagedType.Bool)] bool rebootAfterShutdown, uint reason);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ImpersonateLoggedOnUser(IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool RevertToSelf();
 
     [DllImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

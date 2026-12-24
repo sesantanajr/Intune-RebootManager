@@ -4,7 +4,7 @@
 
 Generated from tools/policy_catalog.py. Registry key: `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`. Every policy is a computer policy (class Machine).
 
-Policies: **101** in 13 categories; registry values: **114**.
+Policies: **102** in 13 categories; registry values: **115**.
 
 ## General Settings
 
@@ -457,6 +457,33 @@ Example: RestartBehavior=1
 Dependencies: None.
 
 Operational impact: Force Apps After Countdown can discard unsaved documents.
+
+Supported on: Windows 10 version 1809 or later and Windows 11 (tested on Windows 10 22H2 and Windows 11; Intune-RebootManager 1.0 or later)
+
+</details>
+
+### Reopen Applications After Restart
+
+`ReopenAppsAfterRestart` - Asks Windows to reopen the applications that support it, such as Microsoft Office apps and browsers, when the user signs in after a restart made by this solution (SHUTDOWN_RESTARTAPPS). Applications decide by themselves whether they register for this with RegisterApplicationRestart.
+
+| Value | Type | Default | Range |
+|---|---|---|---|
+| `ReopenAppsAfterRestart` | REG_DWORD | Enabled (1) | 0-1 |
+
+<details><summary>Details</summary>
+
+If you enable this policy setting: Windows reopens the applications that registered for it.
+
+If you disable this policy setting: Applications are not reopened by this solution.
+
+If you do not configure this policy setting: the product default is used. (Enabled (1)).
+
+Registry (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
+- ReopenAppsAfterRestart (REG_DWORD): default Enabled (1); range 0-1.
+
+Example: ReopenAppsAfterRestart=0
+
+Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11 (tested on Windows 10 22H2 and Windows 11; Intune-RebootManager 1.0 or later)
 

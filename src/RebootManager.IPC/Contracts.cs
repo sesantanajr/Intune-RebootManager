@@ -11,6 +11,7 @@ public enum IpcCommand
     Snooze,
     RestartNow,
     ScheduleRestart,
+    CancelSchedule,
     ReportNotification,
     ReportSignals,
     Log,
@@ -41,6 +42,9 @@ public sealed record IpcRequest
 
 public sealed record IpcResponse
 {
+    /// <summary>Code of an authorized restart that Windows did not accept; the message holds the reason given by Windows.</summary>
+    public const string RestartRefused = "RestartRefused";
+
     public int Version { get; init; } = IpcProtocol.Version;
     public Guid RequestId { get; init; }
     public bool Ok { get; init; }
@@ -78,6 +82,7 @@ public sealed record StatusDto
     public IReadOnlyList<int> SnoozeOptionsMinutes { get; init; } = [];
     public bool CanSnooze { get; init; }
     public bool CanSchedule { get; init; }
+    public bool CanCancelSchedule { get; init; }
     public bool CanRestartNow { get; init; }
     public bool PendingUpdateRestart { get; init; }
     public string? DeferralReason { get; init; }

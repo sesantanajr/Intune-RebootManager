@@ -325,6 +325,23 @@ Supported on: Windows 10 version 1809 or later and Windows 11 (tested on Windows
       <string id="RestartBehavior_Graceful">Graceful (single attempt, apps may block)</string>
       <string id="RestartBehavior_Mandatory">Mandatory (retry, apps may block)</string>
       <string id="RestartBehavior_ForceAppsAfterCountdown">Force apps after countdown (data loss risk)</string>
+      <string id="ReopenAppsAfterRestart">Reopen Applications After Restart</string>
+      <string id="ReopenAppsAfterRestart_Help">Asks Windows to reopen the applications that support it, such as Microsoft Office apps and browsers, when the user signs in after a restart made by this solution (SHUTDOWN_RESTARTAPPS). Applications decide by themselves whether they register for this with RegisterApplicationRestart.
+
+If you enable this policy setting: Windows reopens the applications that registered for it.
+
+If you disable this policy setting: Applications are not reopened by this solution.
+
+If you do not configure this policy setting: the product default is used. (Enabled (1)).
+
+Registry (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
+- ReopenAppsAfterRestart (REG_DWORD): default Enabled (1); range 0-1.
+
+Example: ReopenAppsAfterRestart=0
+
+Dependencies: None.
+
+Supported on: Windows 10 version 1809 or later and Windows 11 (tested on Windows 10 22H2 and Windows 11; Intune-RebootManager 1.0 or later)</string>
       <string id="NoUserLoggedOnBehavior">Configure Behavior When No User Is Logged On</string>
       <string id="NoUserLoggedOnBehavior_Help">What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts without a countdown (there is nobody to warn), respecting maintenance windows. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.
 

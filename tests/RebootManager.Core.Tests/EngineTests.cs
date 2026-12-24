@@ -563,12 +563,57 @@ public class EngineTests
     }
 
     [Fact]
-    public void Graceful_mode_makes_a_single_attempt()
+    public void Graceful_mode_asks_the_applications_a_single_time()
     {
         var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { RestartBehavior = RestartBehavior.Graceful }), TimeSpan.FromHours(167.9));
         var d = m.RunUntil(x => x.Restart is not null, H);
-        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "blocked");
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, true, null);
+        m.Advance(TimeSpan.FromMinutes(11)); // an application blocked it
+        m.Eval();
         Assert.True(m.State.Cycle!.AutomaticRestartSuspended);
+    }
+
+    [Fact]
+    public void Graceful_restart_that_windows_did_not_accept_is_tried_again()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { RestartBehavior = RestartBehavior.Graceful, RestartRetryLimit = 1 }), TimeSpan.FromHours(167.9));
+        var d = m.RunUntil(x => x.Restart is not null, H);
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "not ready"); // no application was asked
+
+        Assert.False(m.State.Cycle!.AutomaticRestartSuspended);
+        d = m.RunUntil(x => x.Restart is not null, 2 * H);
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "not ready");
+        Assert.True(m.State.Cycle!.AutomaticRestartSuspended);
+    }
+
+    [Fact]
+    public void User_can_try_again_three_minutes_after_an_application_blocked_their_restart()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(125));
+        m.Eval();
+        var d = m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision;
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, true, null);
+        m.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(m.Eval().CanRestartNow);
+
+        m.Advance(TimeSpan.FromMinutes(2.1));
+        d = m.Eval();
+
+        Assert.Contains(d.Events, e => e.Id == EventIds.RestartFailed);
+        Assert.True(d.CanRestartNow);
+    }
+
+    [Fact]
+    public void Applications_are_reopened_unless_the_policy_disables_it()
+    {
+        foreach (var reopen in new[] { true, false })
+        {
+            var m = new TestMachine(TestMachine.Enforce(p => p with { ReopenAppsAfterRestart = reopen }), TimeSpan.FromHours(125));
+            m.Eval();
+            Assert.Equal(reopen, m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision.Restart!.ReopenApps);
+        }
+
+        Assert.True(PolicySettings.Default.ReopenAppsAfterRestart);
     }
 
     [Fact]

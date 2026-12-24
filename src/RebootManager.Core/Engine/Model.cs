@@ -78,6 +78,7 @@ public static class EventIds
 {
     public const int ServiceStarted = 1000;
     public const int ServiceStopped = 1001;
+    public const int ServiceError = 1002;
     public const int BootValidated = 1010;
     public const int BootNotAccepted = 1011;
     public const int ClockChanged = 1012;

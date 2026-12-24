@@ -325,6 +325,23 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Wi
       <string id="RestartBehavior_Graceful">Graceful (uma tentativa, apps podem bloquear)</string>
       <string id="RestartBehavior_Mandatory">Mandatory (novas tentativas, apps podem bloquear)</string>
       <string id="RestartBehavior_ForceAppsAfterCountdown">Forçar apps após a contagem (risco de perda de dados)</string>
+      <string id="ReopenAppsAfterRestart">Reabrir Aplicativos Após a Reinicialização</string>
+      <string id="ReopenAppsAfterRestart_Help">Pede ao Windows para reabrir os aplicativos compatíveis, como os do Microsoft Office e navegadores, quando o usuário entrar após uma reinicialização feita por esta solução (SHUTDOWN_RESTARTAPPS). Cada aplicativo decide se faz esse registro com RegisterApplicationRestart.
+
+Se você habilitar esta configuração: O Windows reabre os aplicativos que fizeram o registro.
+
+Se você desabilitar esta configuração: A solução não reabre aplicativos.
+
+Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+
+Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
+- ReopenAppsAfterRestart (REG_DWORD): padrão Habilitado (1); faixa 0-1.
+
+Exemplo: ReopenAppsAfterRestart=0
+
+Dependências: Nenhuma.
+
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)</string>
       <string id="NoUserLoggedOnBehavior">Configurar o Comportamento Sem Usuário Conectado</string>
       <string id="NoUserLoggedOnBehavior_Help">O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem (não há quem avisar), respeitando as janelas de manutenção. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
 

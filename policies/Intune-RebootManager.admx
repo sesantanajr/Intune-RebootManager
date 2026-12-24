@@ -158,6 +158,12 @@
         </enum>
       </elements>
     </policy>
+    <policy name="ReopenAppsAfterRestart" class="Machine" displayName="$(string.ReopenAppsAfterRestart)" explainText="$(string.ReopenAppsAfterRestart_Help)" key="SOFTWARE\Policies\Jornada365\RebootManager" valueName="ReopenAppsAfterRestart">
+      <parentCategory ref="Cat_Enforcement" />
+      <supportedOn ref="SUPPORTED_RebootManager_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="NoUserLoggedOnBehavior" class="Machine" displayName="$(string.NoUserLoggedOnBehavior)" explainText="$(string.NoUserLoggedOnBehavior_Help)" key="SOFTWARE\Policies\Jornada365\RebootManager" presentation="$(presentation.NoUserLoggedOnBehavior)">
       <parentCategory ref="Cat_Enforcement" />
       <supportedOn ref="SUPPORTED_RebootManager_1_0" />

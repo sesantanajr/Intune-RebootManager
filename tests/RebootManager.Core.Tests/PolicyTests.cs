@@ -44,7 +44,7 @@ public class PolicyTests
         var round = PolicyLoader.Load(TestMachine.Raw(PolicySettings.Default));
         Assert.True(round.IsValid, string.Join("; ", round.Issues));
         Assert.Equal(PolicyLoader.ComputeHash(PolicySettings.Default), round.Hash);
-        Assert.Equal(101, PolicyCatalog.PolicyCount);
+        Assert.Equal(102, PolicyCatalog.PolicyCount);
     }
 
     [Fact]

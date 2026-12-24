@@ -4,7 +4,7 @@
 
 Gerado a partir de tools/policy_catalog.py. Chave do registro: `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`. Todas as políticas são de computador (class Machine).
 
-Políticas: **101** em 13 categorias; valores de registro: **114**.
+Políticas: **102** em 13 categorias; valores de registro: **115**.
 
 ## Configurações Gerais
 
@@ -457,6 +457,33 @@ Exemplo: RestartBehavior=1
 Dependências: Nenhuma.
 
 Impacto operacional: Forçar Aplicativos Após a Contagem pode descartar documentos não salvos.
+
+Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
+
+</details>
+
+### Reabrir Aplicativos Após a Reinicialização
+
+`ReopenAppsAfterRestart` - Pede ao Windows para reabrir os aplicativos compatíveis, como os do Microsoft Office e navegadores, quando o usuário entrar após uma reinicialização feita por esta solução (SHUTDOWN_RESTARTAPPS). Cada aplicativo decide se faz esse registro com RegisterApplicationRestart.
+
+| Valor | Tipo | Padrão | Faixa |
+|---|---|---|---|
+| `ReopenAppsAfterRestart` | REG_DWORD | Habilitado (1) | 0-1 |
+
+<details><summary>Detalhes</summary>
+
+Se você habilitar esta configuração: O Windows reabre os aplicativos que fizeram o registro.
+
+Se você desabilitar esta configuração: A solução não reabre aplicativos.
+
+Se você não configurar esta configuração: o valor padrão do produto é usado. (Habilitado (1)).
+
+Registro (HKLM\SOFTWARE\Policies\Jornada365\RebootManager):
+- ReopenAppsAfterRestart (REG_DWORD): padrão Habilitado (1); faixa 0-1.
+
+Exemplo: ReopenAppsAfterRestart=0
+
+Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)
 
