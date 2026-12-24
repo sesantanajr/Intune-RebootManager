@@ -24,5 +24,6 @@
     <ProjectReference Include="..\..\src\RebootManager.IPC\RebootManager.IPC.csproj" />
     <ProjectReference Include="..\..\src\RebootManager.Service\RebootManager.Service.csproj" />
     <ProjectReference Include="..\..\src\RebootManager.UI\RebootManager.UI.csproj" />
+    <ProjectReference Include="..\..\src\RebootManager.Diagnostics\RebootManager.Diagnostics.csproj" />
   </ItemGroup>
 </Project>

@@ -60,6 +60,39 @@ public sealed class RebootEngine(DeviceState state)
         };
     }
 
+    /// <summary>Policy values that keep automatic restarts off, for people: empty exactly when <see cref="ResolveMode"/> returns an
+    /// automatic restart mode.</summary>
+    public static IReadOnlyList<string> AutomaticRestartBlockers(PolicySettings p)
+    {
+        if (!p.Enabled)
+        {
+            return ["Enabled = 0"];
+        }
+
+        var blockers = new List<string>();
+        if (p.AuditMode)
+        {
+            blockers.Add("AuditMode = 1");
+        }
+
+        if (p.ManagementMode != ManagementMode.Enforce)
+        {
+            blockers.Add($"ManagementMode = {p.ManagementMode}");
+        }
+
+        if (!p.MandatoryRestart)
+        {
+            blockers.Add("MandatoryRestart = 0");
+        }
+
+        if (p.SnoozeStrategy == SnoozeStrategy.AuditOnly)
+        {
+            blockers.Add("SnoozeStrategy = AuditOnly");
+        }
+
+        return blockers;
+    }
+
     public static bool IsAutomaticRestartMode(EffectiveMode m) =>
         m is EffectiveMode.GracefulRestart or EffectiveMode.MandatoryRestart or EffectiveMode.ForceRestartAfterCountdown;
 

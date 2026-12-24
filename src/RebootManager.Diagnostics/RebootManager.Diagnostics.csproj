@@ -14,4 +14,7 @@
     <ProjectReference Include="..\RebootManager.Core\RebootManager.Core.csproj" />
     <ProjectReference Include="..\RebootManager.IPC\RebootManager.IPC.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RebootManager.Core.Tests" />
+  </ItemGroup>
 </Project>
