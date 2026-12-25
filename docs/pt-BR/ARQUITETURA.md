@@ -7,19 +7,19 @@ English: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 ```mermaid
 flowchart LR
   subgraph Admin["Administração"]
-    Intune["Intune: importação de ADMX, app Win32,\nRemediations, Custom Compliance"]
-    GPO["Group Policy\n(Central Store)"]
+    Intune["Intune: importação de ADMX, app Win32,<br>Remediations, Custom Compliance"]
+    GPO["Group Policy<br>(Central Store)"]
   end
-  Reg[("HKLM\\SOFTWARE\\Policies\\\nJornada365\\RebootManager")]
+  Reg[("HKLM\SOFTWARE\Policies\<br>Jornada365\RebootManager")]
   subgraph S0["Sessão 0 (LocalSystem)"]
-    Svc["RebootManager.Service.exe\npolítica, máquina de estados, reinicialização"]
-    State[("ProgramData\\...\\State\\state.json")]
-    Status[("HKLM\\SOFTWARE\\Jornada365\\\nRebootManager\\Status")]
+    Svc["RebootManager.Service.exe<br>política, máquina de estados, reinicialização"]
+    State[("ProgramData\...\State\state.json")]
+    Status[("HKLM\SOFTWARE\Jornada365\<br>RebootManager\Status")]
   end
   subgraph S1["Sessão de cada usuário"]
-    UI["RebootManager.UI.exe --agent\nnotificação, janela, ícone na bandeja"]
+    UI["RebootManager.UI.exe --agent<br>notificação, janela, ícone na bandeja"]
   end
-  Diag["RebootManager.Diagnostics.exe\nstatus, simulate, preview"]
+  Diag["RebootManager.Diagnostics.exe<br>status, simulate, preview"]
   Intune --> Reg
   GPO --> Reg
   Reg -->|RegNotifyChangeKeyValue| Svc
