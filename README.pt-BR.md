@@ -107,12 +107,12 @@ produto então espera 24 horas.
 ## Como funciona
 
 ```mermaid
-flowchart LR
-  A[Última reinicialização válida] --> B[Monitoramento]
-  B -->|limite de aviso, 120 h| C[Lembretes e adiamentos]
-  C -->|"só se você habilitou reinicializações: 15 min antes do prazo, ou depois do último adiamento"| D[Contagem final, 15 min]
-  D --> E[Reinicialização]
-  E --> A
+flowchart TB
+  A([Reinicialização]) --> B[Monitoramento]
+  B -->|"depois de 120 h"| C[Lembretes]
+  C -->|"o usuário reinicia"| A
+  C -->|"só se você habilitou: antes de 168 h, ou depois do último adiamento"| D[Contagem, 15 min]
+  D --> A
 ```
 
 Um serviço do Windows avalia a política e toma todas as decisões. Em cada sessão ele inicia um pequeno agente, com os direitos do

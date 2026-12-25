@@ -103,12 +103,12 @@ the product then waits for 24 hours.
 ## How it works
 
 ```mermaid
-flowchart LR
-  A[Last valid restart] --> B[Monitoring]
-  B -->|warning threshold, 120 h| C[Reminders and postponements]
-  C -->|"only if you enabled restarts: 15 min before the deadline, or after the last postponement"| D[Final countdown, 15 min]
-  D --> E[Restart]
-  E --> A
+flowchart TB
+  A([Restart]) --> B[Monitoring]
+  B -->|"after 120 h"| C[Reminders]
+  C -->|"the user restarts"| A
+  C -->|"only if you enabled it: before 168 h, or after the last postponement"| D[Countdown, 15 min]
+  D --> A
 ```
 
 A Windows service evaluates the policy and makes every decision. In each session it starts a small agent with the rights of the
