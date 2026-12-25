@@ -95,6 +95,10 @@ public sealed record StatusDto
     public bool CanSchedule { get; init; }
     public bool CanCancelSchedule { get; init; }
     public bool CanRestartNow { get; init; }
+
+    /// <summary>Somebody else is signed in to this computer too: a restart ends their session as well.</summary>
+    public bool OtherUsersSignedIn { get; init; }
+
     public bool PendingUpdateRestart { get; init; }
     public string? DeferralReason { get; init; }
     public double ProgressPercent { get; init; }

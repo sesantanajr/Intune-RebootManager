@@ -192,8 +192,10 @@ public partial class ReminderWindow : Window
         SupportButton.Visibility = ui.ShowSupportLink && (IsHttps(ui.SupportUrl) || ui.SupportEmail.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
         ContactText.Text = t.Contact;
         ContactText.Visibility = ui.ShowSupportLink && t.Contact.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetHelpText(RestartButton, UiText.Get("Confirm.Text", _language));
+        AutomationProperties.SetHelpText(RestartButton, RestartWarning);
     }
+
+    private string RestartWarning => UiText.Get(_status.OtherUsersSignedIn ? "Confirm.TextOthers" : "Confirm.Text", _language);
 
     private void ApplyStageWindowRules()
     {
@@ -304,10 +306,10 @@ public partial class ReminderWindow : Window
     private async void OnRestart(object sender, RoutedEventArgs e)
     {
         _interacted = true;
-        if (_status.Ui.ConfirmRestartNow)
+        if (_status.Ui.ConfirmRestartNow || _status.OtherUsersSignedIn)
         {
             // Asking again (a double click, for example) only shows the question: the answer is one of its two buttons.
-            ShowChoice(UiText.Get("Confirm.Title", _language), UiText.Get("Confirm.Text", _language),
+            ShowChoice(UiText.Get("Confirm.Title", _language), RestartWarning,
                 [(UiText.Get("Button.RestartNow", _language), DoRestart), (UiText.Get("Button.Cancel", _language), () => { HideChoice(); return Task.CompletedTask; })],
                 accentFirst: true);
             return;

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -155,6 +156,27 @@ public sealed class WindowTests(WpfHost wpf) : IClassFixture<WpfHost>
         Click(w.RestartButton);
         await Settle();
         Assert.Empty(actions.Calls);
+
+        Click((Button)w.ChoiceButtons.Children[0]);
+        await Settle();
+        Assert.Equal(["restart"], actions.Calls);
+        w.CloseByCode();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // the policy skips the question about the user's own work, not the one about the work of others
+    public Task User_is_asked_before_the_work_of_other_people_is_lost(bool confirm) => wpf.RunAsync(async () =>
+    {
+        var s = Sample(Stage.Warning);
+        var actions = new Actions();
+        var w = await ShowAsync(s with { OtherUsersSignedIn = true, Ui = s.Ui with { ConfirmRestartNow = confirm } }, actions, Pt);
+        Assert.Contains("Outras pessoas", AutomationProperties.GetHelpText(w.RestartButton)); // what a screen reader says about the button
+
+        Click(w.RestartButton);
+        await Settle();
+        Assert.Empty(actions.Calls);
+        Assert.Contains("Outras pessoas", w.ChoiceText.Text);
 
         Click((Button)w.ChoiceButtons.Children[0]);
         await Settle();

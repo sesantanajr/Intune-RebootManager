@@ -23,6 +23,35 @@ public sealed class AgentTests
     }
 
     [Fact]
+    public void Only_the_signals_that_the_policy_uses_are_read()
+    {
+        var reads = new List<string>();
+        int Screen()
+        {
+            reads.Add("screen");
+            return 4; // presentation mode
+        }
+
+        bool Microphone()
+        {
+            reads.Add("microphone");
+            return true;
+        }
+
+        var off = new UiPolicyDto { DeferDuringPresentation = false, DeferDuringFullScreen = false, DeferDuringMeetings = false };
+
+        Assert.Equal(new ClientSignals(), SessionSignals.Read(off, Screen, Microphone));
+        Assert.Empty(reads);
+
+        Assert.Equal(new ClientSignals { MeetingLikely = true }, SessionSignals.Read(off with { DeferDuringMeetings = true }, Screen, Microphone));
+        Assert.Equal(["microphone"], reads);
+
+        Assert.Equal(new ClientSignals { PresentationMode = true }, SessionSignals.Read(off with { DeferDuringPresentation = true }, Screen, Microphone));
+        Assert.Equal(new ClientSignals(), SessionSignals.Read(off with { DeferDuringFullScreen = true }, Screen, Microphone)); // a presentation is not a game
+        Assert.Equal(["microphone", "screen", "screen"], reads);
+    }
+
+    [Fact]
     public async Task Any_error_only_delays_the_next_request()
     {
         var requests = 0;

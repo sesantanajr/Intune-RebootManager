@@ -731,9 +731,10 @@ elements("DialogContent", "Cat_UX", ("Configure Dialog Content", "Configurar o C
 
 boolean("RestartConfirmation", "Cat_UX", "ConfirmRestartNow", 1,
         ("Require Restart Now Confirmation", "Exigir Confirmação do Reiniciar Agora"),
-        ("Asks the user to confirm before Restart now restarts the device, reminding them to save their work.",
-         "Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho."),
-        ("A confirmation is shown.", "Uma confirmação é exibida."), ("Restart now acts immediately.", "Reiniciar agora age imediatamente."),
+        ("Asks the user to confirm before Restart now restarts the device, reminding them to save their work. When other people are signed in to the same computer, the question is always asked and says that their sessions end too.",
+         "Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho. Quando outras pessoas estão conectadas ao mesmo computador, a pergunta é sempre feita e avisa que as sessões delas também terminam."),
+        ("A confirmation is shown.", "Uma confirmação é exibida."),
+        ("Restart now acts immediately, unless other people are signed in.", "Reiniciar agora age imediatamente, a menos que outras pessoas estejam conectadas."),
         consumer="PolicySettings.ConfirmRestartNow -> ReminderWindow")
 
 boolean("UiAutoRestore", "Cat_UX", "UiAutoRestore", 1,

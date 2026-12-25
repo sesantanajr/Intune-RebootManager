@@ -2372,7 +2372,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Exigir Confirmação do Reiniciar Agora
 
-`RestartConfirmation` - Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho.
+`RestartConfirmation` - Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho. Quando outras pessoas estão conectadas ao mesmo computador, a pergunta é sempre feita e avisa que as sessões delas também terminam.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2382,7 +2382,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 Se você habilitar esta política: Uma confirmação é exibida.
 
-Se você desabilitar esta política: Reiniciar agora age imediatamente.
+Se você desabilitar esta política: Reiniciar agora age imediatamente, a menos que outras pessoas estejam conectadas.
 
 Se você não configurar esta política: o valor padrão do produto é usado: Habilitado (1).
 

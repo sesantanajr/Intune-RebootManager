@@ -303,7 +303,7 @@ internal sealed class RebootWorker : IDisposable
         PublishStatus(d);
         var key = string.Join("|", d.State, d.Mode, d.Stage, d.CycleId, d.NotificationSeq, d.DeadlineUtc, d.SnoozesUsed, d.SnoozeUntilUtc,
             d.CountdownEndsUtc, d.ScheduledRestartUtc, d.CanSnooze, d.CanSchedule, d.CanCancelSchedule, d.CanRestartNow, d.DeferralReason, d.PendingUpdateRestart,
-            _policyHash, _ui.LogoFile, _ui.BannerFile, _ui.IconFile, d.ElapsedMs / 60_000);
+            _policyHash, _ui.LogoFile, _ui.BannerFile, _ui.IconFile, _sessions.Count, d.ElapsedMs / 60_000);
         if (key != _lastStatusKey)
         {
             _lastStatusKey = key;
@@ -498,16 +498,8 @@ internal sealed class RebootWorker : IDisposable
         var level = _settings.DiagnosticMode ? EventLevel.Verbose : (EventLevel)(int)_settings.LogLevel;
         foreach (var log in new[] { _log, _uiLog, _policyLog })
         {
-            try
-            {
-                log.Configure(dir, level, _settings.MaxLogSizeMB, _settings.LogRetentionDays);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                log.Configure(ProductPaths.LogsDir, level, _settings.MaxLogSizeMB, _settings.LogRetentionDays);
-            }
+            log.Configure(dir, level, _settings.MaxLogSizeMB, _settings.LogRetentionDays);
         }
-
     }
 
     private async Task RefreshBrandingAsync(CancellationToken ct)
@@ -810,6 +802,7 @@ internal sealed class RebootWorker : IDisposable
             CanSchedule = d.CanSchedule,
             CanCancelSchedule = d.CanCancelSchedule,
             CanRestartNow = d.CanRestartNow,
+            OtherUsersSignedIn = _sessions.Any(s => s.SessionId != who.SessionId),
             PendingUpdateRestart = d.PendingUpdateRestart,
             DeferralReason = d.DeferralReason,
             ProgressPercent = _settings.MaximumUptimeMs > 0 ? Math.Clamp(d.ElapsedMs * 100.0 / _settings.MaximumUptimeMs, 0, 100) : 0,

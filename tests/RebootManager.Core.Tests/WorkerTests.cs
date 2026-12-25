@@ -63,6 +63,22 @@ public sealed class WorkerTests
     }
 
     [Fact]
+    public async Task Agent_learns_that_other_people_are_signed_in()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+        var alone = (await service.AskAsync(IpcCommand.GetStatus)).Status!;
+        Assert.False(alone.OtherUsersSignedIn);
+
+        pc.OthersSignedIn = true;
+        await service.SettleAsync();
+
+        var status = (await service.AskAsync(IpcCommand.GetStatus)).Status!;
+        Assert.True(status.OtherUsersSignedIn);
+        Assert.True(status.StatusVersion > alone.StatusVersion); // a waiting agent gets it at once
+    }
+
+    [Fact]
     public async Task User_is_told_when_windows_does_not_accept_the_restart()
     {
         using var pc = new Computer(uptimeHours: 130) { Answer = new RestartOutcome(false, WindowsError.AccessDenied, false, "test") };
@@ -256,6 +272,7 @@ public sealed class WorkerTests
         public List<string> ToastNames { get; } = [];
         public int AgentsStarted { get; private set; }
         public bool AgentRunning { get; set; }
+        public bool OthersSignedIn { get; set; }
         public int BootReads { get; private set; }
         public int FailuresLeft { get; set; }
 
@@ -298,7 +315,8 @@ public sealed class WorkerTests
                 throw new InvalidOperationException("unexpected");
             }
 
-            return [new SessionInfo(Session, @"CONTOSO\alice", true, false, false, true)];
+            var alice = new SessionInfo(Session, @"CONTOSO\alice", true, false, false, true);
+            return OthersSignedIn ? [alice, new SessionInfo(Session + 1, @"CONTOSO\bob", false, true, false, true)] : [alice];
         }
 
         public override (bool OnBattery, int? Percent) Power() => (false, null);

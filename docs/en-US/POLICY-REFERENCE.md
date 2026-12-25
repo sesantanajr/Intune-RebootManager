@@ -2372,7 +2372,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Require Restart Now Confirmation
 
-`RestartConfirmation` - Asks the user to confirm before Restart now restarts the device, reminding them to save their work.
+`RestartConfirmation` - Asks the user to confirm before Restart now restarts the device, reminding them to save their work. When other people are signed in to the same computer, the question is always asked and says that their sessions end too.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2382,7 +2382,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 If you enable this policy setting: A confirmation is shown.
 
-If you disable this policy setting: Restart now acts immediately.
+If you disable this policy setting: Restart now acts immediately, unless other people are signed in.
 
 If you do not configure this policy setting: the product default is used: Enabled (1).
 

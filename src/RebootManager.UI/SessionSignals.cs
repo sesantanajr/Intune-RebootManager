@@ -4,22 +4,24 @@ using RebootManager.IPC;
 
 namespace RebootManager.UI;
 
-/// <summary>Signals read in the user's session and reported to the service as hints. Nothing here reads window titles, meeting
-/// content, audio or video: only the shell notification state and whether a known meeting app is currently using the microphone
-/// (the same flag Windows uses for the microphone privacy indicator).</summary>
+/// <summary>Signals read in the user's session and reported to the service as hints, and only those that the policy uses. Nothing here
+/// reads window titles, meeting content, audio or video: only the shell notification state and whether a known meeting app is
+/// currently using the microphone (the same flag Windows uses for the microphone privacy indicator).</summary>
 internal static class SessionSignals
 {
     private static readonly string[] MeetingApps = ["teams", "zoom", "webex", "ciscocollabhost", "atmgr", "msteams", "ms-teams"];
 
-    public static ClientSignals Read()
+    public static ClientSignals Read(UiPolicyDto policy) => Read(policy, QueryNotificationState, MicrophoneInUseByMeetingApp);
+
+    internal static ClientSignals Read(UiPolicyDto policy, Func<int> notificationState, Func<bool> microphoneInUse)
     {
-        var state = QueryNotificationState();
+        // QUNS_PRESENTATION_MODE (4) and QUNS_D3D_FULL_SCREEN (3) / QUNS_BUSY (2, a full-screen app).
+        var state = policy.DeferDuringPresentation || policy.DeferDuringFullScreen ? notificationState() : 0;
         return new ClientSignals
         {
-            // QUNS_PRESENTATION_MODE (4) and QUNS_D3D_FULL_SCREEN (3) / QUNS_BUSY (2, a full-screen app).
-            PresentationMode = state == 4,
-            FullScreen = state is 2 or 3,
-            MeetingLikely = MicrophoneInUseByMeetingApp(),
+            PresentationMode = policy.DeferDuringPresentation && state == 4,
+            FullScreen = policy.DeferDuringFullScreen && state is 2 or 3,
+            MeetingLikely = policy.DeferDuringMeetings && microphoneInUse(),
         };
     }
 

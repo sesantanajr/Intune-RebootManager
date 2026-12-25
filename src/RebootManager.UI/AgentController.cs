@@ -143,10 +143,8 @@ internal sealed class AgentController : IReminderActions, IDisposable
         var stage = Stage(s);
         if (stage < Core.Engine.Stage.Critical)
         {
-            var signals = SessionSignals.Read();
-            var busy = (s.Ui.DeferDuringPresentation && signals.PresentationMode) || (s.Ui.DeferDuringFullScreen && signals.FullScreen) ||
-                       (s.Ui.DeferDuringMeetings && signals.MeetingLikely);
-            if (busy)
+            var signals = SessionSignals.Read(s.Ui);
+            if (signals.PresentationMode || signals.FullScreen || signals.MeetingLikely)
             {
                 Log("Information", "Reminder held in this session: presentation, full-screen app or meeting in progress.");
                 return;
@@ -412,7 +410,12 @@ internal sealed class AgentController : IReminderActions, IDisposable
 
     private async Task SendSignalsAsync(bool force)
     {
-        var signals = SessionSignals.Read();
+        if (_status is not { } s)
+        {
+            return;
+        }
+
+        var signals = SessionSignals.Read(s.Ui);
         var now = DateTime.UtcNow;
         if (!force && signals == _lastSignals && now - _lastSignalSentUtc < TimeSpan.FromMinutes(2))
         {

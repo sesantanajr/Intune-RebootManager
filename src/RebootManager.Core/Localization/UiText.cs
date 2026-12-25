@@ -58,6 +58,9 @@ public static class UiText
         ["Button.Open"] = ("Open", "Abrir"),
         ["Confirm.Title"] = ("Restart now?", "Reiniciar agora?"),
         ["Confirm.Text"] = ("Save your work first. Open apps will be asked to close.", "Salve seu trabalho antes. Os aplicativos abertos serão solicitados a fechar."),
+        ["Confirm.TextOthers"] = (
+            "Other people are signed in to this computer. Restarting ends their sessions too, and they can lose unsaved work. Save your own work first.",
+            "Outras pessoas estão conectadas a este computador. Reiniciar encerra também as sessões delas, e elas podem perder trabalho não salvo. Salve o seu trabalho antes."),
         ["Schedule.Title"] = ("Schedule the restart", "Agendar a reinicialização"),
         ["Schedule.Text"] = ("Choose when your computer should restart. The time must be before the deadline.", "Escolha quando o computador deve reiniciar. O horário precisa ser anterior ao prazo."),
         ["Snooze.Choose"] = ("Postpone for", "Adiar por"),

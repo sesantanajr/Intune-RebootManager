@@ -43,6 +43,25 @@ Describe 'Package' -Skip:(-not $Built) {
         (Get-ChildItem $package -Recurse -File | Measure-Object Length -Sum).Sum | Should -BeLessThan 5MB
     }
 
+    It 'shows a screen reader only what can be seen in the window' {
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $element = [Windows.Automation.AutomationElement]
+        $program = Start-Process -FilePath (Join-Path $package 'bin\RebootManager.UI.exe') -ArgumentList '--preview', 'Warning', '--lang', 'en-US' -PassThru
+        try {
+            $ofProgram = New-Object Windows.Automation.PropertyCondition $element::ProcessIdProperty, $program.Id
+            $isButton = New-Object Windows.Automation.PropertyCondition $element::ControlTypeProperty, ([Windows.Automation.ControlType]::Button)
+            $names = @()
+            for ($i = 0; $i -lt 120 -and $names -notcontains 'Restart now'; $i++) {
+                Start-Sleep -Milliseconds 250
+                $window = $element::RootElement.FindFirst('Children', $ofProgram)
+                if ($window) { $names = @($window.FindAll('Descendants', $isButton) | ForEach-Object { $_.Current.Name }) }
+            }
+            $names | Should -Contain 'Restart now'
+            $names | Should -Not -Contain 'Cancel schedule' # hidden, because no restart is scheduled
+        }
+        finally { if (-not $program.HasExited) { $program.Kill() } }
+    }
+
     It 'can check itself: Install.ps1 -WhatIf changes nothing and accepts the package' {
         $out = & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $package 'Install.ps1') -WhatIf
         $LASTEXITCODE | Should -Be 0
