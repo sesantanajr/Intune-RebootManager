@@ -2,7 +2,7 @@
 
 English: [Maintenance Windows](Maintenance-Windows)
 
-O calendário de manutenção restringe **quando** uma reinicialização automática pode começar. Ele combina três regras: janela de manutenção, horário ativo e pausa no fim de semana. Esta página explica cada uma, como interagem com o prazo e como configurá-las. O calendário não afeta lembretes de adiamento, exceto a pausa de fim de semana, e não altera o horário ativo do Windows Update.
+O calendário de manutenção restringe **quando** uma reinicialização automática pode começar. Ele combina três regras: janela de manutenção, horário ativo e pausa no fim de semana. Esta página explica cada uma, como interagem com o prazo e como configurá-las. O calendário não segura os lembretes, com exceção da pausa de fim de semana, e não altera o horário ativo do Windows Update.
 
 ## Regras
 
@@ -31,7 +31,7 @@ Os horários são **locais** e estão em 24 horas (`HH:mm`). O calendário usa o
 
 ### Fim de semana
 
-`WeekendBehavior = 1` (`PauseReminders`) não exibe lembretes no sábado e no domingo. Um prazo vencido é tratado na segunda-feira com a carência pós-logon, salvo se o prazo prevalecer. A contagem final já em andamento continua a ser exibida.
+`WeekendBehavior = 1` (`PauseReminders`) não exibe lembretes no sábado e no domingo. Um prazo que vence no fim de semana é tratado na segunda-feira, salvo se o prazo prevalecer (veja abaixo). A contagem final já em andamento continua a ser exibida.
 
 ## Como o calendário interage com o prazo
 

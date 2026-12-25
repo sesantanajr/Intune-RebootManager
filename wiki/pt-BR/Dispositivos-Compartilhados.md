@@ -2,73 +2,68 @@
 
 English: [Shared and Multi-User Devices](Shared-and-Multi-User-Devices)
 
-Em computadores usados por mais de uma pessoa (quiosques, laboratórios, servidores de área de trabalho remota ou estações com troca rápida de usuário), o ciclo de reinicialização é **por dispositivo**, não por usuário. Esta página explica o que isso significa para avisos, adiamentos e reinicialização, as três opções de comportamento, o perfil `SharedDevices` e os cuidados de planejamento. Windows Server não foi testado (veja [Limitações conhecidas](Limitacoes-Conhecidas)).
+Uma reinicialização encerra a sessão de todos. Esta página explica o que o produto faz quando várias pessoas usam um computador, ao mesmo tempo ou uma depois da outra, e quais configurações servem.
 
-## Como o produto trata várias sessões
+## Como funciona
 
-* Há **um ciclo por dispositivo**: um prazo, um contador de adiamentos e um estado. Todos os usuários elegíveis veem o mesmo ciclo.
-* O serviço inicia **um agente por sessão** de usuário elegível, com o token do próprio usuário, nunca elevado. Cada sessão mostra o lembrete com o mesmo conteúdo.
-* Uma ação (adiar, agendar, reiniciar agora) feita em **qualquer** sessão elegível vale para o dispositivo inteiro. Adiar por um usuário adia para todos; **reiniciar agora reinicia o computador e encerra as sessões dos outros usuários**. A confirmação (`ConfirmRestartNow`, padrão habilitada) aparece antes.
-* O nome do usuário que agiu fica registrado nos logs e eventos. Veja [Registros de log](Registros-de-Log).
-* Sem nenhum usuário conectado, vale `NoUserBehavior` (veja abaixo).
+| Tema | Comportamento |
+|---|---|
+| Ciclo | Um por computador. Tempo ligado, prazo, adiamentos e limite de exceções pertencem ao computador, não a uma pessoa |
+| Lembretes | Todos os que estão conectados recebem, na própria sessão e no idioma do próprio Windows |
+| Adiar, agendar | Quem recebe lembretes pode fazer, e vale para todos |
+| Reiniciar agora | Reinicia o computador para todos. Quando outras pessoas estão conectadas, a janela sempre pergunta antes e avisa que as sessões delas também terminam, mesmo com `ConfirmRestartNow` desligada |
+| Contagem final | Visível em todas as sessões ao mesmo tempo |
+| Logs e eventos | Cada notificação e cada ação é registrada com o nome da pessoa ([IDs de eventos](IDs-de-Evento)) |
 
-## Comportamento em dispositivos compartilhados
+## Configurações
 
-A política *Configurar o Comportamento em Dispositivo Compartilhado* (`SharedDeviceBehavior`) tem três valores:
+| Configuração | Valores (o padrão primeiro) |
+|---|---|
+| `SharedDeviceBehavior` | **0** NotifyAllSessions: todos recebem lembretes. 1 NotifyConsoleOnly: só a pessoa diante da tela recebe lembretes e pode agir. 2 DeferWhileMultipleUsers: todos recebem lembretes, e a reinicialização automática espera enquanto houver mais de uma pessoa conectada |
+| `LockedSessionBehavior` | **1** DeferWhileLocked: espera enquanto todas as sessões estiverem bloqueadas. 0 ContinueCountdown: não espera |
+| `NoUserBehavior` | **0** RestartAtDeadline: sem ninguém conectado, reinicia no prazo, sem contagem. 1 WaitForUser: espera até alguém entrar; depois vêm a carência e a contagem |
+| `DeferDuringRdp` | **0** Desligado. 1: espera enquanto houver uma sessão remota ativa |
 
-| Valor | Nome | Efeito |
-|---|---|---|
-| `0` (padrão) | `NotifyAllSessions` | Todas as sessões de usuário recebem o agente e o lembrete, e qualquer uma pode agir. |
-| `1` | `NotifyConsoleOnly` | Somente a sessão do **console** (a sessão física) recebe o agente e pode agir. Sessões remotas e outras sessões não veem lembretes e **não podem** adiar nem reiniciar. |
-| `2` | `DeferWhileMultipleUsers` | Todas as sessões são notificadas e, **enquanto mais de um usuário distinto estiver conectado**, a reinicialização automática é segurada (motivo `MultipleUsers`). A espera é limitada pelo orçamento de exceções (`MaximumExceptionMinutes`, padrão 120 minutos). |
+DeferWhileMultipleUsers, DeferWhileLocked e DeferDuringRdp são exceções como as outras. Dois limites valem para elas:
 
-Detalhes importantes:
+* O limite `MaximumExceptionMinutes` (120 minutos por ciclo). Quando ele acaba, a reinicialização não espera mais.
+* O prazo final. Com `DeadlinePrecedence = 0` (padrão), ele não espera exceções nem janelas de manutenção; com `1`, espera ([Exceções](Excecoes)).
 
-* Com `DeferWhileMultipleUsers`, a segurança é uma **exceção** como as demais: depende de `MaximumExceptionMinutes` maior que zero e, com `DeadlinePrecedence = 0` (padrão), o prazo absoluto prevalece. Para que a espera valha também no prazo, use `DeadlinePrecedence = 1`. Veja [Exceções e adiamentos automáticos](Excecoes) e [Prazos e contagem final](Prazos-e-Contagem-Final).
-* A contagem de "usuários distintos" compara nomes de usuário das sessões conectadas, sem diferenciar maiúsculas de minúsculas.
-* `LockedSessionBehavior` (padrão `1` = `DeferWhileLocked`) segura a reinicialização quando **todas** as sessões conectadas estão bloqueadas. Com `0` (`ContinueCountdown`), a contagem continua mesmo bloqueada.
-* `DeferDuringRdp` (padrão desabilitado) segura a reinicialização enquanto há uma sessão remota ativa.
+## O perfil SharedDevices
 
-## Sem usuário conectado
+Um ciclo, três adiamentos, lembretes para todos e reinicialização só à noite. Todos os valores: [Perfis de referência](Perfis-de-Referencia).
 
-`NoUserBehavior` (padrão `0`) define o que acontece quando o prazo chega sem ninguém conectado:
+| Valor | Dados |
+|---|---|
+| `MaximumUptimeHours`, `WarningThresholdHours` | 168, 120 |
+| `SnoozeSequence`, `MaximumSnoozes` | `240,120,60`, 3 |
+| `FinalCountdownMinutes` | 15 |
+| `SharedDeviceBehavior` | 2 |
+| `MaintenanceWindowEnabled`, `MaintenanceStartTime`, `MaintenanceEndTime` | 1, `22:00`, `05:00`, todos os dias |
+| `DeadlinePrecedence` | 1 |
+| `NoUserBehavior` | 0 |
 
-| Valor | Nome | Efeito |
-|---|---|---|
-| `0` | `RestartAtDeadline` | Reinicia no prazo, sem contagem (ninguém para avisar), respeitando a janela de manutenção quando `DeadlinePrecedence = 1`. |
-| `1` | `WaitForUser` | Espera o próximo logon; então aplica a carência pós-logon e a contagem. |
+Neste perfil a janela noturna vale mais que o prazo: um computador que fica desligado todas as noites nunca reinicia automaticamente. Acompanhe o estado de conformidade ([Status e relatórios](Status-e-Relatorios)).
 
-Em dispositivos compartilhados que ficam sem usuário à noite, `RestartAtDeadline` combinado com uma janela noturna reduz o impacto. Veja [Janelas de manutenção](Janelas-de-Manutencao).
-
-## Perfil de referência
-
-O perfil `SharedDevices` combina esses recursos: prazo de 168 h, aviso a partir de 120 h, três adiamentos (`240,120,60`), contagem final de 15 minutos, `SharedDeviceBehavior = 2`, janela de manutenção de `22:00` a `05:00` todos os dias, `NoUserBehavior = 0` e `DeadlinePrecedence = 1`. Veja a tabela completa em [Perfis de referência](Perfis-de-Referencia) e simule antes de implantar:
+Experimente o perfil em qualquer computador; nada é reiniciado. A simulação conhece uma só pessoa, então não mostra a espera por várias:
 
 ```powershell
-RebootManager.Diagnostics.exe simulate --profile SharedDevices --days 14
+.\RebootManager.Diagnostics.exe simulate --profile SharedDevices --days 14
 ```
 
-O simulador usa um único usuário virtual; ele **não** reproduz a espera por vários usuários simultâneos.
+## Qual configuração para qual computador
 
-## Recomendações
+| Computador | Sugestão |
+|---|---|
+| Recepção, laboratório, sala de aula, turnos | SharedDevices, com uma janela em que ninguém trabalha |
+| Quiosque que entra sozinho | Uma janela noturna e `NoUserBehavior = 0`. `FinalCountdownVisibility = 0` mantém a contagem na frente |
+| Computador com troca rápida de usuário | SharedDevices, ou o padrão com poucos adiamentos: cada pessoa pode gastá-los no lugar das outras |
+| Computador também usado a distância | `DeferDuringRdp = 1`. Não use NotifyConsoleOnly ali: quem trabalha a distância não receberia nenhum lembrete |
 
-1. Use um grupo de **dispositivos** próprio para os compartilhados, com política separada (`SharedDevices` ou derivada).
-2. Defina uma janela de manutenção fora do horário de uso e `DeadlinePrecedence = 1` se a reinicialização nunca deve ocorrer fora dela. Atenção: se o computador ficar desligado durante a janela, a reinicialização espera a próxima.
-3. Reduza o número de adiamentos: como são por dispositivo, qualquer usuário pode consumi-los para os outros.
-4. Considere `NotifyConsoleOnly` em servidores de área de trabalho remota, para que só o console aja; teste com seus usuários remotos, pois eles deixam de ver lembretes.
-5. Explique aos usuários que *Reiniciar agora* afeta todos os usuários conectados.
-6. Faça um piloto em um laboratório antes de generalizar. O repositório não traz testes automatizados com várias sessões simultâneas.
+Use um grupo de **dispositivos** para os computadores compartilhados e dê a ele uma política própria ([Estratégia de implantação](Estrategia-de-Implantacao)). Avise as pessoas de que um adiamento e o *Reiniciar agora* valem para todos.
 
-## Limitações
+## O que o Windows faz com várias pessoas
 
-* Um ciclo por dispositivo: não há prazo individual por usuário.
-* O produto não distingue "usuário primário" de outros.
-* Windows Server e edições LTSC antigas não foram testados.
+O Windows recusa o pedido normal de reinicialização enquanto houver mais de uma pessoa conectada (erro 1191). O serviço usa então uma função mais antiga do Windows, sem essa verificação. Isso foi testado com duas pessoas conectadas ao mesmo tempo no Windows Server 2022 e 2025; o Windows 10 e o 11 com troca rápida de usuário não foram testados ([Validação](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
-Veja [Limitações conhecidas](Limitacoes-Conhecidas) (item 11).
-
-## Veja também
-
-* [Exceções e adiamentos automáticos](Excecoes)
-* [Estratégia de implantação](Estrategia-de-Implantacao)
-* [Referência de políticas](Referencia-de-Politicas)
+O produto não desconecta as pessoas nem salva o trabalho delas. O Windows pede aos aplicativos que se fechem, como em qualquer outra reinicialização ([Modos de reinicialização](Modos-de-Reinicializacao)).

@@ -28,7 +28,7 @@ The restart deferral is evaluated only in the automatic restart modes, because o
 | `MultipleUsers` | `SharedDeviceBehavior` = 2 (DeferWhileMultipleUsers) | More than one distinct user is signed in. See [Shared and multi-user devices](Shared-and-Multi-User-Devices). |
 | `WindowsInstaller` | Always evaluated | Windows Installer is running a transaction (its `Global\_MSIExecute` mutex is held). |
 
-Signals reported by user agents are valid for 3 minutes. Agents check them every minute and report them when they change and at least every 2 minutes. Process names are listed without paths or wildcards, comma-separated, with or without `.exe`.
+An agent reads the presentation, full-screen and microphone signals only if your policy uses them: with an exception off, its signal is not even looked at. Signals reported by user agents are valid for 3 minutes. Agents check them every minute and report them when they change and at least every 2 minutes. Process names are listed without paths or wildcards, comma-separated, with or without `.exe`.
 
 ## The exception budget
 

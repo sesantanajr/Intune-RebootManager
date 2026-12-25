@@ -5,10 +5,12 @@
 # languages (English pages use English names, Portuguese pages use Portuguese names). wiki/_Sidebar.md and wiki/_Footer.md are
 # shared. Home.md is the English home page; Inicio.md is the Portuguese one.
 #
+# Pages that have their source in the repository (architecture, deployment guide) are written by tools/build_wiki.py.
+#
 # Default is a dry run that only builds the flat folder and prints the changes. Nothing is pushed without --push.
 # The wiki must be initialized once in the GitHub UI (create any first page) before the wiki git repository exists.
 #
-# Usage: tools/publish-wiki.sh [--push] [--repo owner/name]
+# Usage: tools/publish-wiki.sh [--push] [--repo owner/name]      (PYTHON=<command> when Python is not called python3)
 set -euo pipefail
 
 repo="sesantanajr/Intune-RebootManager"
@@ -17,7 +19,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --push) push=1 ;;
     --repo) repo="$2"; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -27,9 +29,11 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 src="$root/wiki"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+python="${PYTHON:-python3}"
 
-# 1. Check that page names do not collide and links resolve before touching anything.
-python3 "$root/tools/check_links.py" >/dev/null || { echo "Broken links: fix them first (python3 tools/check_links.py)." >&2; exit 1; }
+# 1. Check that the pages are up to date, links resolve and page names do not collide before touching anything.
+"$python" "$root/tools/build_wiki.py" --check || exit 1
+"$python" "$root/tools/check_links.py" || { echo "Fix the links first." >&2; exit 1; }
 dups="$(find "$src/en-US" "$src/pt-BR" -name '*.md' -printf '%f\n' | sort | uniq -d)"
 if [ -n "$dups" ]; then echo "Duplicate page names across languages: $dups" >&2; exit 1; fi
 

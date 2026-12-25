@@ -1,38 +1,38 @@
 # Tasks
 
-Legend: `[x]` done, `[ ]` open, `[-]` out of scope for 1.0.0.
+Legend: `[x]` done, `[ ]` open.
+
+## Open
+
+- [ ] Pilot of 2.0.0 in an Intune tenant: templates, app (new and as an upgrade of 1.0.0), remediations, custom compliance
+- [ ] Windows 10 and Windows 11 x64 clients with a signed-in user
+- [ ] One complete round on one computer: automatic restart, start of Windows, confirmation of the restart
+- [ ] Screen reader pass (Narrator, NVDA)
+- [ ] Code signing certificate for the project
+- [ ] New portal pictures for the deployment guide with version 2.0
+
+## 2.0.0
+
+- [x] Review of the whole solution, with every finding in [CHANGELOG.md](CHANGELOG.md)
+- [x] Runtime decision, Rust included ([ADR 0001](docs/adr/0001-runtime.md)); move to the .NET Framework of Windows
+- [x] Restart that Windows accepts while users are signed in, proven on disposable computers
+- [x] Boot detection from numbers instead of localized text
+- [x] Service: evaluation repeated after errors, own recovery, policy read at every evaluation
+- [x] Window and notifications: focus, first notification, outdated notifications, texts, small screens, cancelled schedule
+- [x] ADMX/ADML: namespace with version, reviewed texts, `ReopenAppsAfterRestart`, contract of the 1.0 values
+- [x] Transactional installer with rollback, health check, exit codes for Intune, entry in Settings > Apps ([ADR 0002](docs/adr/0002-installer.md))
+- [x] Intune scripts that ask the service, in 32-bit and 64-bit PowerShell
+- [x] One package for x64 and ARM64, `.intunewin` in the build, checksums, attestation, optional signing
+- [x] End-to-end tests on Windows Server 2022, Windows Server 2025 and Windows 11 for ARM64
+- [x] README, guides and wiki in English and Portuguese (Brazil)
 
 ## 1.0.0
 
-- [x] Research Windows APIs and Intune limits (docs/REFERENCES.md)
-- [x] Architecture and threat model (ARCHITECTURE.md, SECURITY.md)
-- [x] Policy catalog, ADMX/ADML en-US and pt-BR, generator with `--check`, traceability matrix
-- [x] Core engine: 12 states, snooze strategies, deadline floors, exceptions budget, maintenance calendar, reboot-loop protection
-- [x] Boot tracker: monotonic clocks, events 1074/6008/Kernel-Boot 27, Fast Startup handling
-- [x] Atomic state store with checksum, backup and recovery
-- [x] IPC: ACL, FirstPipeInstance, identity from handle, closed commands, rate limit
-- [x] Windows service: session-aware, agent launch per session, restart executor, status publisher, Event Log
-- [x] WPF agent: toast, dialog, tray, accessibility, themes, DPI, multi-monitor, localization, preview mode
-- [x] Branding: local/UNC/https allow-list, SHA-256, protected cache, 15 message variables
-- [x] Diagnostics CLI (no restart capability)
-- [x] Scripts: Install, Uninstall, Detect, Repair, Get-Status, Get-Configuration, Test-Configuration, Export-Diagnostics, Reset-State
-- [x] Remediations (health, reboot compliance) and Custom Compliance (discovery + JSON)
-- [x] Build.ps1 and Build-IntunePackage.ps1 (no `.intunewin` generated without the Microsoft tool)
-- [x] Seven reference profiles (JSON and REG)
-- [x] xUnit, Pester static/functional, ADMX validation, E2E on CI runner
-- [x] CI workflow and manual draft release workflow
-- [x] Icon, hero banner, social preview
-- [x] README EN and pt-BR, SECURITY, KNOWN_LIMITATIONS, CHANGELOG, CONTRIBUTING, LICENSE
-- [x] Wiki 41 EN + 41 pt-BR pages (incl. Intune step by step with screenshots), sidebar, footer, publish script (`tools/publish-wiki.sh`, dry run by default)
-- [ ] Manual test on a Windows 10 22H2 and a Windows 11 VM with a real restart (see VALIDATION.md, NOT TESTED items)
-- [ ] Pilot in a real Intune tenant: ADMX import, Win32 app, Remediations, Custom Compliance
-- [ ] Screen reader pass (Narrator, NVDA) on a real session
-- [ ] Code signing by the publishing organization
-- [ ] Publish the wiki and set the social preview image in the repository settings (owner action)
-- [ ] First release (manual approval in the `release` environment)
+- [x] Service, agent, diagnostics tool, IPC, state store, boot tracker, simulator
+- [x] Policy catalog, ADMX/ADML in English and Portuguese, seven reference profiles
+- [x] Installer, support scripts, remediations, custom compliance
+- [x] Unit tests, script tests, workflows, documentation, wiki with 41 pages in each language
 
-## Later
+## Not planned
 
-- [-] ARM64 hardware validation
-- [-] Windows Server support
-- [-] Additional languages
+- Windows Server as a target, 32-bit Windows, Windows 10 on ARM64

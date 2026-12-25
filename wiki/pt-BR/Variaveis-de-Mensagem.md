@@ -31,14 +31,14 @@ Os nomes diferenciam maiúsculas de minúsculas. Os valores de uptime e prazo s�
 | Política | Valor de registro | Estágio ou local | Limite |
 |---|---|---|---|
 | Configurar o Título da Notificação | `NotificationTitle` | Título do toast e do conteúdo da janela, em todos os estágios | 200 caracteres |
-| (mesma política) | `WindowTitle` | Legenda da janela | 200 caracteres |
+| (mesma política) | `WindowTitle` | Barra de título da janela e barra de tarefas; vazio mostra `ApplicationDisplayName` | 200 caracteres |
 | Configurar a Mensagem Inicial | `InitialMessage` | Estágio Normal | 1024 caracteres |
 | Configurar a Mensagem de Atenção | `WarningMessage` | Estágio Warning | 1024 caracteres |
 | Configurar a Mensagem Crítica | `CriticalMessage` | Estágio Critical (sem adiamentos ou prazo próximo) | 1024 caracteres |
 | Configurar a Mensagem da Contagem Final | `FinalCountdownMessage` | Contagem final | 1024 caracteres |
 | Configurar o Rodapé | `FooterMessage` | Rodapé da janela | 1024 caracteres |
 | Configurar o Texto do Botão Reiniciar | `RestartNowButtonText` | Botão *Reiniciar agora* | 40 caracteres |
-| Configurar o Texto do Botão Adiar | `SnoozeButtonText` | Botão *Lembrar mais tarde* (`{NextSnooze}` disponível) | 40 caracteres |
+| Configurar o Texto do Botão Adiar | `SnoozeButtonText` | Botão de adiamento; o texto interno é "Adiar {duração}", por exemplo "Adiar 4 horas" | 40 caracteres |
 | Configurar o Texto do Botão Agendar | `ScheduleButtonText` | Botão *Agendar* | 40 caracteres |
 | Configurar o Texto do Botão de Suporte | `SupportButtonText` | Link de suporte | 40 caracteres |
 
@@ -85,9 +85,10 @@ O valor guardado no registro contém os dois caracteres `\` e `n`; é o agente q
 
 | Chave | Texto padrão (pt-BR) |
 |---|---|
-| Mensagem do estágio Normal | O computador está ligado há {UptimeDays} dias sem reiniciar. Reinicie quando for conveniente para concluir atualizações e manter o bom funcionamento. |
+| Mensagem do estágio Normal | O computador está ligado há {UptimeDays} dias sem reiniciar. Reinicie quando for conveniente para concluir atualizações e manter o bom funcionamento. (Nos dois primeiros dias: "há {UptimeHours} horas".) |
 | Mensagem do estágio Warning | O computador precisa ser reiniciado. Salve seu trabalho e reinicie antes de {Deadline}. |
 | Mensagem Critical (automática) | O computador será reiniciado automaticamente em {Deadline}. Salve seu trabalho e reinicie agora para escolher o momento. |
+| Mensagem Critical (somente notificar) | O computador está com a reinicialização atrasada. Salve seu trabalho e reinicie assim que possível. |
 | Mensagem FinalCountdown | O computador será reiniciado em {Countdown}. Salve seu trabalho e feche os aplicativos agora. |
 
 Veja a lista completa de estágios em [Notificações](Notificacoes).

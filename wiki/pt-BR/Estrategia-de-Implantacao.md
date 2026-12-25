@@ -2,100 +2,82 @@
 
 English: [Rollout Strategy](Rollout-Strategy)
 
-Esta página propõe um roteiro em fases para colocar o Reboot Manager em produção com risco mínimo: medir primeiro, avisar depois e só então reiniciar. O roteiro combina o que o repositório define (o padrão só audita; a reinicialização automática exige três chaves) com práticas de implantação em anéis. Os prazos entre as fases são **sugestões**: o repositório não impõe durações nem traz métricas de adoção.
+Introduza o produto em três etapas: **observar, lembrar, reiniciar**. Cada etapa muda só a política, então você sempre pode voltar. As quantidades de computadores e de dias são sugestões; o resto vem de como o produto funciona.
 
-## Princípios
+## As etapas
 
-* **Instalar não muda o comportamento.** Sem política, o produto apenas calcula prazos e registra logs, eventos e status; não notifica e não reinicia.
-* **Três chaves para reiniciar.** A reinicialização automática exige `ManagementMode = 2`, `MandatoryRestart = 1` e `AuditMode = 0`. Veja [Modos de reinicialização](Modos-de-Reinicializacao).
-* **Política inválida nunca reinicia.** Valide antes de atribuir.
-* **Nunca cancela o Windows Update, o Intune ou o Configuration Manager**, e **nunca desativa o Fast Startup**.
-* **Anéis pequenos primeiro.** Os erros de política aparecem em um grupo pequeno, não na frota inteira.
-* Um administrador local pode parar o serviço ou alterar o registro: o produto não é inviolável. Veja [Modelo de segurança](Modelo-de-Seguranca).
-
-## Fases
-
-| Fase | Política | O usuário vê | Reinicia? | O que verificar para avançar |
+| Etapa | Política | As pessoas veem | Reinicia sozinho | Avance quando |
 |---|---|---|---|---|
-| 0. Preparação | Nenhuma | Nada | Não | Pacote e política validados; piloto definido. |
-| 1. Auditoria | Nenhuma (padrão) ou perfil Audit | Nada | Não | Serviço em execução, status publicado, distribuição de uptime. |
-| 2. Notificação (piloto) | Perfil NotificationOnly | Lembretes e janela | Não | Texto, identidade visual e adiamentos funcionam; feedback dos usuários. |
-| 3. Imposição (piloto) | Perfil Balanced, em um grupo pequeno | Lembretes e contagem final | Sim, no prazo | Nenhuma reinicialização inesperada; eventos 1600 e 1601 coerentes. |
-| 4. Expansão | Balanced (ou Relaxed, Strict, Critical, SharedDevices) em anéis | Idem | Sim | Mesmos critérios; revisão semanal. |
+| 0. Preparar | – | Nada | Não | Pacote, textos e imagens estiverem testados em um computador seu |
+| 1. Observar | Nenhuma: o padrão só observa | Nada | Não | O serviço rodar em todos, e você souber quantos computadores estão vencidos |
+| 2. Lembrar | Perfil NotificationOnly | Lembretes que podem adiar | Não | Os textos forem entendidos, os lembretes aparecerem e a central de serviços estiver pronta |
+| 3. Reiniciar, piloto | Perfil Balanced (ou o seu) | Lembretes, depois uma contagem | No prazo final | Um ciclo inteiro passar sem surpresas |
+| 4. Reiniciar, todos | A mesma, em grupos cada vez maiores | Como antes | No prazo final | – |
 
-Os perfis estão descritos em [Perfis de referência](Perfis-de-Referencia). A sequência auditoria, notificação e Balanced é a que o README do projeto sugere.
+Todos os perfis com os valores: [Perfis de referência](Perfis-de-Referencia).
 
-## Fase 0: preparação
+### 0. Preparar
 
-1. Gere e teste o pacote em uma máquina de laboratório (veja [Compilando o código](Compilando-o-Codigo)). Use uma máquina virtual: o laboratório precisa de um dispositivo que possa ser reiniciado sem consequência.
-2. Importe o ADMX no Intune ou instale-o no Central Store (veja [Intune: importação de ADMX](Intune-Importacao-ADMX) e [Implantação via Group Policy](Implantacao-via-Group-Policy)).
-3. Defina a identidade visual e as mensagens (veja [Identidade visual](Identidade-Visual) e [Variáveis de mensagem](Variaveis-de-Mensagem)) e valide com o `preview`:
-   `RebootManager.Diagnostics.exe preview --stage Warning --lang pt-BR`.
-4. Valide o perfil escolhido: `RebootManager.Diagnostics.exe validate-policy --file <perfil.json>` e simule: `RebootManager.Diagnostics.exe simulate --profile Balanced --days 14`.
-5. Escolha o grupo piloto, de preferência com usuários de TI e de áreas diferentes, e um canal de suporte. Planeje também os grupos de [dispositivos compartilhados](Dispositivos-Compartilhados), que merecem tratamento à parte.
-6. Opcional: [Correções](Intune-Correcoes) e [Conformidade personalizada](Intune-Conformidade-Personalizada) para observar a frota.
+1. Instale o pacote em um computador de teste, à mão ([Intune: app Win32](Intune-App-Win32)).
+2. Veja cada lembrete com os seus textos e imagens: `RebootManager.Diagnostics.exe preview --stage Warning`. Nada é reiniciado ([CLI de diagnóstico](CLI-de-Diagnostico)).
+3. Simule duas semanas com o seu perfil: `RebootManager.Diagnostics.exe simulate --profile Balanced --days 14`.
+4. Decida o que mais você precisa: [exceções](Excecoes), uma [janela de manutenção](Janelas-de-Manutencao), uma política separada para [computadores compartilhados](Dispositivos-Compartilhados).
 
-## Fase 1: auditoria
+### 1. Observar
 
-* Implante o app Win32 ([Intune: app Win32](Intune-App-Win32)) no grupo piloto, **sem política** ou com o perfil Audit.
-* Nada é mostrado e nada reinicia. Os marcos do ciclo são registrados com o prefixo `[Audit]` nos eventos 1200 e 1500.
-* Verifique em cada dispositivo ou por relatório: o serviço está em execução, o status foi publicado e o `PolicyValid` é 1. Use `RebootManager.Diagnostics.exe status` e `Get-Status.ps1` ([CLI de diagnóstico](CLI-de-Diagnostico) e [Status e relatórios](Status-e-Relatorios)).
-* Meça: quantos dispositivos já passam do limite de aviso e do prazo? Isso mostra o impacto que a imposição teria.
-* Use [Exportando diagnósticos](Exportando-Diagnosticos) em qualquer dispositivo com comportamento estranho.
+Implante o aplicativo **sem política**. Depois de alguns dias, os relatórios mostram por quanto tempo os computadores realmente ficam ligados ([Intune: Correções](Intune-Correcoes), [Status e relatórios](Status-e-Relatorios)). `Overdue` significa: este computador seria reiniciado na etapa 3. Se muitos estiverem vencidos, olhe primeiro a *Inicialização Rápida*: com ela, *Desligar* não é uma reinicialização ([Detecção de boot](Deteccao-de-Boot-e-Fast-Startup)).
 
-## Fase 2: notificação
+### 2. Lembrar
 
-* Atribua o perfil NotificationOnly (`AuditMode = 0`, `ManagementMode = 1`, `MandatoryRestart = 0`) ao grupo piloto.
-* Os usuários passam a ver lembretes, podem adiar e reiniciar quando quiserem; **nenhum dispositivo reinicia automaticamente**.
-* Verifique: os toasts e a janela aparecem (veja [Notificações](Notificacoes)); as exceções funcionam (apresentações, reuniões); a identidade visual está correta; os usuários entendem o texto.
-* Ajuste mensagens, sequência de adiamento e janelas de manutenção antes de impor.
+Atribua o NotificationOnly a um grupo piloto com pessoas de áreas diferentes. Nenhum computador reinicia sozinho nesta etapa. Observe as perguntas à central de serviços e os eventos 1202 (o lembrete não pôde ser mostrado) e 1204 (lembrete ignorado).
 
-## Fase 3: imposição piloto
+### 3. Reiniciar
 
-* Atribua Balanced (ou o perfil de sua escolha) a um **grupo pequeno** de usuários que concordaram com o piloto. Isso habilita as três chaves.
-* Verifique durante pelo menos um ciclo completo (até o prazo), pelo menos: eventos 1501 (contagem iniciada), 1600 (reinicialização solicitada), 1601 (confirmada) e 1602 (falha); ausência de 1603 (proteção contra loop); suporte sem chamados de perda de dados.
-* Observe também o evento 1202 (falha de notificação) e o 1204 (notificação ignorada).
-* Para dados não salvos: o modo Mandatory/Graceful solicita fechar aplicativos; apenas `ForceAppsAfterCountdown` os força. Evite esse último em fases iniciais.
+Três configurações juntas permitem reinicializações automáticas: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0` ([Modos de reinicialização](Modos-de-Reinicializacao)). Os perfis Relaxed, Balanced, Strict, Critical e SharedDevices as contêm. Comece com um grupo pequeno e espere um ciclo inteiro: sete dias com o Balanced. Depois olhe os eventos:
 
-## Fase 4: expansão em anéis
-
-1. Amplie para grupos maiores, mantendo um período de observação entre os anéis.
-2. Use perfis diferentes por população (por exemplo Relaxed para quem precisa de mais folga, Strict ou Critical para sistemas com requisitos mais rigorosos).
-3. Mantenha os dispositivos compartilhados em um grupo com o perfil SharedDevices.
-4. Automatize a observação com Remediations de saúde e, se usar, Conformidade personalizada.
-
-## Marcha à ré
-
-| Necessidade | Ação | Efeito |
-|---|---|---|
-| Parar a imposição imediatamente | Defina `Enabled = 0` (política "Habilitar Reboot Manager" desabilitada) | O produto fica desativado: uma contagem em andamento é cancelada, nenhum agente é iniciado e nada é exibido nem reiniciado. |
-| Voltar ao modo seguro | Remova a política ou defina `AuditMode = 1` | Volta a auditoria. Notificações e reinicializações param. |
-| Voltar a só avisar | `ManagementMode = 1` ou `MandatoryRestart = 0` | Os lembretes continuam; nenhum reinício automático. |
-| Remover o produto | Desinstalação do app Win32 | Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao). A política não é removida. |
-
-A mudança da política é percebida pelo serviço em poucos segundos; um pedido de reinicialização automática ainda não enviado é cancelado se a política não permitir mais (evento 1502).
-
-## Comunicação com os usuários
-
-* Avise os usuários antes da fase 2: o que é o aviso, de onde vem, o que fazer, quem contatar. Use `SupportUrl`, `SupportEmail` ou `SupportPhone` ([Identidade visual](Identidade-Visual)).
-* Explique que **fechar a janela não adia**, e que o botão *Reiniciar agora* (com confirmação) é a forma de escolher o momento.
-* Informe que o desligamento com Fast Startup pode não ser aceito como reinicialização ([Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup)).
-
-## O que acompanhar continuamente
-
-| Indicador | Fonte |
+| Evento | Significado |
 |---|---|
-| Dispositivos em `Overdue` | `Compliance` no status; correção de dispositivos vencidos. |
-| Políticas inválidas | `PolicyValid`; evento 1101. |
-| Falhas de reinicialização | Eventos 1602 e 1603. |
-| Falhas de notificação | Evento 1202. |
-| Boot inconclusivo (reinicialização automática suspensa) | Evento 1900. |
-| Serviço parado | Correção de saúde. |
+| 1600, depois 1601 | Pedida e confirmada. É o que você quer ver |
+| 1602 | O Windows não reiniciou, muitas vezes por causa de um aplicativo com trabalho não salvo |
+| 1603 | Várias reinicializações em pouco tempo: as automáticas ficam bloqueadas por 24 horas. Procure a causa |
+| 1101 | A política é inválida. Nada é reiniciado até ela ser corrigida |
 
-Veja [IDs de evento](IDs-de-Evento) e [Solução de problemas](Solucao-de-Problemas).
+### 4. Todos os computadores
 
-## Veja também
+Aumente os grupos, com alguns dias entre um e outro. Mantenha a correção de saúde ligada: ela mostra onde o serviço não está rodando.
 
-* [Perfis de referência](Perfis-de-Referencia)
-* [Limitações conhecidas](Limitacoes-Conhecidas)
-* [Perguntas frequentes](Perguntas-Frequentes)
+## Avise as pessoas antes
+
+Envie uma mensagem antes da etapa 2. Um texto para começar, com os valores do Balanced:
+
+> **O seu computador vai lembrar você de reiniciar**
+>
+> O Windows precisa ser reiniciado de tempos em tempos, para concluir atualizações e continuar funcionando bem. A partir de *data*, o seu computador vai lembrar você quando a última reinicialização tiver mais de cinco dias.
+>
+> * Você escolhe o momento: *Reiniciar agora*, *Agendar* ou *Adiar*. Fechar o lembrete não adia.
+> * Depois de sete dias o computador reinicia sozinho. Antes disso aparece uma contagem de 15 minutos. Salve o seu trabalho quando ela aparecer.
+> * Use *Reiniciar*, não *Desligar*: depois de *Desligar*, o Windows muitas vezes só continua de onde estava.
+>
+> Dúvidas? *Central de serviços, telefone, endereço*
+
+Deixe de fora o segundo ponto durante a etapa 2. Ponha o contato também na política (`SupportUrl`, `SupportEmail`, `SupportPhone`), para que cada lembrete o mostre ([Identidade visual](Identidade-Visual)).
+
+## Parar ou voltar
+
+| Você quer | Defina | Efeito |
+|---|---|---|
+| Sem reinicializações automáticas, mas com lembretes | `ManagementMode = 1` | Uma contagem em andamento é cancelada |
+| Só observar | `AuditMode = 1`, ou remova a política | Os lembretes também param |
+| Tudo desligado | `Enabled = 0` | Nada é mostrado, contado ou reiniciado |
+| Remover o produto | [Atualização e desinstalação](Atualizacao-e-Desinstalacao) | |
+
+O serviço reage em segundos depois que o computador recebe a política; quanto isso demora depende do Intune ou da Política de Grupo. Só uma reinicialização que o Windows já aceitou não pode mais ser parada.
+
+## Depois do piloto
+
+| Você vê | Mude |
+|---|---|
+| As pessoas adiam até o fim | Uma lista menor de adiamentos ([Estratégias de adiamento](Estrategias-de-Adiamento)) |
+| Reinicializações em má hora | Uma janela de manutenção ou horário ativo ([Janelas de manutenção](Janelas-de-Manutencao)) |
+| A contagem surpreende quem volta de férias | `OverdueBehavior` e as carências ([Prazos e contagem final](Prazos-e-Contagem-Final)) |
+| Os lembretes não são notados | `NotificationMode` e `NotificationPriority` ([Notificações](Notificacoes)) |

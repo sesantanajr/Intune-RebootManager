@@ -35,14 +35,19 @@ Rows 4 to 6 only apply when all three keys of the interlock are set. The effecti
 
 | Value | Name | How the restart is requested |
 |---|---|---|
-| 0 | Graceful | `InitiateShutdownW` with restart; asks applications to close and lets them object. A single attempt per cycle. |
+| 0 | Graceful | As the signed-in user: Windows asks the applications to close and lets them object because of unsaved work. A single attempt per cycle. |
 | 1 (default) | Mandatory | Same request. If the device does not restart within 10 minutes, a new countdown follows after `RestartRetryCooldownMinutes`, up to `RestartRetryLimit` retries (default 3). |
-| 2 | ForceAppsAfterCountdown | Adds `SHUTDOWN_FORCE_OTHERS`, so applications are closed even with unsaved work. Choose it explicitly and keep the countdown at 10 minutes or longer; the validator warns about a shorter countdown. |
+| 2 | ForceAppsAfterCountdown | As the service, with the flags that close all applications, even with unsaved work. Choose it explicitly and keep the countdown at 10 minutes or longer; the validator warns about a shorter countdown. |
+
+With Graceful and Mandatory, an application with unsaved work can hold the restart. Windows then shows its own screen, *This app is preventing you from restarting*, and the person decides there. Only ForceAppsAfterCountdown guarantees the restart, at the price of the unsaved work.
 
 Common to all behaviors:
 
 * The restart is requested with `InitiateShutdownW`, grace period 0, because the countdown already ran in the user interface.
-* `SHUTDOWN_INSTALL_UPDATES` is added when `CoordinateRestartRequests` is on and Windows reports pending updates (retried without it if Windows rejects the flag). See [Windows Update integration](Windows-Update-Integration).
+* **Who asks matters.** Windows refuses a request of a service that does not force applications while a user is signed in (error 1191). The service therefore asks with the token of the signed-in user. If Windows still refuses, for example because several users are signed in, the service asks with `InitiateSystemShutdownExW`, which has no such check.
+* `ReopenAppsAfterRestart` (default 1) lets Windows open the applications again that support it, after the user signs in.
+* `SHUTDOWN_INSTALL_UPDATES` is added when `CoordinateRestartRequests` is on and Windows reports pending updates. If Windows rejects the options (error 87), the request is repeated without them. See [Windows Update integration](Windows-Update-Integration).
+* Every call and the answer of Windows is in the service log and in events 1600 and 1602.
 * If Windows is already shutting down, no additional restart is sent (event 1604).
 * The restart is confirmed only by a new kernel boot. See [Deadlines and final countdown](Deadlines-and-Final-Countdown) for failure handling and reboot-loop protection.
 * `AbortSystemShutdown` is never called. Restarts started by Windows Update, Intune or Configuration Manager are never cancelled.
@@ -58,10 +63,10 @@ For an automatic restart the service re-reads the policy and asks the engine to 
 | Reminders shown | No | Yes | Yes |
 | Snooze | No | Yes, per strategy | Yes, per strategy |
 | Restart now | Not offered | Yes | Yes |
-| Schedule | Not offered | Yes, if `AllowUserScheduledRestart = 1` | Yes, if `AllowUserScheduledRestart = 1` |
+| Schedule, and cancel the schedule | Not offered | Yes, if `AllowUserScheduledRestart = 1` | Yes, if `AllowUserScheduledRestart = 1` |
 | Final countdown and automatic restart at the deadline | Never | Never (a restart the user schedules does run its countdown) | Yes |
 
-The confirmation prompt before Restart now is controlled by `ConfirmRestartNow` (default 1). The text reminds users to save their work and that open apps will be asked to close.
+`ConfirmRestartNow` (default 1) asks before Restart now, and reminds users to save their work and that open apps will be asked to close. When other people are signed in to the same computer, the question is always asked and says that their sessions end too. A restart that the user asks for never forces applications to close.
 
 ## Safety summary
 

@@ -2,114 +2,123 @@
 
 Português (Brasil): [Perguntas frequentes](Perguntas-Frequentes)
 
-Short answers to the questions administrators ask most, each with a pointer to the page that explains it. The answers describe what the product does today; where Microsoft behavior is undocumented, the answer says so.
+Short answers to the questions that administrators ask most, each with a link to the page that explains it.
 
 ## General
 
-**Does installing the product restart devices?**
-No. Without policy it only audits. An automatic restart needs `ManagementMode = 2` (Enforce), `MandatoryRestart = 1` and `AuditMode = 0` together ([Restart modes](Restart-Modes)).
+**Does installing the product restart computers?**
+No. Without a policy it only observes. An automatic restart needs `ManagementMode = 2` (Enforce), `MandatoryRestart = 1` and `AuditMode = 0` together ([Restart modes](Restart-Modes)).
 
-**Does it need internet access?**
-No. It has no telemetry and downloads nothing. Only optional remote branding images are fetched, from hosts you list ([Privacy](Privacy), [Branding](Branding)).
+**Where do I download it?**
+On the [Download](Download) page: one `.intunewin` for all computers and one zip with the ADMX/ADML and the Intune scripts.
 
-**Which Windows versions are supported?**
-Windows 10 22H2 and Windows 11. Windows Server, LTSC 2019 or older and ARM64 are untested ([Requirements](Requirements), [Known limitations](Known-Limitations)).
+**Which versions of Windows are supported?**
+Windows 10 from version 1809 (also LTSC 2019 and 2021) and Windows 11 on x64, and Windows 11 on ARM64. The installer checks this. Windows Server is not a target, although the automatic tests also run there ([Requirements](Requirements)).
 
-**Is a .NET runtime required on the endpoints?**
-No. The binaries are self-contained, which makes the package about 183 MB for win-x64 (measured on the 1.0.0 package; 78 MB as a zip) ([Building from source](Building-from-Source)).
+**Do the computers need a runtime?**
+No. The programs run on the .NET Framework 4.7.2 or later, which is part of these versions of Windows and is updated by Windows Update.
 
-**Where are the binaries?**
-Download the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest): one `.intunewin` (`x64-Intel-AMD` for almost every PC, `ARM64` for Arm devices) and `Intune-RebootManager-<version>-Intune-files.zip` with the ADMX/ADML and the Intune scripts. Follow the [Deployment guide with screenshots](Intune-Deployment-Step-by-Step). You can also build the package yourself ([Building from source](Building-from-Source)).
+**How big is it?**
+2 MB installed, 1 MB to download. Version 1.0 needed 182 MB, because it brought its own copy of .NET.
+
+**Is it written in Rust?**
+No, in C#. A rewrite was considered for version 2.0: the reasons are in [ADR 0001](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0001-runtime.md).
+
+**Does it need internet access? Does it send data?**
+No and no. There is no telemetry and nothing is downloaded. Only optional branding images are fetched, from hosts that you list ([Privacy](Privacy), [Branding](Branding)).
 
 **Is it supported by Microsoft?**
-No. It is an independent open-source project (MIT) for the Jornada 365 community, not affiliated with Microsoft.
+No. It is an independent open-source project (MIT License) for the Jornada 365 community.
 
 ## Deployment
 
 **Which Intune features are used?**
-A Win32 app for installation, ADMX import for policy, and optionally Remediations and Custom Compliance ([Intune Win32 app](Intune-Win32-App), [Intune ADMX import](Intune-ADMX-Import), [Intune Remediations](Intune-Remediations), [Intune Custom Compliance](Intune-Custom-Compliance)).
+A Win32 app and an ADMX import; optionally Remediations and custom compliance ([Intune deployment step by step](Intune-Deployment-Step-by-Step)).
 
-**Can I use Group Policy instead?**
-Yes. Copy the ADMX and both ADML folders to the Central Store ([Group Policy deployment](Group-Policy-Deployment)).
+**Can I use Group Policy or another tool?**
+Yes. The policies work with Group Policy ([Group Policy deployment](Group-Policy-Deployment)), and `Install.ps1` runs with any tool that starts it as SYSTEM or administrator ([Scripts reference](Scripts-Reference)).
 
-**Why are the Intune settings in English only?**
-Intune's ADMX import accepts only the en-US ADML. The user interface of the product is still localized ([Intune ADMX import](Intune-ADMX-Import)).
+**Why are the settings in English in Intune?**
+Its ADMX import accepts only English texts. The reminders are still shown in the language of the user, English or Portuguese ([Intune ADMX import](Intune-ADMX-Import)).
 
-**Can I use the example `.reg` or JSON files in production?**
-No. They are documentation and lab aids, not Intune import files ([Reference profiles](Reference-Profiles)).
+**Intune and Group Policy set the same value. Who wins?**
+Avoid it. The product reads one registry key and cannot know who wrote it.
 
-**Are the scripts signed?**
-No. Code signing, if you need it, is done by your organization with its own certificate ([Security model](Security-Model)).
+**Are the programs and scripts signed?**
+No. You can verify where they come from ([Download](Download#verify-the-download)), and sign your own build with your certificate ([Building from source](Building-from-Source)).
 
-**Do Remediations need special licensing?**
-Microsoft documents Windows Enterprise E3/E5, Education A3/A5 or Windows VDA licensing for Intune Remediations. Check Microsoft's current documentation ([Intune Remediations](Intune-Remediations)).
+**Do Remediations need a license?**
+Yes: Microsoft requires Windows Enterprise E3/E5, Education A3/A5 or Windows VDA for Remediations. They are optional ([Intune Remediations](Intune-Remediations)).
+
+**How do I upgrade from version 1.0? Do I have to import the policies again?**
+Add version 2.0.0 as an app that supersedes version 1.0.0, without uninstalling it. The policies can stay as they are ([What is new](What-Is-New), [Upgrade and uninstall](Upgrade-and-Uninstall)).
 
 ## Behavior
 
-**How is uptime measured?**
-From the last valid boot with a monotonic clock. Changing the clock or time zone never moves a deadline. Sleep counts as uptime by default (`UptimeCalculation = 0`) ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
-
-**What about Fast Startup?**
-"Shut down" with Fast Startup keeps the same kernel session, so by default it does not reset the cycle. The product never disables Fast Startup. You can accept those boots with `AcceptHybridShutdown` or `BootValidationMode = 2`, knowing that updates may then not be applied ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
+**How is the time measured?**
+From the last restart that counts, with a clock that does not depend on the date and time of the computer. Changing the clock or the time zone never moves a deadline. Sleep counts by default (`UptimeCalculation = 0`).
 
 **What counts as a restart?**
-Any new kernel session: a restart, a full shutdown (when `AcceptFullShutdown = 1`, default), a crash or power loss. A restart by Windows Update, Intune or Configuration Manager counts too.
+Everything that starts Windows anew: a restart, a full shutdown (`AcceptFullShutdown = 1`, default), a crash or a power failure. A restart by Windows Update, Intune or Configuration Manager counts too. Sleep, hibernation, signing out and locking do not ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
 
-**Can users postpone forever?**
-No. Snoozes are limited in number and duration and never go beyond the start of the final countdown. The absolute deadline always applies ([Snooze strategies](Snooze-Strategies)).
+**And Fast Startup?**
+*Shut down* with Fast Startup keeps Windows itself in memory, so by default it does not count. The product never disables Fast Startup. With `AcceptHybridShutdown = 1` these starts count, although updates may then not be finished.
 
-**What does the default Balanced timeline look like?**
-First reminder at 120 hours of uptime, deadline at 168 hours, five snoozes (8 h, 4 h, 2 h, 1 h, 30 min), a 15 minute countdown. A user who postpones every time reaches the countdown at about 135.5 hours ([How the restart cycle works](How-the-Restart-Cycle-Works)).
+**Can users postpone for ever?**
+No. By default they can postpone five times, for 8 h, 4 h, 2 h, 1 h and 30 min, and never past the deadline. Closing the window is not a postponement: the reminder comes back ([Snooze strategies](Snooze-Strategies)).
 
-**Is there a way to stop restarts quickly?**
-Set `AuditMode = 1` or `Enabled = 0` in the policy. The service applies it within seconds ([Rollout strategy](Rollout-Strategy)).
-
-**What happens if the policy is invalid?**
-The service keeps the last-known-good policy for display, reports `PolicyValid = 0` and does not restart automatically until the policy is fixed ([Troubleshooting](Troubleshooting)).
-
-**Does it cancel Windows Update restarts?**
-No. It never cancels restarts started by Windows Update, Intune or Configuration Manager, and never calls `AbortSystemShutdown` ([Windows Update integration](Windows-Update-Integration)).
-
-**Do the Remediations restart the device?**
-Never. The compliance remediation only asks the service to evaluate now ([Intune Remediations](Intune-Remediations)).
+**What does a normal cycle look like?**
+With the default values: first reminder after 120 hours, deadline after 168 hours, countdown of 15 minutes. Somebody who postpones every time reaches the countdown after about 135.5 hours ([How the restart cycle works](How-the-Restart-Cycle-Works)).
 
 **What if nobody is signed in at the deadline?**
-By default (`NoUserBehavior = 0`) the device restarts without a countdown. Set `NoUserBehavior = 1` to wait for a user ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
+By default the computer restarts without a countdown. `NoUserBehavior = 1` waits for a user ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
 
-**Will it restart during a meeting or presentation?**
-Presentations and meetings (a heuristic based on known meeting apps using the microphone) defer the automatic restart within a per-cycle budget of 120 minutes by default. Reminders are held below the Critical stage ([Exceptions and deferrals](Exceptions-and-Deferrals)).
+**What if several people are signed in?**
+Everybody gets the reminders and sees the countdown. At its end the computer restarts for all of them ([Shared and multi-user devices](Shared-and-Multi-User-Devices)).
 
-**Can I restrict restarts to a night window?**
-Yes, with a maintenance window; the absolute deadline can override it unless `DeadlinePrecedence = 1` ([Maintenance windows](Maintenance-Windows)).
+**What if somebody has unsaved work?**
+Apps may ask about it, and Windows waits. An app that does not answer can hold the restart; the service then tries again. Only `RestartBehavior = 2` closes apps by force, and unsaved work is lost then ([Restart modes](Restart-Modes)).
 
-**Does it work on shared computers?**
-There is one cycle per device and all sessions can be notified; the SharedDevices profile adds a night window ([Shared and multi-user devices](Shared-and-Multi-User-Devices)).
+**Does it restart during a meeting or a presentation?**
+Presentations and meetings (recognized by a known meeting app that uses the microphone) hold the restart, by default for up to 120 minutes in each cycle ([Exceptions and deferrals](Exceptions-and-Deferrals)).
 
-**Can I change the texts and logo?**
-Yes: company name, colors, logo, banner, icon, message texts with 15 variables and support contacts ([Branding](Branding), [Message variables](Message-Variables)).
+**Can restarts be limited to the night?**
+Yes, with a maintenance window. By default the deadline is stronger than the window; `DeadlinePrecedence = 1` changes that ([Maintenance windows](Maintenance-Windows)).
+
+**Does it cancel restarts of Windows Update?**
+No. It never cancels a restart of Windows Update, Intune or Configuration Manager ([Windows Update integration](Windows-Update-Integration)).
+
+**What happens when the policy is invalid?**
+The last valid policy stays in use for the display, `PolicyValid` is 0, and nothing restarts automatically until the policy is corrected ([Troubleshooting](Troubleshooting)).
+
+**How do I stop everything quickly?**
+Set `AuditMode = 1` or `Enabled = 0`. The service applies it within seconds after the device has received the policy, and stops a countdown that is running ([Rollout strategy](Rollout-Strategy)).
+
+**Can I change the texts, the colors and the logo?**
+Yes: names, colors, logo, banner, icon, texts with 15 variables, and support contacts ([Branding](Branding), [Message variables](Message-Variables)).
 
 **Is it accessible?**
-The window supports keyboard navigation, screen readers, high contrast and per-monitor DPI ([Accessibility](Accessibility)).
+The window supports the keyboard, screen readers, high contrast, light and dark theme and different screen scales ([Accessibility](Accessibility)).
 
 ## Operations
 
+**How do I see the state of a computer?**
+`Get-Status.ps1`, `RebootManager.Diagnostics.exe status`, or the status key in the registry ([Status and reporting](Status-and-Reporting)).
+
+**Why did a computer not restart?**
+`RebootManager.Diagnostics.exe status` says it in words, on the line *Automatic restart*. The events 1600 and 1602 say what Windows answered ([Troubleshooting](Troubleshooting)).
+
 **Where are the logs?**
-`J365-RebootManager-*.log` in the Intune Management Extension logs folder, or the product `Logs` folder, plus the Application log source `Jornada365-RebootManager` ([Logs](Logs), [Event IDs](Event-IDs)).
+`J365-RebootManager-*.log` next to the logs of Intune, or in the `Logs` folder of the product, and the Application event log ([Logs](Logs), [Event IDs](Event-IDs)).
 
-**How do I see the state of a device?**
-`Get-Status.ps1`, `RebootManager.Diagnostics.exe status`, or the status registry key ([Status and reporting](Status-and-Reporting)).
+**How do I test a configuration without risk?**
+With `simulate` and `preview` of the diagnostics tool: neither of them can restart anything ([Testing and simulation](Testing-and-Simulation)).
 
-**How do I test a profile without risk?**
-Use `RebootManager.Diagnostics.exe simulate` and `preview` ([Testing and simulation](Testing-and-Simulation)).
+**How do I collect data for support?**
+With `Export-Diagnostics.ps1`. It replaces names of computers and users by default ([Exporting diagnostics](Exporting-Diagnostics)).
 
-**How do I collect diagnostics for support?**
-`Export-Diagnostics.ps1`, which anonymizes names by default ([Exporting diagnostics](Exporting-Diagnostics)).
+**Can a user get around it?**
+A standard user cannot. A local administrator can stop the service or change the registry: the product is not tamper-proof against administrators, but Remediations and custom compliance show it ([Security model](Security-Model)).
 
-**How do I upgrade or remove it?**
-Install the new package over the old one; uninstall with `Uninstall.ps1`. Policy values are never removed by the product ([Upgrade and uninstall](Upgrade-and-Uninstall)).
-
-**Can an administrator disable it?**
-Yes. A local administrator can stop the service or edit the registry; the product is not tamper-proof against administrators ([Security model](Security-Model)).
-
-**How do I report a vulnerability or a bug?**
-Vulnerabilities privately through GitHub Security Advisories; bugs as repository issues ([Security model](Security-Model)).
+**How do I report a bug or a vulnerability?**
+Bugs as an [issue](https://github.com/sesantanajr/Intune-RebootManager/issues), vulnerabilities privately through [GitHub Security Advisories](https://github.com/sesantanajr/Intune-RebootManager/security/policy).

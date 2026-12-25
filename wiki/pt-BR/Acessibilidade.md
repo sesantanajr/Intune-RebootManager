@@ -2,7 +2,7 @@
 
 English: [Accessibility](Accessibility)
 
-A janela de lembrete foi projetada para uso apenas com teclado, leitores de tela, alto contraste, temas claro e escuro, escala de DPI por monitor e vários monitores. Esta página lista o que o código implementa. Ela **não** substitui um teste com os leitores de tela e os dispositivos da sua organização: o repositório não traz um relatório de teste de acessibilidade com tecnologias assistivas.
+A janela de lembrete foi projetada para uso apenas com teclado, leitores de tela, alto contraste, temas claro e escuro, escala de DPI por monitor e vários monitores. Esta página lista o que o código implementa. Ela **não** é uma declaração de conformidade e não substitui um teste com os leitores de tela e os dispositivos da sua organização: nenhum teste com pessoas que usam tecnologias assistivas foi feito.
 
 ## Teclado
 
@@ -20,7 +20,8 @@ A janela de lembrete foi projetada para uso apenas com teclado, leitores de tela
 * O texto da contagem regressiva e o texto de resultado das ações ("Lembrete adiado.", "Reinicialização agendada.") são regiões vivas de leitura educada (`LiveSetting = Polite`).
 * A contagem regressiva é anunciada **uma vez por minuto**, em minutos inteiros, e não a cada segundo, para não interromper o usuário.
 * A barra de progresso recebe o nome "Tempo desde a última reinicialização: N%".
-* O botão *Reiniciar agora* tem texto de ajuda com o aviso "Salve seu trabalho antes. Os aplicativos abertos serão solicitados a fechar."
+* O botão *Reiniciar agora* tem texto de ajuda com o aviso sobre trabalho não salvo e, se for o caso, sobre outras pessoas conectadas.
+* Botões e textos que não se aplicam no momento não são anunciados (Windows 10 versão 1903 e posteriores).
 * A janela tem identificador de automação (`ReminderWindow`), útil em testes de UI.
 
 ## Alto contraste
@@ -40,6 +41,7 @@ Segundo a descrição da política *Configurar as Cores de Status*, os estágios
 * O aplicativo declara `PerMonitorV2` (com `PerMonitor` como alternativa), então o texto e as imagens permanecem nítidos ao mover a janela entre monitores com escalas diferentes.
 * A janela aparece no monitor onde está o ponteiro do mouse, na posição definida por `DialogPosition` (`0` Center, `1` BottomRight, `2` TopRight).
 * O texto usa a fonte Segoe UI (Segoe UI Variable quando disponível).
+* Em uma tela pequena ou com texto grande, o texto rola e os botões continuam visíveis.
 
 ## Contagem final e permanência da janela
 
@@ -59,7 +61,7 @@ O toast usa o cenário *lembrete* quando `NotificationPriority` é High ou Urgen
 
 ## Recomendações para administradores
 
-* Use contraste alto entre logotipo, banner e fundo e prefira imagens com texto alternativo coerente no nome da empresa (`CompanyName`).
+* Use contraste alto entre logotipo, banner e fundo e preencha o nome da empresa (`CompanyName`): um leitor de tela não lê o texto dentro de uma imagem.
 * Evite mensagens longas: o texto da janela quebra linha, mas leitores de tela leem o conteúdo inteiro.
 * Valide a experiência com o modo de pré-visualização em temas claro e escuro, alto contraste e escalas de 100%, 150% e 200%: `RebootManager.Diagnostics.exe preview --stage Critical --theme Dark`. Veja [CLI de diagnóstico](CLI-de-Diagnostico).
 * Mantenha `ConfirmRestartNow` habilitada: ela evita reinicializações acidentais por teclado.

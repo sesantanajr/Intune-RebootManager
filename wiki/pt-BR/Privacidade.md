@@ -2,81 +2,50 @@
 
 English: [Privacy](Privacy)
 
-O Reboot Manager foi projetado para coletar o mínimo necessário para decidir **quando avisar e quando reiniciar**, e para guardar tudo **localmente**. Esta página descreve quais dados o produto lê e grava, onde ficam, quem consegue lê-los, por quanto tempo permanecem e o que **nunca** é coletado. O produto não tem telemetria e não envia dados para a internet nem para um serviço do projeto. A página descreve o comportamento do software; ela não é um parecer jurídico nem substitui a avaliação da sua organização (por exemplo, para a LGPD ou o RGPD).
+O produto trabalha no computador e não envia nada para fora: sem telemetria, sem conta, sem serviço do projeto. Esta página lista o que ele lê e guarda, para os seus registros (por exemplo, da LGPD). Ela descreve o software; não é um parecer jurídico.
 
-## Resumo
+## O que fica guardado no computador
 
-| Pergunta | Resposta |
-|---|---|
-| O produto envia dados para fora do dispositivo? | **Não.** Sem telemetria e sem painel central. O único tráfego de rede opcional é a leitura de imagens de identidade visual de um host permitido pelo administrador. |
-| Ele lê conteúdo de documentos, reuniões, janelas, áudio ou vídeo? | **Não.** |
-| Onde ficam os dados? | No próprio dispositivo: pasta de dados, registro, Log de Eventos do Windows. |
-| Quem lê os logs, o estado e os diagnósticos? | Administradores e SYSTEM, na pasta do produto. O status no registro herda as permissões padrão de `HKLM\SOFTWARE`. |
-| O diagnóstico exportado é anonimizado? | Por padrão, com limites. Veja [Exportando diagnósticos](Exportando-Diagnosticos). |
-
-## Dados que o produto grava
-
-| Dado | Onde | Conteúdo | Quem lê |
+| Dado | Onde | Quem pode ler | Por quanto tempo |
 |---|---|---|---|
-| Estado do ciclo | `C:\ProgramData\Jornada365\RebootManager\State` | Horários do último boot válido, contadores de adiamento, prazos, histórico curto de reinicializações (até 50 registros e 7 dias), identificador do ciclo e o nome do usuário da última ação | Administradores e SYSTEM |
-| Logs | `...\Logs` ou a pasta de logs do Intune Management Extension | Decisões, notificações exibidas, falhas, usuário e sessão envolvidos, nome do computador. Sem conteúdo | Administradores e SYSTEM na pasta do produto; a pasta do Intune mantém as permissões que já tinha |
-| Status | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` | Estado, estágio, uptime do ciclo, prazo, adiamentos, validade da política | Permissões padrão de `HKLM\SOFTWARE` |
-| Log de Eventos | Log Aplicativo, origem `Jornada365-RebootManager` | Os mesmos eventos principais dos logs | Conforme as permissões do log Aplicativo |
-| Cache de imagens | `...\Cache` | Cópias validadas de logotipo, banner e ícone | Usuários leem (para exibir a janela) |
-| Registro do toast (por usuário) | `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` | Nome de exibição e caminho do ícone | O próprio usuário |
-| Diagnósticos exportados | `...\Diagnostics` | Veja [Exportando diagnósticos](Exportando-Diagnosticos) | Administradores e SYSTEM |
+| O ciclo: horários da última reinicialização, adiamentos usados, prazos, reinicializações pedidas nos últimos 7 dias. Sem nomes | `C:\ProgramData\Jornada365\RebootManager\State` | Administradores | Até o produto ser removido |
+| Logs: decisões, lembretes e respostas, com os nomes do computador e da pessoa | Pasta dos logs do Intune ou `Logs` do produto ([Registros de log](Registros-de-Log)) | A pasta do produto: administradores. A pasta do Intune: conforme está configurada lá | 30 dias (`LogRetentionDays`) |
+| Eventos, também com esses nomes | Log Aplicativo do Windows | Como o log Aplicativo | Como o log Aplicativo |
+| Status: estado, tempo ligado, prazo, adiamentos. Sem nomes | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` | Todos os usuários | Gravado de novo a cada avaliação. `ComplianceReporting = 0` o remove |
+| As suas imagens | `…\RebootManager\Assets` e `Cache` | Todos os usuários | Até o produto ser removido (`Assets`: com `-RemoveAllData`) |
+| Nome e imagem das notificações | `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` de cada usuário | Esse usuário | Até o produto ser removido, para quem estiver conectado nesse momento |
+| Exportações para o suporte | `…\RebootManager\Diagnostics`, só quando você as cria ([Exportando diagnósticos](Exportando-Diagnosticos)) | Administradores | Até você apagar |
 
-O texto das notificações pode conter dados que **você** configurou, como o nome do usuário (`{UserName}`) e do computador (`{ComputerName}`); eles aparecem na tela do usuário, mas não são enviados a nenhum lugar. Veja [Variáveis de mensagem](Variaveis-de-Mensagem).
+O `Uninstall.ps1` mantém logs, exportações e imagens; `-RemoveAllData` remove também esses ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
 
-## Sinais de contexto lidos
+## O que é lido para decidir
 
-O produto lê apenas sinais binários (sim ou não) para decidir se segura a contagem. As políticas de exceção (apresentação, tela cheia, reunião, bateria e aplicativos críticos) definem se cada sinal **é usado** na decisão. O código do agente lê os sinais de apresentação, tela cheia e microfone a cada verificação, independentemente dessas políticas; não há política que desative a leitura em si.
-
-| Sinal | Como é obtido | O que é lido |
+| Leitura | Para quê | Só é lido se |
 |---|---|---|
-| Apresentação e tela cheia | `SHQueryUserNotificationState` (API do Windows) | Somente o estado, sem identificar aplicativo nem conteúdo. |
-| Reunião | Chave de consentimento do microfone do usuário (`HKCU\...\CapabilityAccessManager\ConsentStore\microphone`) | Verifica se um aplicativo de reunião conhecido (Teams, Zoom, Webex e semelhantes, pelo nome da entrada) está usando o microfone **agora**. **Não** lê áudio, vídeo, título de janela, participantes nem conteúdo. |
-| Bateria | `GetSystemPowerStatus` | Percentual e se está na bateria. |
-| Aplicativos críticos | Lista de nomes de processo em execução | Somente é comparada com a lista que você configura; apenas o nome que casar é citado no motivo de deferimento. |
-| Sessões | Sessões de terminal do Windows | Nome do usuário, sessão, se é console ou remota, se está bloqueada. |
-| Reinicialização pendente | API do Windows Update e chaves do registro | Se há reinicialização pendente. |
-| Eventos de boot | Logs Sistema (6005, 6006, 6008, 1074, 27, 41) | Horários e tipo de desligamento, para classificar o boot. |
+| Registros do log do Sistema sobre partidas e paradas do Windows | Saber se foi uma reinicialização de verdade ([Detecção de boot](Deteccao-de-Boot-e-Fast-Startup)) | Sempre |
+| Quem está conectado, no local ou a distância, e se a tela está bloqueada | Mostrar lembretes e escolher o momento | Sempre |
+| Se o Windows espera uma reinicialização | O aviso no lembrete e o prazo menor | `DetectPendingRestart` (ligado) |
+| Se há uma apresentação ou um aplicativo em tela cheia. Não qual | Esperar | `DeferDuringPresentation` (ligado) ou `DeferDuringFullScreen` (desligado) |
+| Se o Teams, o Zoom ou o Webex está usando o microfone, na lista que o Windows mantém para as configurações de privacidade | Esperar durante uma reunião | `DeferDuringMeetings` (ligado) |
+| Bateria | Esperar | Sempre; só conta se a política disser |
+| Nomes dos programas em execução, comparados com a sua lista | Esperar por aplicativos críticos | `DeferDuringCriticalApps` (desligado) |
 
-## O que nunca é coletado
+## O que nunca é lido
 
-* Conteúdo de documentos, e-mails, mensagens, reuniões, tela ou teclado.
-* Áudio e vídeo (nem o microfone ou a câmera são abertos).
-* Títulos de janela e histórico de navegação.
-* Credenciais, tokens e senhas (o produto não as armazena).
-* Dados enviados a terceiros: **não há telemetria**.
+Documentos, e-mails, mensagens, títulos e conteúdo de janelas, tela, teclado, navegador, som, imagem, participantes ou assunto de uma reunião. O produto não guarda senhas, tokens nem chaves.
 
-## Retenção
+## Rede
 
-| Dado | Retenção |
-|---|---|
-| Logs em arquivo | Rotação em `MaxLogSizeMB` (padrão 5 MB); arquivos rotacionados são apagados após `LogRetentionDays` (padrão 30). |
-| Histórico de reinicializações no estado | Até 50 registros e 7 dias. |
-| Status no registro | Substituído a cada avaliação; apagado se `ComplianceReporting` for desabilitada ou o produto, desinstalado. |
-| Log de Eventos | Segue a política de tamanho e retenção do log Aplicativo do Windows. |
-| ZIPs de diagnóstico | Ficam até alguém os remover. |
-| Desinstalação | `Uninstall.ps1` remove estado, cache e a chave do produto; `-RemoveAllData` remove também logs, diagnósticos e a origem de eventos. A chave `HKCU` do toast não é removida pelo script. |
+Nenhuma é necessária. Duas coisas podem usá-la, e só se você configurar:
 
-Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao) e [Registros de log](Registros-de-Log).
+* Imagens de um endereço seu: `https`, só de hosts que você listar, desligado por padrão ([Identidade visual](Identidade-Visual)).
+* O link de suporte: abre no navegador ou no programa de e-mail quando a pessoa clica nele.
 
-## Anonimização dos diagnósticos
+O Intune guarda o que as suas correções e scripts de conformidade devolvem: o estado, o tempo ligado e versões, sem nomes ([Intune: Correções](Intune-Correcoes), [Conformidade personalizada](Intune-Conformidade-Personalizada)).
 
-O `Export-Diagnostics.ps1` substitui por padrão e-mails (`<email>`), endereços IPv4 (`<ipv4>`), SIDs de usuário (`<user-sid>`), nome do computador (`<computer>`), domínio (`<domain>`) e nomes de usuário (`<user>`), com limites descritos em [Exportando diagnósticos](Exportando-Diagnosticos). Trate o ZIP como confidencial e revise antes de enviar.
+## A sua parte
 
-## Recomendações para quem implanta
-
-* Informe os usuários sobre o produto e o que ele faz (veja a sugestão de comunicação em [Estratégia de implantação](Estrategia-de-Implantacao)).
-* Use `SupportEmail`, `SupportPhone` e `SupportUrl` corporativos, sem dados pessoais de pessoas.
-* Evite colocar dados pessoais em mensagens personalizadas.
-* Se a sua organização não aceitar a leitura da chave de consentimento do microfone, avalie isso antes da implantação: o repositório não oferece uma política que desative essa leitura (`DeferDuringMeetings` apenas deixa de usar o resultado).
-* Se registrar o produto em inventário de tratamento de dados, descreva o que está nesta página e em [Modelo de segurança](Modelo-de-Seguranca).
-
-## Veja também
-
-* [Modelo de segurança](Modelo-de-Seguranca)
-* [Status e relatórios](Status-e-Relatorios)
-* [Limitações conhecidas](Limitacoes-Conhecidas)
+* Avise as pessoas sobre os lembretes antes que o primeiro apareça ([Estratégia de implantação](Estrategia-de-Implantacao) traz um texto).
+* Use contatos da central de serviços em `SupportPhone` e `SupportEmail`, não os de uma pessoa.
+* Leia uma exportação antes de entregá-la. Textos da sua própria política não são anonimizados.
+* Se a sua organização não quer que a lista do microfone seja lida, defina `DeferDuringMeetings = 0`.

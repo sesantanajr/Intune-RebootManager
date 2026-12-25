@@ -7,139 +7,186 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <a href="https://github.com/sesantanajr/Intune-RebootManager/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/sesantanajr/Intune-RebootManager"></a>
   <a href="https://github.com/sesantanajr/Intune-RebootManager/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/sesantanajr/Intune-RebootManager/total"></a>
+  <a href="https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Windows 10 1809 or later and Windows 11, x64 and ARM64" src="https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011%20%7C%20x64%20%7C%20ARM64-0078D4">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
 # Intune Reboot Manager
 
-Enterprise Windows reboot management solution with progressive snooze, customizable notifications, corporate branding,
-mandatory restart enforcement, and centralized ADMX/ADML policies for Microsoft Intune and Group Policy.
+Computers that are never restarted keep pending updates, old drivers and memory leaks. Reboot Manager tells people when their
+computer needs a restart, lets them postpone it within limits that you set and, only if you enable it, restarts the computer at a
+deadline after a visible countdown. Everything is managed with Microsoft Intune or Group Policy.
 
-Devices that are never restarted keep pending updates, drivers and memory leaks. Reboot Manager tells users when their computer
-needs a restart, lets them postpone within limits you define and, only if you enable it, restarts the device at a deadline after
-a visible countdown.
+## Download
+
+**Version 2.0.0** · [all releases](https://github.com/sesantanajr/Intune-RebootManager/releases) · [what is new](CHANGELOG.md)
+
+| File | What it is |
+|---|---|
+| **[Intune-RebootManager-2.0.0.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0.intunewin)** | The app for Intune (Win32). One file for x64 and ARM64 |
+| **[Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip)** | ADMX/ADML templates, detection script, custom compliance and remediations |
+| [Intune-RebootManager-2.0.0-Package.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Package.zip) | The same app as plain files: Configuration Manager, Group Policy, manual installation |
+| [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/SHA256SUMS.txt) | Checksums ([how to verify](#verify-the-download)) |
+
+For Intune you need the first two files. Next: the **[step-by-step deployment guide](docs/en-US/DEPLOYMENT-GUIDE.md)** or the
+[quick start](#quick-start-with-intune) below.
+
+## What people see
+
+| Reminder | Final countdown |
+|---|---|
+| ![Reminder with the buttons Postpone, Schedule and Restart now](docs/images/ui/en-US-Warning-light.png) | ![Final countdown before the restart, dark theme](docs/images/ui/en-US-FinalCountdown-dark.png) |
+
+The pictures come from the application itself, with sample data. Colors, logo, names and texts are yours to change. English and
+Portuguese (Brazil) are built in.
 
 ## Highlights
 
-* **Clear cycle**: uptime is measured from the last valid boot with a monotonic clock; sleep, hibernation, sign-out and user
-  switching never reset it. Fast Startup shutdowns are handled explicitly and Fast Startup is never disabled.
-* **Progressive snooze**: 8 h, 4 h, 2 h, 1 h, 30 min by default; fixed, deadline-only, no-snooze and audit strategies. Snoozes
-  never go beyond the deadline.
-* **Safe by default**: a fresh install only audits. An automatic restart needs three explicit settings (Enforce,
-  MandatoryRestart and audit off). An invalid policy never restarts a device.
-* **Respectful**: presentations, full-screen apps, meetings (heuristic), RDP, battery, critical apps and locked sessions can hold
-  the countdown within a budget you set; maintenance windows, active hours and weekends are respected.
-* **Your brand**: company and app names, colors, logo, banner, icon, messages with 15 variables, support links. English and
-  Portuguese (Brazil) built in.
-* **Native experience**: Windows toasts plus an accessible window (keyboard, screen readers, high contrast, light and dark,
-  Per-Monitor DPI, multi-monitor) and a notification area icon. Closing a window never grants a snooze.
-* **Managed centrally**: 101 ADMX policies (en-US and pt-BR ADML), Intune Win32 app scripts, Remediations and Custom Compliance.
-* **Observable**: CMTrace logs in the Intune Management Extension folder, Application Event Log, local status for reporting and
-  anonymized diagnostics.
+* **Clear rules.** The time counts from the last real restart. Sleep, hibernation, sign-out and shutdowns with Fast Startup do not
+  reset it, and changing the clock does not move a deadline.
+* **Reminders with an answer.** Notification, window and tray icon: postpone, choose a time, or restart now. Postponements get
+  shorter (8 h, 4 h, 2 h, 1 h, 30 min by default) and never go past the deadline.
+* **Safe by default.** A new installation only observes. An automatic restart needs [three explicit settings](#safe-by-default).
+* **Respectful.** Presentations, full-screen apps, meetings, remote sessions, battery and critical apps can hold the countdown
+  within a budget. Maintenance windows, active hours and weekends are supported. Apps may ask about unsaved work, unless you
+  choose to force them.
+* **Light.** 2 MB, on the .NET Framework that is part of Windows. No runtime to install or to update.
+* **A precise installer.** It checks the computer and every file first, replaces the version in one step, waits until the service
+  answers, and puts the previous version back when something fails.
+* **Centrally managed.** 102 policies (ADMX with English and Portuguese ADML), detection, remediations and custom compliance.
+* **Observable.** CMTrace logs next to the Intune logs, Application Event Log, live status and anonymized diagnostics. No telemetry.
+
+## Quick start with Intune
+
+1. **Templates.** In *Devices > Configuration > Import ADMX*, import `ADMX\Intune-RebootManager.admx` with
+   `ADMX\en-US\Intune-RebootManager.adml` from the *Intune files* and wait for the status *Available*.
+2. **Policy.** Create a profile from *Imported Administrative templates*. Without a policy the product only observes, so this step
+   can come later.
+3. **App.** Add a *Windows app (Win32)* with the `.intunewin`:
+
+   | Setting | Value |
+   |---|---|
+   | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
+   | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
+   | Install behavior | System |
+   | Operating system architecture | x64 and ARM64 |
+   | Minimum operating system | Windows 10 1809 |
+   | Detection rule | Custom script: `Win32-app\Detect.ps1` from the *Intune files* |
+
+4. **Pilot.** Assign it to a small group, look at the logs, then go on to *NotificationOnly* and later to *Balanced*
+   ([reference profiles](#reference-profiles)).
+5. **Optional.** Remediations and custom compliance from the *Intune files*.
+
+The [deployment guide](docs/en-US/DEPLOYMENT-GUIDE.md) shows every screen. For **Group Policy**, copy the ADMX and both ADML folders
+to the Central Store and install the *Package* ([wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki/Group-Policy-Deployment)).
+
+**Try it without touching a computer:** `RebootManager.Diagnostics.exe simulate --profile Balanced --user AlwaysSnooze` prints the
+whole cycle, and `preview --stage Warning` opens the window with sample data. Neither can restart anything.
+
+## Safe by default
+
+An automatic restart happens only when all three settings say so. The defaults never restart a computer.
+
+| Setting | Default | Needed for an automatic restart |
+|---|---|---|
+| `AuditMode` | 1 (only observe) | 0 |
+| `ManagementMode` | 1 (notify only) | 2 (enforce) |
+| `MandatoryRestart` | 0 | 1 |
+
+An invalid policy never restarts a computer either: the last valid one stays in use for the reminders, and automatic restarts stop
+until it is corrected. Six automatic restarts in one day, or two in a row right after a start, block further ones for 24 hours.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A[Last valid boot] --> B[Monitoring]
-  B -->|warning threshold, 120 h| C[Reminders and snoozes]
-  C -->|deadline minus countdown, or snoozes used| D[Final countdown, 15 min]
+  A[Last valid restart] --> B[Monitoring]
+  B -->|warning threshold, 120 h| C[Reminders and postponements]
+  C -->|deadline minus countdown, or postponements used| D[Final countdown, 15 min]
   D -->|only when automatic restart is enabled| E[Restart]
   E --> A
 ```
 
-A LocalSystem service evaluates the policy and owns the cycle state. In each signed-in session it starts a small agent with the
-user's own token to show toasts and the reminder window. The agent talks to the service over a locked-down named pipe; every
-decision stays in the service. See [ARCHITECTURE.md](ARCHITECTURE.md).
-
-## User interface
-
-The pictures below are produced by the real application in preview mode with sample data
-(`RebootManager.UI.exe --preview <stage> --screenshot <file>`), rendered by CI on Windows. They are not mockups, and no restart
-is involved in preview mode.
-
-| Reminder (warning stage) | Final countdown |
-|---|---|
-| ![Reminder window, warning stage, light theme, sample data](docs/images/ui/en-US-Warning-light.png) | ![Reminder window, final countdown, dark theme, sample data](docs/images/ui/en-US-FinalCountdown-dark.png) |
-
-## Requirements
-
-* Windows 10 22H2 or Windows 11, x64 (an ARM64 build is produced but not yet tested on ARM64 hardware).
-* Microsoft Intune (Win32 app, ADMX import, optional Remediations and Custom Compliance) or Active Directory Group Policy.
-* Nothing else to install: the binaries are self-contained (.NET 10 LTS).
-* Remediations require Windows Enterprise E3/E5, Education A3/A5 or Windows VDA licensing (Microsoft requirement).
-
-## Quick start (Intune)
-
-**Step-by-step guide with portal screenshots: [docs/en-US/DEPLOYMENT-GUIDE.md](docs/en-US/DEPLOYMENT-GUIDE.md)**
-
-<p align="center"><img src="docs/images/intune/10-profile-review.png" width="780" alt="Intune configuration profile created from the imported ADMX (Balanced values)"></p>
-
-1. **Download** the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest): one `.intunewin`
-   (`x64-Intel-AMD` for almost every PC, `ARM64` for Arm devices) and `Intune-files.zip` with the ADMX/ADML and the Intune
-   scripts (or build from source, see the wiki).
-2. **Policies**: in *Devices > Configuration > Import ADMX*, upload `ADMX\Intune-RebootManager.admx` with
-   `ADMX\en-US\Intune-RebootManager.adml` from the zip, then create a profile from the imported template. Intune accepts only the
-   en-US ADML; the pt-BR ADML is for Group Policy.
-3. **App**: add a Win32 app with the `.intunewin`. Install command
-   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1`, uninstall command
-   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1`, install behavior *System*, detection script
-   `Win32-app\Detect.ps1` from the zip (run as a 64-bit process).
-4. **Start in audit**, review the logs, then move a pilot group to *NotificationOnly* and later to *Balanced*.
-5. Optional: Remediations (`Detect-`/`Remediate-RebootManagerHealth`, `Detect-`/`Remediate-RebootCompliance`) and Custom
-   Compliance (`Discovery-RebootCompliance.ps1` with `RebootCompliance.json`).
-
-> **Not tested yet** ([VALIDATION.md](VALIDATION.md)): the reminders and the window in a real Windows 10/11 user session, a
-> real automatic restart, installation through Intune on a device and ARM64 hardware. Start with a pilot group in audit mode.
-
-Group Policy: copy the ADMX and both ADML folders to the Central Store. Step-by-step guides are in the
-[wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki).
+A Windows service evaluates the policy and makes every decision. In each session it starts a small agent with the rights of the
+user, which shows the reminders and passes on the answers through a protected named pipe. More in
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Reference profiles
 
-| Profile | Mode | First reminder | Deadline | Snoozes |
+| Profile | Mode | First reminder | Deadline | Postponements |
 |---|---|---|---|---|
-| Audit | Audit only | 120 h | 168 h | logged only |
-| NotificationOnly | Reminders, never restarts automatically | 120 h | 168 h | 5 |
+| Audit | Only observes | 120 h | 168 h | logged only |
+| NotificationOnly | Reminders, never restarts by itself | 120 h | 168 h | 5 |
 | Relaxed | Automatic restart | 240 h | 336 h | 6 |
 | Balanced | Automatic restart | 120 h | 168 h | 5 |
 | Strict | Automatic restart | 96 h | 120 h | 4 |
 | Critical | Automatic restart | 48 h | 72 h | 3 |
-| SharedDevices | Automatic restart in the 22:00-05:00 window, waits while several users are signed in | 120 h | 168 h | 3 |
+| SharedDevices | Automatic restart from 22:00 to 05:00, waits while several users are signed in | 120 h | 168 h | 3 |
 
-Profiles are in [examples/Policies](examples/Policies) (documentation, not Intune import files) and
-[examples/Registry](examples/Registry) (lab use only). Try one without touching a device:
-`RebootManager.Diagnostics.exe simulate --profile Balanced --user AlwaysSnooze`.
+The values are in [examples/Policies](examples/Policies) (to read, not Intune import files) and
+[examples/Registry](examples/Registry) (for a lab).
+
+## Requirements
+
+| | |
+|---|---|
+| Windows | Windows 10 version 1809 or later and Windows 11 on x64; Windows 11 on ARM64 |
+| .NET | .NET Framework 4.7.2 or later. It is part of these Windows versions |
+| Intune | Win32 apps and ADMX import. Remediations need Windows Enterprise E3/E5, Education A3/A5 or VDA (Microsoft requirement) |
+| Without Intune | Group Policy, or any tool that runs `Install.ps1` as administrator |
+
+What was tested on which system, and what was not, is in [VALIDATION.md](VALIDATION.md). Start with a pilot group.
+
+## Upgrade from version 1.0
+
+* **App.** Add 2.0.0 as a new Win32 app that supersedes 1.0.0, with *Uninstall previous version* set to **No**. It replaces the
+  old version in place. The restart cycle, the used postponements, the logs and the policy are kept.
+* **Policies.** Version 2.0 reads every value of version 1.0; nothing has to change. The new templates have a namespace of their
+  own, so you can import them next to the old ones whenever you want the new setting.
+
+Version 1.0 could not restart a computer while a user was signed in, unless apps were forced to close: Windows refused its request
+(error 1191). Read the [changelog](CHANGELOG.md) before you upgrade computers with automatic restarts, because now they do happen.
+
+## Verify the download
+
+```powershell
+Get-FileHash .\Intune-RebootManager-2.0.0.intunewin -Algorithm SHA256   # compare with SHA256SUMS.txt
+gh attestation verify .\Intune-RebootManager-2.0.0.intunewin --repo sesantanajr/Intune-RebootManager
+```
+
+The second command uses the [GitHub CLI](https://cli.github.com) and proves that the file was built from this repository by its
+release workflow. The programs are not signed with a code-signing certificate; you can
+[build and sign them yourself](https://github.com/sesantanajr/Intune-RebootManager/wiki/Building-from-Source).
 
 ## Documentation
 
 | Document | Content |
 |---|---|
-| [Policy reference](docs/en-US/POLICY-REFERENCE.md) | Every policy, registry value, default, range and dependency |
-| [Traceability](docs/TRACEABILITY.md) | ADMX, ADML, registry, code, tests and docs for each value |
-| [Architecture](ARCHITECTURE.md) | Components, state machine, boot validation, IPC, restart execution |
-| [Security](SECURITY.md) | Threat model and what the product never does |
-| [Known limitations](KNOWN_LIMITATIONS.md) | Including the en-US-only ADML limit of the Intune ADMX import |
+| [Deployment guide](docs/en-US/DEPLOYMENT-GUIDE.md) | Intune step by step, with pictures of the portal |
+| [Wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki) | Deployment, operation, troubleshooting, FAQ |
+| [Policy reference](docs/en-US/POLICY-REFERENCE.md) | Every policy, registry value, default and range |
+| [Architecture](ARCHITECTURE.md) and [decisions](docs/adr) | Components, restart cycle, how the restart is requested, why C# and not Rust |
 | [Validation](VALIDATION.md) | What was tested, how, and what was not |
-| [References](docs/REFERENCES.md) | Microsoft documentation used for each decision |
-| [Deployment guide](docs/en-US/DEPLOYMENT-GUIDE.md) | Intune step by step, with screenshots |
-| [Wiki](https://github.com/sesantanajr/Intune-RebootManager/wiki) | Deployment, operations, troubleshooting and FAQ |
+| [Known limitations](KNOWN_LIMITATIONS.md) | What the product cannot do |
+| [Security model](docs/en-US/SECURITY-MODEL.md) | Who can do what, threats, limits |
+| [Traceability](docs/TRACEABILITY.md) and [references](docs/REFERENCES.md) | Each value from the ADMX to the code; Microsoft documentation behind each decision |
 
 ## Security
 
-Reboot Manager does not create Defender exclusions, change UAC or the execution policy, download or run code, store credentials
-or send telemetry. It never disables Fast Startup or Windows Update and never cancels restarts started by Windows Update, Intune or
-Configuration Manager. It is not tamper-proof against local administrators. Report vulnerabilities privately as described in
-[SECURITY.md](SECURITY.md).
+Reboot Manager does not create Defender exclusions, change UAC or the execution policy, download or run code, store credentials or
+send telemetry. It never disables Fast Startup or Windows Update and never cancels restarts of Windows Update, Intune or
+Configuration Manager. It is not tamper-proof against local administrators. Please report vulnerabilities privately, as described
+in [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Never test restarts on a real computer: use the simulator or a disposable VM.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Never test restarts on a computer that you need: use the simulator or a disposable virtual
+machine.
 
 ## License and community
 
-[MIT](LICENSE). Created by Sérgio Sant'Ana Júnior for the [Jornada 365](https://jornada365.cloud) community.
-Microsoft, Windows and Intune are trademarks of the Microsoft group of companies; this project is not affiliated with Microsoft.
+[MIT](LICENSE). Created by Sérgio Sant'Ana Júnior for the [Jornada 365](https://jornada365.cloud) community. Microsoft, Windows and
+Intune are trademarks of the Microsoft group of companies; this project is not affiliated with Microsoft.

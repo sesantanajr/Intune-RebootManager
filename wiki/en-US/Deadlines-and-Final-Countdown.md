@@ -70,13 +70,14 @@ With `AllowUserScheduledRestart = 1` (default) the dialog shows **Schedule**. Th
 
 * Scheduling does not consume a snooze and does not move the deadline.
 * The final countdown starts at the chosen time minus the countdown and ends in a restart at the chosen time.
+* Until the restart begins the user can cancel the schedule in the reminder window (event 1304). The normal reminders come back.
 * A user-scheduled restart is the user's own choice, so the calendar and exceptions do not defer it.
 
 ## Restart confirmation, failure and retries
 
 | Rule | Value |
 |---|---|
-| Confirmation | A restart is confirmed only by a new kernel boot. Without one after **10 minutes**, the attempt counts as failed (event 1602). |
+| Confirmation | A restart is confirmed only by a new kernel boot. Without one after **10 minutes** (3 minutes when the user asked for it), the attempt counts as failed (event 1602) and the reminder says so. |
 | Attempts | `RestartRetryLimit` (default 3, range 0-10) retries in addition to the first attempt. In Graceful mode only one attempt is made. |
 | Cooldown | `RestartRetryCooldownMinutes` (default 30, range 5-1440) before a new countdown. |
 | After the limit | Automatic restarts are suspended for the cycle (state `RestartPending`). Critical reminders continue and the failure is reported. |
@@ -93,7 +94,7 @@ User-initiated restarts are not counted. Windows Update, Intune and Configuratio
 
 ## Countdown window
 
-During the countdown the reminder window shows a large timer (minutes and seconds under 10 minutes). `FinalCountdownVisibility` decides whether the user can minimize or close it; see [Notifications](Notifications). Screen readers hear the countdown once per minute ([Accessibility](Accessibility)).
+During the countdown the reminder window shows a large timer (minutes and seconds under 10 minutes). A countdown that ran while the device was asleep or while nobody was signed in has warned nobody: it is shown again for at least five minutes before the restart. `FinalCountdownVisibility` decides whether the user can minimize or close it; see [Notifications](Notifications). Screen readers hear the countdown once per minute ([Accessibility](Accessibility)).
 
 ## Related
 

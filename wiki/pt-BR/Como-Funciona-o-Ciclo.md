@@ -19,7 +19,7 @@ stateDiagram-v2
   FinalWarning --> RestartInitiated: contagem termina
   RestartPending --> RestartInitiated: janela permitida
   RestartInitiated --> RestartCompleted: novo boot de kernel confirmado
-  RestartInitiated --> Warning: sem confirmação em 10 min (nova tentativa após intervalo)
+  RestartInitiated --> Warning: sem confirmação em 10 min, ou 3 min quando o usuário pediu
   RestartCompleted --> Monitoring
   Monitoring --> AuditOnly: modo de auditoria
   Monitoring --> PolicyError: política inválida
@@ -37,7 +37,7 @@ stateDiagram-v2
 | 3. Aviso | A partir do limite de aviso, o usuário recebe lembretes e pode adiar. | `WarningThresholdHours` (padrão 120) |
 | 4. Contagem final | Começa em *prazo menos contagem*, ou quando os adiamentos se esgotam. É sempre exibida na janela. | `MaximumUptimeHours` (168), `FinalCountdownMinutes` (15) |
 | 5. Reinicialização | Só em modo de reinicialização automática. O serviço relê a política e envia o pedido. | `ManagementMode`, `MandatoryRestart`, `AuditMode`, `RestartBehavior` |
-| 6. Confirmação | Um novo boot de kernel confirma. Sem ele em 10 minutos, a tentativa falha. | `RestartRetryLimit` (3), `RestartRetryCooldownMinutes` (30) |
+| 6. Confirmação | Um novo boot de kernel confirma. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa falha e o usuário é informado. | `RestartRetryLimit` (3), `RestartRetryCooldownMinutes` (30) |
 
 O tempo do ciclo é medido com relógio monotônico: mudanças de relógio, fuso ou horário de verão não movem prazos. Suspensão, hibernação, logoff, bloqueio e troca de usuário não zeram o ciclo.
 
@@ -76,9 +76,17 @@ Veja [Notificações](Notificacoes) e [Variáveis de mensagem](Variaveis-de-Mens
 | Ação | Regra |
 |---|---|
 | Lembrar mais tarde / Adiar | Disponível enquanto há adiamento. Cada adiamento é encurtado para não passar do prazo e nunca é concedido durante a contagem final. Veja [Estratégias de adiamento](Estrategias-de-Adiamento). |
-| Agendar | O usuário escolhe um horário entre 15 minutos à frente e o prazo; nesse horário começa a contagem final. Não consome adiamento e nunca move o prazo. Depende de `AllowUserScheduledRestart` (padrão habilitado). |
-| Reiniciar agora | Disponível em qualquer modo interativo. Pede confirmação quando `ConfirmRestartNow` está habilitada (padrão). |
+| Agendar | O usuário escolhe um horário entre 15 minutos à frente e o prazo. A contagem final corre antes e a reinicialização acontece no horário escolhido. Não consome adiamento e nunca move o prazo. Depende de `AllowUserScheduledRestart` (padrão habilitado). |
+| Cancelar o agendamento | Possível na janela de lembrete até a reinicialização começar (evento 1304). Os lembretes normais voltam. |
+| Reiniciar agora | Disponível em qualquer modo interativo. Pede confirmação quando `ConfirmRestartNow` está habilitada (padrão) ou quando outras pessoas estão conectadas. |
 | Fechar a janela | Nunca concede adiamento. O lembrete volta após `NotificationRepeatMinutes` (padrão 30). |
+
+## O que nunca acontece
+
+* Um adiamento não move o prazo absoluto, e nenhum adiamento é infinito.
+* Uma contagem que ninguém pôde ver, porque o dispositivo dormia ou ninguém estava conectado, não termina em reinicialização: ela é mostrada de novo por pelo menos cinco minutos.
+* Com política inválida, evidência de boot ilegível ou proteção contra loop ativa, nenhuma reinicialização automática é pedida.
+* Um erro inesperado não deixa o serviço parado: a avaliação é repetida depois de uma pausa crescente (evento 1002) e, depois de cinco falhas seguidas, o serviço termina para que o Windows o inicie de novo.
 
 ## Onde observar
 

@@ -6,17 +6,19 @@ O agente do usuário avisa sobre a reinicialização por três canais: notifica�
 
 ## Pré-visualização
 
-As imagens são geradas pelo próprio aplicativo (`RebootManager.UI.exe --preview <estágio> --lang pt-BR --theme <tema> --screenshot <arquivo>`), renderizadas pelo CI em Windows. O modo de pré-visualização não reinicia nada.
+As imagens são geradas pelo próprio aplicativo (`RebootManager.Diagnostics.exe preview --stage <estágio> --screenshot <arquivo>`, veja [CLI de diagnóstico](CLI-de-Diagnostico)). O modo de pré-visualização não reinicia nada.
 
 | Normal | Warning |
 |---|---|
 | ![Estágio Normal, tema claro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Normal-light.png) | ![Estágio Warning, tema claro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Warning-light.png) |
 | **Critical** | **Contagem final** |
 | ![Estágio Critical, tema claro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Critical-light.png) | ![Contagem final, tema claro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-FinalCountdown-light.png) |
+| **Reinicialização agendada** | |
+| ![Reinicialização agendada, tema claro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Scheduled-light.png) | |
 
 *Modo de pré-visualização com dados de exemplo.*
 
-Variantes em tema escuro: `pt-BR-Normal-dark.png`, `pt-BR-Warning-dark.png`, `pt-BR-Critical-dark.png` e `pt-BR-FinalCountdown-dark.png`, na mesma pasta.
+Variantes em tema escuro: `pt-BR-Normal-dark.png`, `pt-BR-Warning-dark.png`, `pt-BR-Critical-dark.png`, `pt-BR-FinalCountdown-dark.png` e `pt-BR-Scheduled-dark.png`, na mesma pasta.
 
 ## Canais
 
@@ -26,7 +28,12 @@ Variantes em tema escuro: `pt-BR-Normal-dark.png`, `pt-BR-Warning-dark.png`, `pt
 | Janela de lembrete | Janela WPF acessível com cabeçalho corporativo, uptime, prazo, adiamentos restantes, barra de progresso e botões. Nunca é modal para a área de trabalho e nunca bloqueia a entrada em outras janelas. |
 | Ícone na área de notificação | Menu com "Abrir lembrete de reinicialização" e "Reiniciar agora..."; dica "{nome}: reinicialização necessária". Clique com o botão esquerdo abre o lembrete. |
 
-A janela mostra os botões conforme o estado: *Reiniciar agora*, *Lembrar mais tarde* / *Adiar {duração}*, *Agendar* e *Obter ajuda* (link de suporte). O botão de suporte só aparece quando `SupportUrl` é https ou há e-mail de suporte.
+A janela mostra os botões conforme o estado: *Reiniciar agora*, *Lembrar mais tarde* / *Adiar {duração}*, *Agendar*, *Cancelar agendamento* (enquanto há um agendamento) e *Obter ajuda* (link de suporte). O botão de suporte só aparece quando `SupportUrl` é https ou há e-mail de suporte. O telefone e o e-mail de suporte também aparecem como texto.
+
+* Um lembrete vem para a frente, mas não toma o teclado: ninguém aperta um botão sem querer enquanto digita. Só uma janela que o próprio usuário abre recebe o teclado.
+* A janela fica dentro da área visível, também com texto grande ou quando a tela muda.
+* Quando um pedido não é aceito, a janela explica o motivo no idioma do usuário, por exemplo "Não há mais adiamentos disponíveis." Se o Windows não reiniciou depois de um pedido, a janela também diz isso e volta a oferecer as opções.
+* Um toast desaparece quando fica desatualizado: alguém respondeu na janela, a contagem começou ou a reinicialização aconteceu. Os botões dele nunca agem sobre um estado antigo.
 
 ## Modo de notificação
 
@@ -72,11 +79,11 @@ As mensagens são substituídas pelas políticas `InitialMessage`, `WarningMessa
 | Política | Padrão | Efeito |
 |---|---|---|
 | `DialogPosition` | `0` Center | Posição da janela no monitor onde está o ponteiro do mouse: `0` Center, `1` BottomRight, `2` TopRight. |
-| `NotificationSound` | `0` Default | `0` Default (som de notificação padrão do Windows), `1` Silent (toast sem som), `2` Alarm (som de lembrete do Windows). A janela toca um som do sistema, exceto em Silent. |
-| `NotificationPriority` | `1` High | `0` Normal usa um toast padrão. `1` High e `2` Urgent (hoje idênticos) usam o cenário de lembrete do toast, que permanece na tela até a ação do usuário, e prioridade alta. O estágio Critical sempre usa prioridade alta e a contagem final sempre usa o cenário de lembrete. |
+| `NotificationSound` | `0` Default | `0` Default (som de notificação padrão do Windows), `1` Silent (toast sem som), `2` Alarm (som de lembrete do Windows; na contagem final, o som de alarme se repete até a pessoa reagir). A janela toca um som do sistema, exceto em Silent. |
+| `NotificationPriority` | `1` High | `0` Normal usa um toast padrão. `1` High usa o cenário *reminder* do toast, que permanece na tela até a ação do usuário, e prioridade alta. `2` Urgent usa o cenário *urgent* no Windows 11 versão 22H2 ou posterior, que pode aparecer mesmo com Não Incomodar ativo; o Windows deixa o usuário permitir ou recusar isso para cada aplicativo. Versões anteriores recebem *reminder*. O estágio Critical sempre usa prioridade alta e a contagem final sempre permanece na tela. |
 | `WindowCloseBehavior` | `0` CloseAndRemind | `0` fecha e lembra de novo após `NotificationRepeatMinutes`. `1` MinimizeToTray oculta no ícone. O fechamento é registrado e nunca consome nem concede adiamento. |
 | `FinalCountdownVisibility` | `1` AllowMinimize | Só vale na contagem final. `0` AlwaysVisible mantém a contagem em primeiro plano, sem minimizar, e ignora o fechamento. `1` AllowMinimize transforma o fechamento em minimizar e a janela pode permanecer minimizada. `2` AllowCloseAndReopen permite fechar; com `UiAutoRestore` habilitada, o agente reabre a janela em cerca de um minuto. A entrada global nunca é bloqueada. |
-| `ConfirmRestartNow` | Habilitado | Pede confirmação antes de *Reiniciar agora*. |
+| `ConfirmRestartNow` | Habilitado | Pede confirmação antes de *Reiniciar agora*. Quando outras pessoas estão conectadas, a pergunta é sempre feita. |
 | `UiAutoRestore` | Habilitado | Na contagem final, o agente verifica a cada minuto e reabre ou restaura a janela fechada ou minimizada (exceto minimizada com `AllowMinimize`). |
 | `ShowCompanyName`, `ShowUptime`, `ShowDeadline`, `ShowRemainingSnoozes`, `ShowSupportLink`, `ShowProgressBar` | Habilitados | Escolhem os blocos de informação da janela. |
 
@@ -98,7 +105,7 @@ Se o atalho e o registro falharem, o toast falha e a janela de contingência é 
 
 ## Limitações do Windows
 
-* **Assistente de foco e Não Incomodar não são detectáveis** por aplicativos de área de trabalho. O Windows reporta o toast como entregue e o envia, em silêncio, à central de notificações. Por isso, no modo padrão, a janela não aparece nesse caso, e a contagem final usa sempre a janela.
+* **Assistente de foco e Não Incomodar não são detectáveis** por aplicativos de área de trabalho. O Windows reporta o toast como entregue e o envia, em silêncio, à central de notificações. Por isso, no modo padrão, a janela não aparece nesse caso. A contagem final não é afetada, porque usa sempre a janela.
 * A detecção de reunião é heurística. Veja [Limitações conhecidas](Limitacoes-Conhecidas).
 * O som `Alarm` usa o som de lembrete do Windows no toast; a janela toca um som do sistema.
 

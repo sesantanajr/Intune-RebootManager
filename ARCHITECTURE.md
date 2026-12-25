@@ -183,6 +183,14 @@ stateDiagram-v2
 `AbortSystemShutdown` is never called: Windows Update, Intune and Configuration Manager restarts are never cancelled, and
 Windows Update is never disabled.
 
+## Sessions and agent
+
+* The service starts the agent in every eligible session with the token of the signed-in user (`WTSQueryUserToken`,
+  `CreateProcessAsUser`): all interactive sessions, or only the console session with `SharedDeviceBehavior = NotifyConsoleOnly`.
+* The agent runs only while there is something to show: a reminder stage or a scheduled restart, in a mode that talks to users. With
+  an audit, disabled or invalid policy no agent runs.
+* There is one agent per session. When it ends while it is needed, the service starts it again, at most every two minutes.
+
 ## IPC
 
 * Pipe `\\.\pipe\Jornada365.RebootManager.v1`, created with `FirstPipeInstance` so another process cannot squat the name.
@@ -195,6 +203,18 @@ Windows Update is never disabled.
   eligible; `Reevaluate` requires an administrator or SYSTEM.
 * Per-process rate limit (`IpcMaxRequestsPerMinute`). The client refuses a server that is not in session 0.
 
+## Names and locations
+
+| Item | Location or name |
+|---|---|
+| Programs | `C:\Program Files\Jornada365\RebootManager`, scripts in `Scripts` |
+| Data | `C:\ProgramData\Jornada365\RebootManager`: `State`, `Cache`, `Assets`, `Logs`, `Diagnostics` |
+| Service | `J365RebootManager`, display name *Jornada 365 Reboot Manager*, LocalSystem, delayed automatic start, restart after a failure |
+| Policy key | `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` |
+| Product key | `HKLM\SOFTWARE\Jornada365\RebootManager` with `Status` and the volatile `KernelSession` |
+| Entry in Settings > Apps | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Jornada365.RebootManager` |
+| Notification identity | AppUserModelID `Jornada365.RebootManager`: a Start menu shortcut and a registration of each user |
+
 ## Persistence
 
 `state.json` is written atomically: temporary file with write-through, then `File.Replace` keeping `state.json.bak`. The file
@@ -206,7 +226,7 @@ are: the cycle survives the upgrade.
 ## Logging
 
 * CMTrace format, `J365-RebootManager-Service.log`, `-UI.log` (agent messages forwarded through the pipe), `-Policy.log`, and the
-  script logs `-Install.log`, `-Repair.log`, `-Diagnostics.log`.
+  script logs `-Install.log`, `-Repair.log`.
 * Location: IME logs folder (`C:\ProgramData\Microsoft\IntuneManagementExtension\Logs`) with fallback to
   `C:\ProgramData\Jornada365\RebootManager\Logs` (policy `LogLocation`).
 * Size rotation to `.lo_` archives and retention by age (`MaxLogSizeMB`, `LogRetentionDays`). Lines written while another

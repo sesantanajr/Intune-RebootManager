@@ -4,11 +4,12 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: "Do not paste tenant IDs, user names, device names or e-mail addresses. Use Export-Diagnostics.ps1 (anonymized by default)."
+      value: "Do not paste tenant IDs, user names, device names or e-mail addresses. `Scripts\\Export-Diagnostics.ps1` in the installation folder creates an anonymized package."
   - type: input
     id: version
     attributes:
       label: Reboot Manager version
+      description: "RebootManager.Diagnostics.exe version"
     validations:
       required: true
   - type: input
@@ -32,4 +33,5 @@ body:
     id: logs
     attributes:
       label: Relevant log lines (J365-RebootManager-*.log)
+      description: "For a restart that did not happen: the lines with 1600, 1601 or 1602."
       render: text

@@ -8,8 +8,8 @@ The product reports locally: the service publishes its state to a registry key a
 
 | Method | What you get | Notes |
 |---|---|---|
-| `Get-Status.ps1` (installed `Scripts` folder) | Service state, cycle, deadline, snoozes and compliance; `-AsJson` for one line of JSON | Read-only; exit code 2 when not installed |
-| `RebootManager.Diagnostics.exe status [--json]` | Live status from the service, with details such as countdown end and deferral reason | Falls back to the status key (exit code 2) when the service is not reachable |
+| `RebootManager.Diagnostics.exe status [--json]` | Live status from the service, with details such as the end of the countdown and the reason of a deferral | Exit code 2 and the last published status when the service does not answer |
+| `Get-Status.ps1` (installed `Scripts` folder) | Installation, service, cycle, deadline, snoozes and compliance; `-AsJson` for one line of JSON | Asks the service first; the field `Source` tells whether the answer is live or the last published status. Exit code 2 when not installed |
 | Status registry key | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` | Read it from a 64-bit process |
 | Intune Remediations | One output line per device ([Intune Remediations](Intune-Remediations)) | n/a |
 | Intune Custom Compliance | Compliance state per device ([Intune Custom Compliance](Intune-Custom-Compliance)) | n/a |
@@ -22,7 +22,7 @@ $s = Get-ItemProperty 'HKLM:\SOFTWARE\Jornada365\RebootManager\Status'
 
 ## Values
 
-Written by the service while `ComplianceReporting = 1` (default). With `ComplianceReporting = 0` the whole `Status` key is removed and the Remediations and Custom Compliance scripts fall back to operating system uptime. Types and formats are in [Registry reference](Registry-Reference).
+Written by the service while `ComplianceReporting = 1` (default). With `ComplianceReporting = 0` the whole `Status` key is removed. The scripts for Intune keep working, because they ask the service itself and use this key only when the service does not answer. Types and formats are in [Registry reference](Registry-Reference).
 
 | Value | Meaning |
 |---|---|
@@ -39,7 +39,7 @@ Written by the service while `ComplianceReporting = 1` (default). With `Complian
 | `PolicyValid` | 1 when the policy is valid; 0 means an invalid policy and no automatic restart |
 | `PolicyHash` | Hash of the policy values as read, to compare configurations across devices |
 | `CycleId` | Identifier of the current cycle |
-| `LastEvaluationUtc` | Time of the last evaluation. A value older than about two hours while the service runs is flagged by the health Remediation. |
+| `LastEvaluationUtc` | Time of the last evaluation. The health Remediation reports a device whose service has not evaluated for more than five hours (the longest interval that the policy allows is four). |
 | `Version` | Product version reported by the service |
 
 ## Reading compliance
@@ -54,7 +54,7 @@ The state `AuditOnly` with `Compliance = Overdue` means the device would have be
 
 ## What Intune can see
 
-* **Remediations** report the one-line output of the detection script for each device in the Intune admin center ([Intune Remediations](Intune-Remediations)).
+* **Remediations** report the one-line output of the detection script for each device in the Intune admin center ([Intune Remediations](Intune-Remediations)). When the service does not answer, the line contains an estimate and says so.
 * **Custom Compliance** evaluates the discovery output against `RebootCompliance.json` and shows compliant or not compliant ([Intune Custom Compliance](Intune-Custom-Compliance)).
 * **Win32 app detection** only shows installed or not ([Intune Win32 app](Intune-Win32-App)).
 
@@ -66,7 +66,7 @@ Intune is the only reporting channel; the product itself sends nothing. For a fl
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' status
 ```
 
-The output adds the countdown end, the snooze end, the scheduled restart and the deferral reason, which are not in the status key ([Diagnostics CLI](Diagnostics-CLI)). With `DiagnosticMode = 1` the service also writes the latest decision, including the reasons, to `C:\ProgramData\Jornada365\RebootManager\Diagnostics\last-decision.json`.
+The output adds the version of the running service, whether the policy restarts the computer automatically and why not, the end of the countdown and of the snooze, the scheduled restart and the reason of a deferral, which are not in the status key ([Diagnostics CLI](Diagnostics-CLI)). With `DiagnosticMode = 1` the service also writes the latest decision, including the reasons, to `C:\ProgramData\Jornada365\RebootManager\Diagnostics\last-decision.json`.
 
 ## Limits
 

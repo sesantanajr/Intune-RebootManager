@@ -32,6 +32,7 @@ Os motivos aparecem como `Presentation`, `FullScreen`, `Meeting`, `RemoteDesktop
 * **Reunião é heurística.** O agente verifica, em `HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone`, se um aplicativo cujo nome contém `teams`, `zoom`, `webex`, `ciscocollabhost`, `atmgr`, `msteams` ou `ms-teams` está usando o microfone agora (`LastUsedTimeStop = 0`). Outros aplicativos ou uma reunião sem uso do microfone **não são detectados**. Nenhum conteúdo, título de janela, áudio ou vídeo é lido.
 * **Foco e Não Incomodar** não são detectáveis por API suportada.
 * **Aplicativos críticos:** informe apenas nomes de processo, com ou sem `.exe`, separados por vírgula. Caminhos e curingas são rejeitados e tornam a política inválida. Exemplo: `CriticalProcesses = "obs64,sapgui"`.
+* O agente só lê os sinais de apresentação, tela cheia e microfone que a sua política usa: com a exceção desligada, o sinal nem é consultado.
 * Os sinais do agente têm validade de 3 minutos no serviço; se o agente deixa de reportar, a exceção expira.
 
 ## O que as exceções não fazem

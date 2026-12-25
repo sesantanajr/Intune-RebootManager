@@ -27,9 +27,9 @@ The thresholds shown are the defaults. The deadline defaults to 168 hours (`Maxi
 | 4. Snoozes | The user postpones. The next reminder is due when the snooze ends. See [Snooze strategies](Snooze-Strategies). | Reminder at snooze end |
 | 5. Final countdown | Starts at the deadline minus `FinalCountdownMinutes` (default 15), or earlier when the snoozes are used up and the last one has ended. No snooze is possible any more. | Reminder window with the countdown |
 | 6. Restart | Only in Enforce mode: the service re-reads the policy and requests the restart. | Windows restart |
-| 7. Confirmation | A new kernel boot confirms the restart. Without one after 10 minutes the attempt counts as failed and the retry rules apply. | No |
+| 7. Confirmation | A new kernel boot confirms the restart. Without one after 10 minutes (3 minutes when the user asked for the restart) the attempt counts as failed, the user is told, and the retry rules apply. | No |
 
-Audit mode stops after phase 2 in practice: the engine calculates the deadline and logs when the warning threshold and the deadline would have been reached, but shows nothing and restarts nothing. Notification-only mode runs phases 3 and 4 (reminders and snoozes) but never starts the final countdown and never requests a restart on its own: after the deadline it keeps reminding in the Critical stage with a message that the restart is overdue. A restart that the user schedules still runs its countdown. Phases 5 to 7 apply to the automatic restart modes. See [Restart modes](Restart-Modes).
+Audit mode stops after phase 2 in practice: the engine calculates the deadline and logs when the warning threshold and the deadline would have been reached, but shows nothing and restarts nothing. Notification-only mode runs phases 3 and 4 (reminders and snoozes) but never starts the final countdown and never requests a restart on its own: after the deadline it keeps reminding in the Critical stage with a message that the restart is overdue. A restart that the user schedules still runs its countdown, and the user can cancel it until it begins. Phases 5 to 7 apply to the automatic restart modes. See [Restart modes](Restart-Modes).
 
 ## Worked example: Balanced profile, user snoozes every time
 
@@ -83,10 +83,12 @@ The stage drives the title, the message text and the colors of the reminder.
 The service evaluates when any of these happens:
 
 * the service starts, a user signs in or out, unlocks, or the device resumes from sleep;
-* the policy key changes;
-* a user snoozes, schedules or asks to restart, or a reminder is closed or ignored;
+* the policy key changes (the service also reads the key again at every evaluation, so a missed notification does no harm);
+* a user snoozes, schedules, cancels a schedule or asks to restart, or a reminder is closed or ignored;
 * a known time arrives (warning threshold, snooze end, next reminder, countdown end, retry time);
 * `EvaluationIntervalMinutes` (default 15) elapses, as an upper bound.
+
+If an evaluation fails because of an unexpected error, it is repeated after a growing pause (event 1002). After five failures in a row the service ends and Windows starts it again.
 
 ## What can never happen
 
@@ -94,6 +96,7 @@ The service evaluates when any of these happens:
 * Closing the reminder window does not grant or consume a snooze (unless you set `IgnoredNotificationBehavior = ConsumeSnooze` for ignored reminders).
 * Sleep, hibernation, sign-out and user switching never reset the cycle.
 * Changing the clock or time zone never moves a deadline.
+* A countdown that nobody could see, because the device was asleep or nobody was signed in, does not end in a restart: it is shown again for at least five minutes.
 * With an invalid policy, an unreadable boot record, or reboot-loop protection active, no automatic restart is requested.
 
 For the rules behind each step, continue with [Deadlines and final countdown](Deadlines-and-Final-Countdown).

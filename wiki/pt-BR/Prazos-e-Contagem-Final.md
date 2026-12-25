@@ -40,7 +40,7 @@ Quando o dispositivo é notificado pela primeira vez já perto ou depois do praz
 ## Quando a contagem começa e termina
 
 1. **Início.** A contagem começa quando o ciclo atinge *prazo menos contagem*, ou quando os adiamentos se esgotam e o último termina. Nesse momento o serviço verifica as condições de espera descritas abaixo; se nenhuma se aplica e há usuário conectado, o estado passa a `FinalWarning` e o evento 1501 é registrado.
-2. **Durante.** A contagem é exibida sempre na janela de lembrete (a contagem final não depende só de toast). Não pode ser adiada. O usuário pode reiniciar antes.
+2. **Durante.** A contagem é exibida sempre na janela de lembrete (a contagem final não depende só de toast). Não pode ser adiada. O usuário pode reiniciar antes. Uma contagem que correu com o dispositivo suspenso ou sem ninguém conectado não avisou ninguém: ela é mostrada de novo por pelo menos cinco minutos.
 3. **Fim.** O serviço verifica de novo as condições de espera. Se alguma se aplica, a contagem é cancelada (evento 1502) e o estado fica `DeferredByException`. Caso contrário, o pedido de reinicialização é criado (evento 1600), o serviço relê a política e envia o pedido. Veja [Modos de reinicialização](Modos-de-Reinicializacao).
 
 Quando o prazo chega sem usuário conectado:
@@ -71,9 +71,18 @@ Quando o prazo chega sem usuário conectado:
 
 `DeadlineWins` só tem efeito a partir do prazo absoluto. Quando a contagem começa antes do prazo porque os adiamentos se esgotaram, as janelas, o horário ativo e as exceções ainda se aplicam. Proteção contra loop, desligamento em curso e espera por usuário valem em qualquer caso.
 
+## Reinicialização agendada pelo usuário
+
+Com `AllowUserScheduledRestart = 1` (padrão), a janela mostra **Agendar**. O usuário escolhe um horário pelo menos 15 minutos à frente e não depois do prazo.
+
+* Agendar não consome adiamento e não move o prazo.
+* A contagem final corre antes do horário escolhido e a reinicialização acontece nesse horário.
+* Até a reinicialização começar, o usuário pode cancelar o agendamento na janela de lembrete (evento 1304). Os lembretes normais voltam.
+* É uma escolha do próprio usuário: o calendário e as exceções não a adiam.
+
 ## Falha de reinicialização
 
-Sem confirmação por um novo boot de kernel em 10 minutos, a tentativa conta como falha (evento 1602) e o ciclo segue:
+Sem confirmação por um novo boot de kernel em 10 minutos (3 minutos quando o usuário pediu), a tentativa conta como falha (evento 1602), o lembrete informa isso e o ciclo segue:
 
 * `RestartRetryLimit` (padrão 3): número de novas tentativas automáticas além da primeira. No modo Graceful há uma única tentativa.
 * `RestartRetryCooldownMinutes` (padrão 30): espera antes de uma nova contagem.

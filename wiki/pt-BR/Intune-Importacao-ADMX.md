@@ -2,72 +2,82 @@
 
 English: [Intune ADMX Import](Intune-ADMX-Import)
 
-As 101 políticas do Reboot Manager são distribuídas como um modelo administrativo ADMX/ADML. Esta página explica como importá-lo no Microsoft Intune, quais são os limites do recurso de importação (que a Microsoft documenta como **prévia**), o que fazer para atualizar o modelo e como conferir se o dispositivo recebeu os valores. Importar o modelo não instala o produto; o app Win32 é implantado à parte (veja [Intune: app Win32](Intune-App-Win32)).
+O Intune pode importar arquivos ADMX e ADML e entregar as políticas aos dispositivos como valores de registro. Esta página explica como importar os modelos do Reboot Manager, como passar dos modelos da versão 1.0 para os novos e quais limites do Intune importam aqui. A importação é um recurso em **prévia** do Microsoft Intune. Ela entrega só as configurações: o produto em si é um aplicativo à parte ([Intune: app Win32](Intune-App-Win32)).
 
 ## Arquivos
 
-| Arquivo | Uso |
-|---|---|
-| `policies/Intune-RebootManager.admx` | Definições das políticas (namespace `Jornada365.Policies.RebootManager`, prefixo `j365rm`). Autocontido: não depende de `Windows.admx` nem de outros namespaces. |
-| `policies/en-US/Intune-RebootManager.adml` | Textos em inglês. **É o único ADML que o Intune aceita.** |
-| `policies/pt-BR/Intune-RebootManager.adml` | Textos em português do Brasil, para **Group Policy**. O Intune não o aceita. |
+Estão na pasta `ADMX` do [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip) e em [`policies`](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) no repositório.
 
-O modelo tem 101 políticas, todas da classe **Machine** (Configuração do Computador), gravando em `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`. Como o caminho fica em `Software\Policies\<fornecedor>`, ele **é permitido** pela ingestão de ADMX do Windows; os caminhos `System`, `Software\Microsoft` e `Software\Policies\Microsoft` são bloqueados pela Microsoft e não são usados. Os arquivos têm menos de 1 MB cada e o modelo não usa `comboBox`, que o Intune não suporta.
+| Arquivo | Tamanho | Observações |
+|---|---|---|
+| `Intune-RebootManager.admx` | 60 KB | 102 políticas de computador, namespace `Jornada365.Policies.RebootManager.V2`, prefixo `j365rm2` |
+| `en-US\Intune-RebootManager.adml` | 119 KB | O único arquivo de idioma que o Intune aceita |
+| `pt-BR\Intune-RebootManager.adml` | 126 KB | Só para Política de Grupo ([Implantação via Política de Grupo](Implantacao-via-Group-Policy)) |
 
-## Limites da importação
-
-Os limites abaixo vêm da documentação da Microsoft "Import custom ADMX and ADML administrative templates (preview)", consultada em dezembro de 2026. Confirme a documentação atual antes de planejar a implantação, pois o recurso está em prévia.
-
-| Limite | Valor |
-|---|---|
-| Arquivos por importação | Até 20 |
-| Tamanho por arquivo | Até 1 MB |
-| ADML por ADMX | Um |
-| Idioma do ADML | **Somente en-US** |
-| Elemento `comboBox` | Não suportado |
-| Caminhos de registro bloqueados | `System`, `Software\Microsoft`, `Software\Policies\Microsoft` |
-| Reenvio do mesmo namespace | Falha enquanto o namespace estiver em uso; exclua a versão antiga (se nenhum perfil a usa) ou envie a nova com outro namespace |
-
-Em consequência, o ADML pt-BR **não** deve ser enviado ao Intune. Os textos em português ficam disponíveis apenas no Group Policy (veja [Implantação via Group Policy](Implantacao-via-Group-Policy)).
+No Intune, as configurações aparecem em inglês. O idioma dos lembretes não depende disso: segue a política `Language` ou o idioma de exibição do usuário.
 
 ## Importar
 
-Passo a passo com capturas de tela: passos 1 e 2 do [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo).
+Com capturas de tela: passos 1 e 2 do [guia de implantação](Implantacao-no-Intune-Passo-a-Passo). Os nomes abaixo são os do portal em inglês.
+
+1. No centro de administração do Intune, abra **Devices > Configuration > Import ADMX > Import**.
+2. Envie `Intune-RebootManager.admx` e, como ADML do idioma padrão, `en-US\Intune-RebootManager.adml`.
+3. Atualize a lista até o status ser **Available**.
+4. Crie um perfil: **Policies > Create > New policy**, plataforma *Windows 10 and later*, tipo *Templates*, modelo *Imported Administrative templates*.
+5. As configurações ficam em *Computer Configuration > Jornada 365 > Intune Reboot Manager 2*, em 13 categorias. Configure só o necessário: o resto fica no padrão, e o padrão só observa.
+6. Atribua o perfil a um grupo de **dispositivos**, primeiro a um grupo piloto ([Estratégia de implantação](Estrategia-de-Implantacao)).
 
 ![ADMX importado com status Available](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/03-admx-imported-available.png)
 
-1. No Intune, abra *Dispositivos > Configuração > Importar ADMX* (nome do menu conforme o README do projeto; o portal pode reorganizá-lo, por ser uma prévia).
-2. Envie `ADMX\Intune-RebootManager.admx` e, junto, `ADMX\en-US\Intune-RebootManager.adml`, ambos do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (no repositório, ficam em `policies/`). O passo a passo com capturas de tela está no [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo).
-3. Aguarde o status da importação ficar disponível. Se falhar, veja a mensagem e confira a tabela de limites acima.
-4. Crie um perfil de configuração a partir do modelo importado, selecione as políticas desejadas, defina os valores e atribua a um grupo de **dispositivos**.
+*A imagem foi feita com os arquivos da versão 1.0.0. Os arquivos da versão 2.0.0 passam pelas mesmas verificações estáticas, mas ainda não foram importados em um tenant: importe-os primeiro em um tenant de teste ou para um grupo piloto.*
 
-> **Desabilitado não é o mesmo que Não configurado.** Em uma política de liga/desliga, *Disabled* grava 0: por exemplo, *Enable Audit Mode* = Disabled grava `AuditMode` = 0 e **desliga** o modo de auditoria. *Not configured* não grava nada, e vale o padrão do produto.
+## Não configurado, habilitado, desabilitado
 
-> O Intune não tem uma lista de políticas "recomendadas" para este produto. Use um dos [Perfis de referência](Perfis-de-Referencia) como guia e configure só o que for necessário: tudo o que não é configurado usa o padrão do produto, que **apenas audita**.
+| Estado | Efeito |
+|---|---|
+| Not configured | Nada é gravado. Vale o padrão do produto |
+| Enabled | O valor escolhido é gravado |
+| Disabled | Em uma configuração de liga/desliga, **grava 0**. *Enable Audit Mode* = Disabled grava `AuditMode` = 0 e **desliga** o modo de auditoria |
 
-## Quais valores configurar primeiro
-
-Uma instalação sem nenhuma política já funciona em auditoria. O mínimo para evoluir em fases:
+## Quais valores primeiro
 
 | Fase | Valores |
 |---|---|
-| Auditoria (padrão) | Nenhum. `AuditMode = 1`, `ManagementMode = 1`, `MandatoryRestart = 0`. |
-| Piloto de notificação | `AuditMode = 0`, `ManagementMode = 1`, `MandatoryRestart = 0` (somente notificar). |
-| Reinicialização automática | `AuditMode = 0`, `ManagementMode = 2` e `MandatoryRestart = 1`. Todas as três. |
+| Observar (padrão) | Nenhum |
+| Lembrar | `AuditMode` = 0, `ManagementMode` = 1 |
+| Reiniciar automaticamente | `AuditMode` = 0, `ManagementMode` = 2 e `MandatoryRestart` = 1, os três |
 
-Detalhes em [Modos de reinicialização](Modos-de-Reinicializacao) e [Estratégia de implantação](Estrategia-de-Implantacao).
+Conjuntos completos de valores: [Perfis de referência](Perfis-de-Referencia). Os arquivos JSON e REG de `examples` os documentam; não são arquivos de importação do Intune.
 
-## Atualizar o modelo
+## Vindo da versão 1.0
 
-Quando uma nova versão do produto acrescentar políticas ou textos:
+**Você não precisa fazer nada.** A versão 2.0 do aplicativo lê todos os valores da versão 1.0, então os modelos e perfis importados da versão 1.0 continuam funcionando. Os modelos novos só são necessários para a configuração nova (*Reopen Applications After Restart*) ou para os textos de ajuda corrigidos.
 
-1. Se nenhum perfil usa o namespace atual, exclua o modelo antigo e importe o novo.
-2. Caso contrário, o reenvio do mesmo namespace falha enquanto ele estiver em uso. Siga a documentação da Microsoft: remova a dependência (perfis) ou use outra versão do namespace. O namespace deste produto é fixo (`Jornada365.Policies.RebootManager`); alterá-lo exige gerar novos arquivos.
-3. Valores já gravados no dispositivo continuam válidos enquanto o nome do valor não mudar. Valores desconhecidos são ignorados com um aviso no log `Policy`; um valor inválido torna a política inválida (veja abaixo).
+Os modelos novos têm namespace e categoria próprios (*Intune Reboot Manager 2*), então as duas versões podem estar no Intune ao mesmo tempo:
 
-## Conferir no dispositivo
+1. Importe os arquivos novos. Não exclua os antigos ainda.
+2. Crie um perfil novo a partir de *Intune Reboot Manager 2* com os mesmos valores do antigo.
+3. Atribua o perfil novo e remova a atribuição do antigo.
+4. Confira alguns dispositivos ([abaixo](#conferir-um-dispositivo)). Depois exclua o perfil antigo e, em seguida, o ADMX antigo.
 
-Depois da sincronização do Intune, em um PowerShell elevado:
+Os dois modelos gravam os mesmos valores de registro. Enquanto os dois perfis estiverem atribuídos com valores diferentes, há um conflito no Intune; mantenha os valores iguais ou a sobreposição curta. Se os valores sumirem por um momento, o produto volta aos padrões e só observa.
+
+## Limites do Intune
+
+Do artigo da Microsoft [Import custom ADMX and ADML administrative templates](https://learn.microsoft.com/intune/device-configuration/settings-catalog/import-custom-admx-templates), que é a referência para os valores atuais:
+
+| Limite | Efeito aqui |
+|---|---|
+| No máximo 20 arquivos ADMX, de até 1 MB cada | Os arquivos estão muito abaixo |
+| Um ADML para cada ADMX, só en-US | Os textos em português são para Política de Grupo |
+| Sem `comboBox` | Os modelos não o usam; um teste garante isso |
+| O mesmo namespace não pode ser importado duas vezes | Uma versão nova precisa de um namespace novo, ou os perfis e o ADMX antigos precisam ser excluídos antes. A partir da versão 2.0, o namespace contém a versão dos modelos |
+| Alguns caminhos de registro são bloqueados | `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` não é um deles |
+| Permissões | A função *Policy and Profile Manager*, ou uma função com os mesmos direitos |
+
+## Conferir um dispositivo
+
+Depois da sincronização do dispositivo, no PowerShell:
 
 ```powershell
 Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
@@ -75,28 +85,15 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
 & "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" effective-policy
 ```
 
-* `validate-policy` imprime `Result: VALID` ou `Result: INVALID` e a lista de problemas.
-* `effective-policy` mostra a política efetiva, depois da validação e dos padrões.
-* Uma **política inválida nunca causa reinicialização automática**: o produto usa a última política válida conhecida (apenas para exibição) ou, se nunca houve uma, os padrões de auditoria, e registra o evento 1101. Veja [IDs de evento](IDs-de-Evento).
+O serviço usa uma política alterada em segundos, sem reiniciar o serviço nem o computador (evento 1102). Um valor inválido torna a política inteira inválida: a última política válida continua em uso para exibição, e nada reinicia automaticamente (evento 1101).
 
-O serviço observa a chave `HKLM\SOFTWARE\Policies` e relê a política cerca de 3 segundos depois de uma mudança (evento 1102 no log `Policy`); você não precisa reiniciar o serviço. Se a observação falhar, a política é relida no intervalo de avaliação (`EvaluationInterval`, padrão 15 minutos). Veja [Referência do registro](Referencia-do-Registro) e [CLI de diagnóstico](CLI-de-Diagnostico).
-
-## Problemas comuns
+## Problemas
 
 | Sintoma | Causa provável |
 |---|---|
-| A importação recusa o ADML | Foi enviado o ADML pt-BR. Envie o en-US. |
-| Importação falha por tamanho | Um dos arquivos passa de 1 MB. Os arquivos do repositório têm menos de 1 MB; verifique se foram alterados. |
-| O reenvio falha | O namespace está em uso por um perfil. Veja "Atualizar o modelo". |
-| A política não aparece no dispositivo | Perfil não atribuído, dispositivo sem sincronizar ou atribuição a usuários em vez de dispositivos. |
-| `INVALID` no validador | Veja o log `J365-RebootManager-Policy.log`. Veja [Solução de problemas](Solucao-de-Problemas). |
+| A importação recusa o ADML | É o arquivo pt-BR. Use o `en-US` |
+| A importação falha: namespace em uso | A mesma versão já foi importada. Exclua os perfis que a usam e depois o ADMX, ou mantenha como está |
+| A política não chega ao dispositivo | O perfil não está atribuído, está atribuído a usuários em vez de dispositivos, ou o dispositivo não sincronizou |
+| `Result: INVALID` | A ferramenta diz qual valor e por quê. Veja [Solução de problemas](Solucao-de-Problemas) |
 
-## Nota sobre testes
-
-Os testes do repositório validam o XML dos arquivos ADMX/ADML (tamanho, namespace, classe, nomes únicos, referências de texto nos dois idiomas e ausência de `comboBox`), e os arquivos da 1.0.0 foram importados em um tenant real em 12/12/2026 (status *Available*). Como a importação de ADMX é uma prévia que a Microsoft pode mudar, valide a importação em um tenant ou grupo de teste antes da produção. Veja [Testes e simulação](Testes-e-Simulacao).
-
-## Veja também
-
-* [Referência de políticas](Referencia-de-Politicas)
-* [Implantação via Group Policy](Implantacao-via-Group-Policy)
-* [Perfis de referência](Perfis-de-Referencia)
+Veja também: [Referência de políticas](Referencia-de-Politicas), [Referência do registro](Referencia-do-Registro), [Limitações conhecidas](Limitacoes-Conhecidas).

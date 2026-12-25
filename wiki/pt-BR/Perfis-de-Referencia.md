@@ -141,7 +141,7 @@ Os `.reg` ativam a reinicialização automática nos perfis de imposição. Impo
 
 ## Aplicar e testar
 
-1. Escolha o perfil e configure as políticas correspondentes no Intune ([Intune: importação de ADMX](Intune-Importacao-ADMX)) ou no Group Policy ([Implantação via Group Policy](Implantacao-via-Group-Policy)).
+1. Escolha o perfil e configure as políticas correspondentes no Intune ([Intune: importação de ADMX](Intune-Importacao-ADMX)) ou na Política de Grupo ([Implantação via Política de Grupo](Implantacao-via-Group-Policy)).
 2. Valide o arquivo do perfil: `RebootManager.Diagnostics.exe validate-policy --file examples\Policies\Balanced.json`.
 3. Simule o comportamento ao longo de dias, sem tocar em nenhum dispositivo: `RebootManager.Diagnostics.exe simulate --profile Strict --user AlwaysSnooze --days 10`.
 4. Liste os perfis embutidos: `RebootManager.Diagnostics.exe profiles`.

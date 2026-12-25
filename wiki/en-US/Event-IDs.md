@@ -2,13 +2,13 @@
 
 Português (Brasil): [IDs de evento](IDs-de-Evento)
 
-Every event of the product has a fixed numeric ID. The same ID appears in square brackets at the start of the matching line in the log files and, for most events, as the Event ID in the Windows Application log under the source `Jornada365-RebootManager`. This page lists all 37 IDs with their level and the situation in which each is emitted, derived from the code that emits them.
+Every event of the product has a fixed numeric ID. The same ID appears in square brackets at the start of the matching line in the log files and, for most events, as the Event ID in the Windows Application log under the source `Jornada365-RebootManager`. This page lists all 39 IDs with their level and the situation in which each is emitted, derived from the code that emits them.
 
 ## How events reach the logs
 
 | Path | Events | Destination |
 |---|---|---|
-| Engine and service events passed through the main log method | The engine events (1010-1014, 1103, 1200-1204, 1300-1303, 1400, 1401, 1500-1502, 1600-1604 from the engine, 1700 from the engine, 1900), plus 1000, 1001 (service stopped), 1101 (policy invalid) and 1800 | Log file **and** Application log (when `EventLogEnabled = 1`; Verbose entries never go to the Application log) |
+| Engine and service events passed through the main log method | The engine events (1010-1014, 1103, 1200-1204, 1300-1304, 1400, 1401, 1500-1502, 1600-1604 from the engine, 1700 from the engine, 1900), plus 1000, 1001 (service stopped), 1002, 1101 (policy invalid) and 1800 | Log file **and** Application log (when `EventLogEnabled = 1`; Verbose entries never go to the Application log) |
 | Direct log entries | 1100, 1102 (Policy log), 1700 (service side), 2000, 2100, 2101, 2200, the service-side copies of 1600, 1602 and 1604, and the initialization failure written under 1001 | Log file only |
 
 The Application log level (Information, Warning, Error) matches the CMTrace line type (information, warning, error). See [Logs](Logs).
@@ -19,6 +19,7 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 |---|---|---|---|
 | 1000 | ServiceStarted | Information | Service started; the text shows the version and whether the policy is valid or invalid. |
 | 1001 | ServiceStopped | Information | Service stopped (with the version). The same ID with level Error and the text "Initialization failed" is written to the log file when the service cannot initialize. |
+| 1002 | ServiceError | Error | An evaluation failed because of an unexpected error ("Evaluation failed (1 of 5), next attempt in 30 s: ..."). It is repeated after a growing pause. After five failures in a row the service ends and Windows starts it again. |
 | 1010 | BootValidated | Information | A valid boot started a new cycle: first observation of the device, a boot of a kind accepted by policy (restart, accepted full shutdown, unexpected shutdown, unknown cause) or an accepted Fast Startup boot. The text names the kind and the closed and new cycle IDs. |
 | 1011 | BootNotAccepted | Warning or Information | A boot did not satisfy the policy and the cycle continues. Warning: a full shutdown while `AcceptFullShutdown` is off. Information: a Fast Startup boot while hybrid shutdown is not accepted. |
 | 1012 | ClockChanged | Warning | The calculated kernel boot time moved by more than the tolerance inside the same session (clock change). Deadlines use the monotonic clock and are not affected. |
@@ -52,6 +53,7 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | 1301 | SnoozeGranted | Information | The snooze was granted with its duration and the remaining count. |
 | 1302 | SnoozeRejected | Information | The snooze was rejected, with the reason (for example no snoozes left, already running, countdown active, not a permitted duration). |
 | 1303 | RestartScheduledByUser | Information | A user scheduled a restart for a time. |
+| 1304 | ScheduleCancelled | Information | A user cancelled the scheduled restart; the normal reminders come back. |
 
 ## Exceptions (1400-1499)
 
@@ -67,9 +69,9 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | 1500 | DeadlineReached | Warning | The deadline was reached. In audit mode the text starts with `[Audit]` and says that the device would be restarted in enforcement mode. |
 | 1501 | CountdownStarted | Warning | The final countdown started (minutes; also for a restart scheduled by the user). |
 | 1502 | CountdownCancelled | Information or Warning | Information: the final countdown was cancelled (the text gives the reason, for example a gate or the policy). Warning: a requested restart was cancelled because the policy no longer allows automatic restarts. |
-| 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the request ID and the mode). Information: Windows accepted the request. The service also writes a file-only entry with the outcome of the Windows call ("sent to Windows" at level Information, or the failure under 1602 at level Error). |
+| 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the request ID and the mode). Information: Windows accepted the request. The service also writes a file-only entry with every call and its answer, for example "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." If Windows accepts none of the calls, that entry has the ID 1602 and level Error. |
 | 1601 | RestartConfirmed | Information | A new kernel session confirmed the requested restart. |
-| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or no new boot within 10 minutes); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). |
+| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or there was no new boot within 10 minutes, 3 minutes when the user asked for it); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). |
 | 1603 | RebootLoopProtection | Error | Automatic restarts are blocked for 24 hours (too many restarts, or restarts shortly after boot). |
 | 1604 | RestartSkippedShutdownInProgress | Information | Windows was already shutting down; no additional restart was sent. |
 
@@ -106,5 +108,6 @@ Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Jornad
 | Was the user warned? | 1200, 1201, 1202, 1203, 1204 |
 | Is the policy accepted? | 1100, 1101, 1102, 1103 |
 | Did the agent run in the session? | 2100, 2101, and [Notifications](Notifications) |
+| Does the service have a problem? | 1002, 1001 at level Error, 1700 |
 
 See also [Troubleshooting](Troubleshooting) and [How the restart cycle works](How-the-Restart-Cycle-Works).

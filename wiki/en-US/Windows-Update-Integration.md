@@ -41,7 +41,7 @@ Pending-restart detection must be enabled for either to take effect (`DetectPend
 With `CoordinateRestartRequests = 1` and `DetectPendingRestart = 1`:
 
 * The service never requests a restart while Windows is already shutting down (event 1604).
-* When updates are pending, the restart request carries `SHUTDOWN_INSTALL_UPDATES`, so the restart also installs them. If Windows rejects the flag (`ERROR_INVALID_PARAMETER`), the request is retried without it.
+* When updates are pending, the restart request carries `SHUTDOWN_INSTALL_UPDATES`, so the restart also installs them. If Windows rejects the options (`ERROR_INVALID_PARAMETER`), the request is repeated without them, and if `InitiateShutdownW` does not accept the request at all, the function that is used instead knows no options. The restart then still happens; Windows Update installs the updates in its own way.
 * With `CoordinateRestartRequests = 0` the restart is requested without that flag; the other protections always apply.
 
 The product never calls `AbortSystemShutdown`. A Windows Update, Intune or Configuration Manager restart that happens before the Reboot Manager deadline is a normal new kernel boot and counts as a valid boot, which starts a new cycle ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).

@@ -45,10 +45,17 @@ A mensagem crítica padrão muda conforme o modo. Em modo automático: "O comput
 1. O motor cria um pedido de reinicialização ao final da contagem (ou quando o usuário escolhe *Reiniciar agora*, ou no horário que o usuário agendou).
 2. Em reinicialização **automática**, o serviço **relê a política** no registro. Se ela não permitir mais (removida, em auditoria ou inválida), o pedido é cancelado e o evento 1502 é registrado.
 3. Se o Windows já estiver desligando, nada é enviado (evento 1604).
-4. O serviço chama `InitiateShutdownW` com período de espera 0 (a contagem já ocorreu na interface), `SHUTDOWN_RESTART` e, conforme o caso:
-   * `SHUTDOWN_FORCE_OTHERS`: somente em ForceAppsAfterCountdown e em reinicialização automática;
-   * `SHUTDOWN_INSTALL_UPDATES`: quando `CoordinateRestartRequests` e `DetectPendingRestart` estão habilitadas e há reinicialização pendente do Windows Update (se o Windows rejeitar o sinalizador, a chamada é repetida sem ele).
-5. A reinicialização só é **confirmada** por um novo boot de kernel (evento 1601). Sem ele em 10 minutos, a tentativa conta como falha (evento 1602).
+4. O serviço pede a reinicialização com `InitiateShutdownW` e período de espera 0, porque a contagem já ocorreu na interface. **Quem pede faz diferença:** o Windows recusa o pedido educado de um serviço enquanto há usuário conectado (erro 1191).
+   * Graceful e Mandatory: o pedido é feito com o token do usuário conectado. O Windows pede aos aplicativos que fechem e eles podem se opor por causa de trabalho não salvo.
+   * ForceAppsAfterCountdown, em reinicialização automática: o pedido é feito pelo serviço, com os sinalizadores que fecham todos os aplicativos.
+   * Se o Windows ainda recusar, por exemplo porque há vários usuários conectados, o serviço usa `InitiateSystemShutdownExW`, que não tem essa verificação.
+   * `ReopenAppsAfterRestart` (padrão 1) deixa o Windows reabrir os aplicativos que têm suporte a isso, depois que o usuário entra.
+   * `SHUTDOWN_INSTALL_UPDATES` entra quando `CoordinateRestartRequests` e `DetectPendingRestart` estão habilitadas e há reinicialização pendente do Windows Update. Se o Windows rejeitar as opções (erro 87), a chamada é repetida sem elas.
+5. A reinicialização só é **confirmada** por um novo boot de kernel (evento 1601). Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa conta como falha (evento 1602).
+
+Cada chamada e a resposta do Windows ficam no log do serviço e nos eventos 1600 e 1602.
+
+Em Graceful e Mandatory, um aplicativo com trabalho não salvo pode segurar a reinicialização. O Windows mostra então a própria tela, *Este aplicativo está impedindo a reinicialização*, e a pessoa decide ali. Só ForceAppsAfterCountdown garante a reinicialização, ao preço do trabalho não salvo.
 
 `AbortSystemShutdown` **nunca** é chamado. O produto não cancela reinicializações do Windows Update, do Intune ou do Configuration Manager e não desativa o Windows Update.
 
@@ -68,7 +75,7 @@ Seis reinicializações automáticas em 24 horas, **ou** duas reinicializações
 ## Comportamento do botão *Reiniciar agora*
 
 * Disponível em qualquer modo interativo (somente notificar, Graceful, Mandatory e Force).
-* Com `ConfirmRestartNow` habilitada (padrão), a janela pergunta "Reiniciar agora?" e avisa: "Salve seu trabalho antes. Os aplicativos abertos serão solicitados a fechar."
+* Com `ConfirmRestartNow` habilitada (padrão), a janela pergunta "Reiniciar agora?" e avisa: "Salve seu trabalho antes. Os aplicativos abertos serão solicitados a fechar." Quando outras pessoas estão conectadas ao mesmo computador, a pergunta é sempre feita e avisa que as sessões delas também terminam.
 * A reinicialização iniciada pelo usuário nunca usa o sinalizador de forçar aplicativos.
 
 ## O que o modo nunca faz

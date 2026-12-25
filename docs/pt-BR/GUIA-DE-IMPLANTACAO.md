@@ -2,9 +2,12 @@
 
 English: [Deployment guide](../en-US/DEPLOYMENT-GUIDE.md)
 
-Este guia implanta o Intune Reboot Manager com o Microsoft Intune. As 29 capturas de tela foram feitas em um tenant real em
-12 de dezembro de 2026. Os objetos das capturas foram criados **sem nenhuma atribuição**, então não chegaram a nenhum
+Este guia implanta o Intune Reboot Manager 2.0 com o Microsoft Intune. As 29 capturas de tela foram feitas em um tenant real em
+12 de dezembro de 2026, com a versão 1.0.0; os passos são os mesmos. Quando uma captura mostrar outro nome de arquivo, de categoria
+ou de arquitetura, siga o texto. Os objetos das capturas foram criados **sem nenhuma atribuição**, então não chegaram a nenhum
 dispositivo. A conta, o nome do tenant e os demais objetos desse tenant estão borrados ou substituídos.
+
+Já tem a versão 1.0 implantada? Leia antes [Atualizar da versão 1.0](#atualizar-da-versão-10).
 
 O portal do Intune aparece em inglês nas capturas; os nomes dos menus estão em inglês no texto para você achá-los.
 
@@ -14,7 +17,7 @@ O que você vai criar:
 |---|---|---|---|
 | 1 | ADMX importado (`Intune-RebootManager.admx` + ADML en-US) | Devices > Configuration > Import ADMX | Sim |
 | 2 | Perfil de configuração a partir do modelo importado | Devices > Configuration > Policies | Sim |
-| 3 | App Win32 (`…-x64-Intel-AMD.intunewin` ou `…-ARM64.intunewin`) | Apps > Windows | Sim |
+| 3 | App Win32 (`Intune-RebootManager-2.0.0.intunewin`) | Apps > Windows | Sim |
 | 4 | Script e política de conformidade personalizada | Devices > Compliance | Opcional |
 | 5 | Correções (saúde e tempo ligado) | Devices > Scripts and remediations | Opcional |
 
@@ -42,18 +45,16 @@ configuração a cada etapa; não precisa criar outro. Os passos abaixo usam os 
 
 ## Antes de começar
 
-1. Baixe os arquivos da [versão 1.0.0](https://github.com/sesantanajr/Intune-RebootManager/releases/tag/v1.0.0)
-   (quatro arquivos, links diretos abaixo). O `.intunewin` foi gerado no GitHub Actions com o Microsoft Win32 Content Prep Tool, baixado da
-   Microsoft durante o build e com a assinatura da Microsoft conferida; a ferramenta não faz parte deste repositório.
+1. Baixe estes dois arquivos da [versão 2.0.0](https://github.com/sesantanajr/Intune-RebootManager/releases/tag/v2.0.0) e extraia o zip.
 
    | Arquivo | O que é |
    |---|---|
-   | [Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin) | App Win32 para dispositivos **Intel e AMD** (x64, também chamado de amd64): quase todos os PCs. Passo 3 |
-   | [Intune-RebootManager-1.0.0-ARM64.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-ARM64.intunewin) | App Win32 para dispositivos **Arm** (Snapdragon). Passo 3 |
-   | [Intune-RebootManager-1.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-Intune-files.zip) | Todo o resto, igual para os dois: `ADMX` (passo 1), `Win32-app\Detect.ps1` (passo 3), `Compliance` (passo 4), `Remediations` (passo 5) e um `README.txt` |
-   | [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/SHA256SUMS.txt) | SHA-256 dos três arquivos acima |
+   | [Intune-RebootManager-2.0.0.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0.intunewin) | O app Win32, para dispositivos x64 (Intel, AMD) e ARM64 (Snapdragon). Passo 3 |
+   | [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip) | Todo o resto: `ADMX` (passo 1), `Win32-app\Detect.ps1` (passo 3), `Compliance` (passo 4), `Remediations` (passo 5) e um `README.txt` |
 
-   Baixe um `.intunewin` (ou os dois, se tiver dispositivos Arm) e o zip, e extraia o zip.
+   Os dois foram gerados no GitHub Actions; o `.intunewin`, com o Microsoft Win32 Content Prep Tool, que é baixado da Microsoft
+   durante o build e tem a assinatura da Microsoft conferida. Como conferir os arquivos:
+   [Conferir o download](../../README.pt-BR.md#conferir-o-download).
 
 2. Você precisa da função Intune Administrator (ou de uma função personalizada que gerencie configuração, apps e
    conformidade).
@@ -64,7 +65,8 @@ configuração a cada etapa; não precisa criar outro. Os passos abaixo usam os 
 *Devices > Configuration > Import ADMX > Import.*
 
 Envie o `Intune-RebootManager.admx` e, como ADML do idioma padrão, o `en-US/Intune-RebootManager.adml`. O Intune aceita
-um único ADML por importação, em inglês. O ADML pt-BR é para Group Policy (Central Store).
+um único ADML por importação, em inglês. O ADML pt-BR é para Group Policy (Central Store). Os modelos da versão 2.0 podem ser
+importados com os da versão 1.0 ainda no tenant, porque têm um namespace próprio.
 
 ![ADMX e ADML selecionados no assistente de importação](../images/intune/01-admx-import-files.png)
 
@@ -90,7 +92,7 @@ uso, tamanho do arquivo, idioma do ADML).
 
 ![Dados básicos do perfil](../images/intune/05-profile-basics.png)
 
-**Configuration settings**: abra *Computer Configuration > Jornada 365 > Intune Reboot Manager*. As configurações estão
+**Configuration settings**: abra *Computer Configuration > Jornada 365 > Intune Reboot Manager 2*. As configurações estão
 agrupadas em categorias, iguais às do editor de Group Policy.
 
 ![Categorias do modelo importado](../images/intune/06-profile-categories.png)
@@ -118,7 +120,7 @@ Na primeira semana do piloto, use a linha **Audit** de [Escolha um perfil](#esco
 ![Configure Maximum Uptime com 168 horas](../images/intune/08-profile-maximum-uptime.png)
 
 Cada configuração mostra no texto de ajuda o valor no registro, o padrão, a faixa, as dependências e o impacto
-operacional. A lista completa das 101 configurações está na [Referência de políticas](../../wiki/pt-BR/Referencia-de-Politicas.md);
+operacional. A lista completa das 102 configurações está na [Referência de políticas](../../wiki/pt-BR/Referencia-de-Politicas.md);
 os outros seis perfis de referência estão em [Perfis de referência](../../wiki/pt-BR/Perfis-de-Referencia.md).
 
 **Scope tags**: mantenha *Default*, a menos que o seu tenant use scope tags.
@@ -139,11 +141,10 @@ os outros seis perfis de referência estão em [Perfis de referência](../../wik
 
 ![Tipo de app: Windows app (Win32)](../images/intune/19-win32-app-type.png)
 
-**App information**: selecione **Select app package file** e escolha o `.intunewin` da arquitetura dos dispositivos
-(`Intune-RebootManager-1.0.0-x64-Intel-AMD.intunewin` ou `Intune-RebootManager-1.0.0-ARM64.intunewin`). O Intune lê o arquivo de instalação (`Install.ps1`) e o
-tamanho. As capturas usam o pacote arm64.
+**App information**: selecione **Select app package file** e escolha o `Intune-RebootManager-2.0.0.intunewin`. O Intune lê o arquivo
+de instalação (`Install.ps1`) e o tamanho.
 
-![Arquivo do pacote: o .intunewin ARM64](../images/intune/20-win32-package-file.png)
+![Arquivo do pacote: a captura mostra o pacote da versão 1.0.0](../images/intune/20-win32-package-file.png)
 
 Preencha nome, descrição, publicador (*Jornada 365* ou a sua organização) e versão. A URL de informação e o logotipo são
 opcionais; o logotipo é o `assets/branding/app-icon-256.png`.
@@ -161,7 +162,7 @@ opcionais; o logotipo é o `assets/branding/app-icon-256.png`.
 | Installation time required | 60 minutos (padrão) |
 | Install behavior | **System** |
 | Device restart behavior | **No specific action** (o instalador nunca reinicia o dispositivo; o padrão é *App install may force a device restart*) |
-| Return codes | Mantenha a lista padrão. Os scripts retornam 0 (sucesso), 1 (falha) e 1603 (falha na verificação do pacote) |
+| Return codes | Mantenha a lista padrão. 0 é sucesso e 1618 significa *tentar de novo mais tarde*, como o Intune espera. As falhas são 1 (a versão anterior foi devolvida), 1603 (pacote danificado), 1633 (versão do Windows, arquitetura, .NET Framework ou espaço em disco sem suporte) e 1638 (já existe uma versão mais nova) |
 
 O `-ExecutionPolicy Bypass` vale só para aquele processo; o produto nunca altera a política de execução da máquina.
 
@@ -169,28 +170,28 @@ O `-ExecutionPolicy Bypass` vale só para aquele processo; o produto nunca alter
 
 ![Códigos de retorno padrão](../images/intune/24-win32-return-codes.png)
 
-**Requirements**: *Check operating system architecture* = **Yes** e marque a arquitetura do pacote (**x64** para o pacote
-x64-Intel-AMD, **ARM64** para o pacote ARM64). Sistema mínimo **Windows 10 22H2** (a captura mostra 1809; o produto é feito para Windows 10 22H2 e Windows 11).
-O pacote ARM64 ainda não foi testado em hardware Arm.
+**Requirements**: *Check operating system architecture* = **Yes** e marque **x64** e **ARM64**. Sistema mínimo **Windows 10 1809**.
+Em ARM64 o produto exige o Windows 11; o instalador confere isso e retorna 1633 no Windows 10.
 
-![Requisitos: ARM64 e Windows 10 1809](../images/intune/25-win32-requirements.png)
+![Requisitos: a captura mostra só ARM64, marque também x64](../images/intune/25-win32-requirements.png)
 
 **Detection rules**: *Rules format* = **Use a custom detection script**, arquivo `Win32-app\Detect.ps1` do
-zip de arquivos do Intune (o mesmo para x64 e ARM64). *Run script as 32-bit process on 64-bit clients* = **No**. *Enforce script
-signature check* = **No**, a menos que você assine o script. O script informa "detectado" só quando o serviço e os
-binários existem e a versão instalada é 1.0.0 ou mais nova.
+zip de arquivos do Intune. *Run script as 32-bit process on 64-bit clients* = **No** (o script funciona nos dois). *Enforce script
+signature check* = **No**, a menos que você assine o script. O script informa "detectado" só quando o serviço e os programas
+existem e a versão instalada é 2.0.0 ou mais nova.
 
 ![Regras de detecção: script personalizado](../images/intune/26-win32-detection-script.png)
 
-**Dependencies** e **Supersedence**: nenhuma na 1.0.0.
+**Dependencies**: nenhuma. **Supersedence**: só se a versão 1.0 estiver implantada, veja
+[Atualizar da versão 1.0](#atualizar-da-versão-10).
 
 **Assignments**: adicione o grupo de dispositivos piloto em **Required**. A captura mostra o app de documentação **sem
 atribuição**.
 
 ![Atribuições: nenhuma](../images/intune/27-win32-assignments-none.png)
 
-**Review + create**: confira o resumo e selecione **Create**. O Intune envia o pacote (cerca de um minuto para 75-80 MB);
-mantenha a página aberta até a notificação dizer que o envio terminou.
+**Review + create**: confira o resumo e selecione **Create**. O pacote tem cerca de 1 MB; mantenha a página aberta até a
+notificação dizer que o envio terminou.
 
 ![Revisão](../images/intune/28-win32-review.png)
 
@@ -200,8 +201,9 @@ Mais detalhes (códigos de retorno, o que o instalador faz, atualizações): [In
 
 ## Passo 4 (opcional): conformidade personalizada
 
-A conformidade personalizada marca o dispositivo como não conforme quando o agente não está instalado, o serviço está
-parado ou o tempo ligado passou do limite. Ela nunca reinicia nada.
+A conformidade personalizada marca o dispositivo como não conforme quando o produto não está instalado, o serviço está parado ou o
+tempo sem reiniciar passou do limite. Um dispositivo que acabou de ligar, ou que está sendo atualizado, não é reportado. Ela nunca
+reinicia nada.
 
 ### 4a. Script de descoberta
 
@@ -251,10 +253,10 @@ Mais detalhes: [Intune: conformidade personalizada](../../wiki/pt-BR/Intune-Conf
 
 | Pacote | Script de detecção | Script de correção | O que a correção faz |
 |---|---|---|---|
-| Saúde do agente | `Detect-RebootManagerHealth.ps1` | `Remediate-RebootManagerHealth.ps1` | Restaura e inicia o serviço (nunca reinstala; avisa quando o app Win32 precisa ser reimplantado) |
+| Saúde do agente | `Detect-RebootManagerHealth.ps1` | `Remediate-RebootManagerHealth.ps1` | Pergunta ao próprio serviço se ele funciona e o repara (registro, permissões, início). Arquivos danificados exigem o app Win32 de novo; a saída avisa |
 | Tempo ligado | `Detect-RebootCompliance.ps1` | `Remediate-RebootCompliance.ps1` | Pede ao serviço uma avaliação imediata, para o usuário receber o aviso atual. Nunca reinicia o dispositivo |
 
-Rode os dois como SYSTEM no PowerShell de 64 bits. Uma execução diária basta.
+Rode os dois como SYSTEM; funcionam no PowerShell de 32 e no de 64 bits. Uma execução diária basta.
 
 As Correções exigem a verificação de licença do Windows. Se **Create** estiver desabilitado, ative antes em *Tenant
 administration > Connectors and tokens > Windows data* (ou confirme as suas licenças). No tenant de documentação essa
@@ -276,9 +278,10 @@ Get-Service J365RebootManager
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' status
 ```
 
-O que esperar: a chave do registro lista os valores do perfil, o serviço está **Running** e o `status` mostra
-`Mode: AuditOnly` (perfil Audit), `NotifyOnly` (NotificationOnly) ou `MandatoryRestart` (Balanced e os outros perfis que
-reiniciam). Se o modo não for o esperado, o perfil ainda não chegou ao dispositivo ou falta uma das três configurações.
+O que esperar: a chave do registro lista os valores do perfil, o serviço está **Running** e o `status` mostra o modo: `AuditOnly`
+(perfil Audit), `NotifyOnly` (NotificationOnly) ou `MandatoryRestart` (Balanced e os outros perfis que reiniciam). A linha
+*Automatic restart* diz por extenso se esse computador será reiniciado e, se não for, qual configuração impede. Se o modo não for o
+esperado, o perfil ainda não chegou ao dispositivo.
 
 Logs (formato CMTrace): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` em dispositivos do Intune (padrão), senão
 `C:\ProgramData\Jornada365\RebootManager\Logs`; e o log de eventos *Application*, origem `Jornada365-RebootManager`. Veja
@@ -297,12 +300,33 @@ temas: [Notificações](../../wiki/pt-BR/Notificacoes.md).
 Fechar a janela nunca concede adiamento. Quando os adiamentos acabam, começa a contagem final e o dispositivo reinicia ao
 fim dela (só nos perfis que reiniciam).
 
+## Atualizar da versão 1.0
+
+**App.** Crie um novo app Win32 com a versão 2.0.0 (passo 3) e, na página **Supersedence**, adicione o app da versão 1.0.0 com
+*Uninstall previous version* = **No**. Atribua o app novo aos mesmos grupos: um app que substitui outro não é instalado sozinho. A
+versão 2.0.0 troca a 1.0.0 no lugar e mantém o ciclo de reinicialização, os adiamentos já usados, os logs e a política. Se a
+atualização falhar em um dispositivo, a versão anterior volta a funcionar.
+
+**Políticas.** Nada precisa mudar: a versão 2.0 lê todos os valores da 1.0. O modelo importado da versão 1.0 e os seus perfis
+continuam funcionando. Para usar a configuração nova (*Reopen Applications After Restart*) ou ter os textos de ajuda corrigidos:
+
+1. Importe os modelos novos ao lado dos antigos (passo 1).
+2. Crie um perfil novo a partir de *Intune Reboot Manager 2* com os mesmos valores (passo 2).
+3. Atribua o perfil novo e remova a atribuição do antigo.
+4. Quando os dispositivos piloto mostrarem os valores certos (passo 6), exclua o perfil antigo e depois o ADMX antigo.
+
+Se os valores sumirem por um momento entre um perfil e outro, o produto volta aos padrões e só observa.
+
+**Antes de atualizar dispositivos com reinicialização automática:** a versão 1.0 não conseguia reiniciar um dispositivo com usuário
+conectado, a menos que os aplicativos fossem fechados à força (o Windows recusava o pedido com o erro 1191). A versão 2.0 reinicia
+de verdade. Avise os usuários.
+
 ## O que ainda não foi testado
 
-Segundo o [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md): as notificações e a janela em uma sessão real de usuário no Windows 10/11, uma
-reinicialização automática real, a instalação do app Win32 pelo Intune em um dispositivo, a implantação das Remediations e
-hardware ARM64. O serviço, o instalador e o tratamento das políticas foram testados de ponta a ponta no Windows Server 2025
-do CI. Por isso o piloto começa em modo de auditoria.
+O [VALIDATION.md](../../VALIDATION.md) lista cada verificação e o sistema em que ela rodou. Instalação, reparo, atualização,
+lembretes na sessão de um usuário e a própria reinicialização foram testados em computadores do GitHub com Windows Server 2022,
+Windows Server 2025 e Windows 11 para ARM64. **Não foram testados:** a entrega da versão 2.0.0 pelo Intune (app, modelos e
+Remediations) e o Windows 10. Por isso o piloto começa em modo de auditoria.
 
 ## Removendo os objetos
 

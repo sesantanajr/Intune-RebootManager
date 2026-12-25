@@ -2,132 +2,123 @@
 
 English: [FAQ](FAQ)
 
-Respostas curtas às perguntas mais comuns de quem avalia ou administra o Reboot Manager, com links para as páginas que detalham cada assunto. As respostas descrevem o comportamento do código; quando algo não é documentado pela Microsoft ou não foi testado, a resposta diz isso.
+Respostas curtas às perguntas mais comuns de administradores, cada uma com um link para a página que explica o assunto.
 
-## Segurança e comportamento padrão
+## Geral
 
-**O produto vai reiniciar computadores assim que eu instalá-lo?**
-Não. Sem política, `AuditMode = 1`, `ManagementMode = 1` e `MandatoryRestart = 0`: o produto só calcula prazos e registra logs, eventos e status. Veja [Modos de reinicialização](Modos-de-Reinicializacao).
+**Instalar o produto reinicia computadores?**
+Não. Sem política, ele só observa. A reinicialização automática exige `ManagementMode = 2` (Enforce), `MandatoryRestart = 1` e `AuditMode = 0` ao mesmo tempo ([Modos de reinicialização](Modos-de-Reinicializacao)).
 
-**O que é preciso para que ele reinicie sozinho?**
-Três configurações ao mesmo tempo: `ManagementMode = 2` (Enforce), `MandatoryRestart = 1` e `AuditMode = 0`. Além disso, a política precisa ser válida e nenhuma exceção ou janela pode estar segurando a reinicialização.
+**Onde eu baixo?**
+Na página [Baixar](Baixar): um `.intunewin` para todos os computadores e um zip com ADMX/ADML e os scripts do Intune.
 
-**Uma política errada pode reiniciar a frota?**
-Uma política **inválida** nunca reinicia: o serviço usa a última política válida conhecida (ou os padrões de auditoria) e a reinicialização automática fica desligada. Uma política **válida** de imposição atribuída ao grupo errado reinicia; por isso, comece pequeno ([Estratégia de implantação](Estrategia-de-Implantacao)).
+**Quais versões do Windows têm suporte?**
+Windows 10 a partir da versão 1809 (também LTSC 2019 e 2021) e Windows 11 em x64, e Windows 11 em ARM64. O instalador confere isso. O Windows Server não é um alvo, embora os testes automáticos também rodem nele ([Requisitos](Requisitos)).
+
+**Os computadores precisam de um runtime?**
+Não. Os programas usam o .NET Framework 4.7.2 ou posterior, que faz parte dessas versões do Windows e é atualizado pelo Windows Update.
+
+**Qual é o tamanho?**
+2 MB instalado, 1 MB para baixar. A versão 1.0 precisava de 182 MB, porque trazia a própria cópia do .NET.
+
+**É escrito em Rust?**
+Não, em C#. A reescrita foi analisada para a versão 2.0: os motivos estão no [ADR 0001](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0001-runtime.md) (com resumo em português).
+
+**Precisa de acesso à internet? Envia dados?**
+Não e não. Não há telemetria e nada é baixado. Só imagens opcionais de identidade visual são lidas, de hosts que você lista ([Privacidade](Privacidade), [Identidade visual](Identidade-Visual)).
+
+**Tem suporte da Microsoft?**
+Não. É um projeto independente de código aberto (licença MIT) para a comunidade Jornada 365.
+
+## Implantação
+
+**Quais recursos do Intune são usados?**
+Um app Win32 e uma importação de ADMX; opcionalmente, Correções (Remediations) e conformidade personalizada ([Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo)).
+
+**Posso usar Política de Grupo ou outra ferramenta?**
+Sim. As políticas funcionam por Política de Grupo ([Implantação via Política de Grupo](Implantacao-via-Group-Policy)), e o `Install.ps1` funciona com qualquer ferramenta que o inicie como SYSTEM ou administrador ([Referência dos scripts](Referencia-dos-Scripts)).
+
+**Por que as configurações aparecem em inglês no Intune?**
+A importação de ADMX do Intune só aceita textos em inglês. Os lembretes continuam no idioma do usuário, português ou inglês ([Intune: importação de ADMX](Intune-Importacao-ADMX)).
+
+**O Intune e a Política de Grupo definem o mesmo valor. Quem vence?**
+Evite. O produto lê uma única chave de registro e não tem como saber quem a gravou.
+
+**Os programas e scripts são assinados?**
+Não. Você pode conferir de onde vêm ([Baixar](Baixar#conferir-o-download)) e assinar a sua própria compilação com o seu certificado ([Compilando o código](Compilando-o-Codigo)).
+
+**As Correções exigem licença?**
+Sim: a Microsoft exige Windows Enterprise E3/E5, Education A3/A5 ou Windows VDA para as Correções. Elas são opcionais ([Intune: Correções](Intune-Correcoes)).
+
+**Como atualizo da versão 1.0? Preciso importar as políticas de novo?**
+Adicione a versão 2.0.0 como um app que substitui a 1.0.0, sem desinstalá-la. As políticas podem ficar como estão ([Novidades](Novidades), [Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
+
+## Comportamento
+
+**Como o tempo é medido?**
+Desde a última reinicialização que conta, com um relógio que não depende da data e hora do computador. Mudar o relógio ou o fuso nunca move um prazo. A suspensão conta por padrão (`UptimeCalculation = 0`).
+
+**O que conta como reinicialização?**
+Tudo o que inicia o Windows do zero: uma reinicialização, um desligamento completo (`AcceptFullShutdown = 1`, padrão), uma falha ou uma queda de energia. Uma reinicialização do Windows Update, do Intune ou do Configuration Manager também conta. Suspender, hibernar, sair da conta e bloquear não contam ([Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup)).
+
+**E a Inicialização Rápida (Fast Startup)?**
+*Desligar* com a Inicialização Rápida mantém o próprio Windows na memória; por isso, não conta por padrão. O produto nunca a desativa. Com `AcceptHybridShutdown = 1` essas partidas contam, embora atualizações possam ficar sem terminar.
+
+**Os usuários podem adiar para sempre?**
+Não. Por padrão, podem adiar cinco vezes, por 8 h, 4 h, 2 h, 1 h e 30 min, e nunca além do prazo. Fechar a janela não é um adiamento: o lembrete volta ([Estratégias de adiamento](Estrategias-de-Adiamento)).
+
+**Como é um ciclo normal?**
+Com os valores padrão: primeiro lembrete após 120 horas, prazo após 168 horas, contagem de 15 minutos. Quem adia todas as vezes chega à contagem após cerca de 135,5 horas ([Como funciona o ciclo](Como-Funciona-o-Ciclo)).
+
+**E se ninguém estiver conectado no prazo?**
+Por padrão, o computador reinicia sem contagem. `NoUserBehavior = 1` espera um usuário ([Prazos e contagem final](Prazos-e-Contagem-Final)).
+
+**E se várias pessoas estiverem conectadas?**
+Todas recebem os lembretes e veem a contagem. No fim, o computador reinicia para todas ([Dispositivos compartilhados](Dispositivos-Compartilhados)).
+
+**E se alguém tiver trabalho não salvo?**
+Os aplicativos podem perguntar, e o Windows espera. Um aplicativo que não responde pode segurar a reinicialização; o serviço então tenta de novo. Só `RestartBehavior = 2` fecha os aplicativos à força, e aí o trabalho não salvo se perde ([Modos de reinicialização](Modos-de-Reinicializacao)).
+
+**Ele reinicia durante uma reunião ou apresentação?**
+Apresentações e reuniões (reconhecidas por um aplicativo de reunião conhecido que usa o microfone) seguram a reinicialização, por padrão por até 120 minutos em cada ciclo ([Exceções e adiamentos automáticos](Excecoes)).
+
+**Posso limitar as reinicializações à noite?**
+Sim, com uma janela de manutenção. Por padrão, o prazo é mais forte que a janela; `DeadlinePrecedence = 1` muda isso ([Janelas de manutenção](Janelas-de-Manutencao)).
+
+**Ele cancela reinicializações do Windows Update?**
+Não. Nunca cancela uma reinicialização do Windows Update, do Intune ou do Configuration Manager ([Integração com o Windows Update](Integracao-com-Windows-Update)).
+
+**O que acontece quando a política é inválida?**
+A última política válida continua em uso para exibição, `PolicyValid` fica em 0 e nada reinicia automaticamente até a correção ([Solução de problemas](Solucao-de-Problemas)).
 
 **Como paro tudo rapidamente?**
-Defina `Enabled = 0` (ou remova a política, ou ligue `AuditMode = 1`). O serviço percebe a mudança em segundos, cancela uma contagem em andamento e não inicia mais agentes. Veja a tabela "Marcha à ré" em [Estratégia de implantação](Estrategia-de-Implantacao).
+Defina `AuditMode = 1` ou `Enabled = 0`. O serviço aplica em segundos, assim que o dispositivo recebe a política, e interrompe uma contagem em andamento ([Estratégia de implantação](Estrategia-de-Implantacao)).
 
-**Os scripts de Remediations reiniciam o computador?**
-Nunca. Eles detectam, restauram o serviço ou pedem uma reavaliação. Veja [Intune: Correções](Intune-Correcoes).
+**Posso mudar os textos, as cores e o logotipo?**
+Sim: nomes, cores, logotipo, banner, ícone, textos com 15 variáveis e contatos de suporte ([Identidade visual](Identidade-Visual), [Variáveis de mensagem](Variaveis-de-Mensagem)).
 
-**Um usuário comum pode burlar o produto?**
-O produto não é inviolável: um **administrador local** pode parar o serviço, alterar o registro e os arquivos. Usuários comuns não têm permissão para isso (a pasta de dados e a chave de política são protegidas). Veja [Modelo de segurança](Modelo-de-Seguranca).
-
-**Ele envia dados para a internet?**
-Não há telemetria nem painel central. A única comunicação de rede opcional é a leitura de imagens de identidade visual em hosts permitidos pelo administrador. Veja [Privacidade](Privacidade).
-
-## Uptime, Fast Startup e outras origens de reinicialização
-
-**Suspender, hibernar, fazer logoff ou bloquear zera o ciclo?**
-Não. Só uma nova sessão de kernel aceita (reinicialização ou desligamento completo) inicia um novo ciclo. Veja [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup).
-
-**E o Fast Startup (Inicialização Rápida)?**
-O produto nunca o desativa. Por padrão, um boot híbrido (desligar com Fast Startup) **não** inicia um novo ciclo; você pode aceitá-lo com `AcceptHybridShutdown = 1`. A detecção depende do evento 27 do Kernel-Boot, que não é documentado oficialmente.
-
-**O produto cancela as reinicializações do Windows Update, do Intune ou do Configuration Manager?**
-Não. Nunca chama `AbortSystemShutdown`. Essas reinicializações podem ocorrer antes do prazo e contam como boot válido. Veja [Integração com o Windows Update](Integracao-com-Windows-Update).
-
-**Ele instala atualizações?**
-Não. Quando há atualização pendente, pode pedir ao Windows que a instale durante a reinicialização que ele mesmo solicita (`SHUTDOWN_INSTALL_UPDATES`), se `CoordinateRestartRequests` e `DetectPendingRestart` estiverem habilitadas.
-
-## Adiamentos e prazos
-
-**Quantas vezes o usuário pode adiar?**
-Por padrão, cinco vezes, em durações decrescentes de 8 h, 4 h, 2 h, 1 h e 30 min, sem ultrapassar o prazo. Veja [Estratégias de adiamento](Estrategias-de-Adiamento).
-
-**Fechar a janela concede adiamento?**
-Nunca. O lembrete volta após `NotificationRepeatMinutes` (padrão 30 minutos).
-
-**Posso proibir adiamentos?**
-Sim: `SnoozeStrategy = NoSnooze` ou `SnoozeEnabled = 0`. O usuário ainda pode reiniciar agora ou agendar.
-
-**Os adiamentos são por usuário?**
-Não, por dispositivo. Veja [Dispositivos compartilhados](Dispositivos-Compartilhados).
-
-**Como o prazo é calculado?**
-`MaximumUptimeHours` (padrão 168) a partir do último boot válido, com pisos de proteção (aviso mínimo, primeira instalação e carências pós-logon e pós-retorno). Veja [Prazos e contagem final](Prazos-e-Contagem-Final).
-
-**O que acontece com um dispositivo que já está vencido?**
-Um dispositivo que já nasce vencido recebe o aviso mínimo e a contagem final conforme `OverdueBehavior`; ele não é reiniciado sem aviso.
-
-## Exceções e notificações
-
-**O produto respeita apresentações e reuniões?**
-Apresentações e aplicativos em tela cheia, sim, pelas APIs do Windows. Reuniões são detectadas por **heurística**: um aplicativo de reunião conhecido usando o microfone. Reuniões sem microfone ou em outros aplicativos não são detectadas. As exceções são limitadas por `MaximumExceptionMinutes` (padrão 120 min) por ciclo. Veja [Exceções e adiamentos automáticos](Excecoes).
-
-**Ele detecta o Assistente de foco ou o Não incomodar?**
-Não é possível detectá-los. O toast pode ser entregue em silêncio; a contagem final sempre usa a janela. Veja [Notificações](Notificacoes).
-
-**Posso personalizar mensagens, cores e logotipo?**
-Sim, nomes, cores, logotipo, banner, ícone, mensagens com 15 variáveis e links de suporte. Veja [Identidade visual](Identidade-Visual) e [Variáveis de mensagem](Variaveis-de-Mensagem).
-
-**Quais idiomas a interface tem?**
-Inglês (en-US) e português do Brasil (pt-BR). A política `Language` escolhe o idioma ou segue o idioma de exibição do Windows. Mensagens personalizadas são exibidas como escritas.
-
-**A janela é acessível?**
-Foi projetada para teclado, leitores de tela, alto contraste, temas claro e escuro e DPI por monitor, mas o repositório não traz um relatório de teste com tecnologias assistivas. Veja [Acessibilidade](Acessibilidade).
-
-## Intune e Group Policy
-
-**Por que o Intune só aceita o ADML em inglês?**
-A importação de ADMX do Intune (em preview) aceita apenas o ADML en-US. O ADML pt-BR é para Group Policy. Veja [Intune: importação de ADMX](Intune-Importacao-ADMX).
-
-**Preciso do Intune?**
-Não. As políticas funcionam por Group Policy, e o `Install.ps1` pode ser executado por outra ferramenta de distribuição, como SYSTEM. O repositório documenta o app Win32 do Intune. Veja [Implantação via Group Policy](Implantacao-via-Group-Policy).
-
-**O que preciso para usar Remediations?**
-Licenças Windows Enterprise E3 ou E5, Education A3 ou A5 ou Windows VDA, execução como SYSTEM em 64 bits e saída de até 2048 caracteres. Veja [Intune: Correções](Intune-Correcoes).
-
-**Como o Intune detecta o app?**
-Pelo `Win32-app\Detect.ps1` do zip de arquivos do Intune (o mesmo para x64 e ARM64), que verifica o serviço, os binários e a versão. Veja [Intune: app Win32](Intune-App-Win32).
-
-**Intune e GPO configurando o mesmo valor?**
-Evite. O produto só lê o registro; a resolução do conflito não é definida por ele. Veja [Implantação via Group Policy](Implantacao-via-Group-Policy).
+**É acessível?**
+A janela aceita teclado, leitores de tela, alto contraste, tema claro e escuro e diferentes escalas de tela ([Acessibilidade](Acessibilidade)).
 
 ## Operação
 
-**Como testo sem reiniciar um computador?**
-Use `RebootManager.Diagnostics.exe simulate` (relógio virtual) e `preview` (janela com dados de exemplo). Veja [Testes e simulação](Testes-e-Simulacao).
+**Como vejo o estado de um computador?**
+`Get-Status.ps1`, `RebootManager.Diagnostics.exe status` ou a chave de status no registro ([Status e relatórios](Status-e-Relatorios)).
 
-**Como vejo o estado de um dispositivo?**
-`RebootManager.Diagnostics.exe status`, `Get-Status.ps1` ou a chave `Status` do registro. Veja [Status e relatórios](Status-e-Relatorios).
+**Por que um computador não reiniciou?**
+O `RebootManager.Diagnostics.exe status` diz em palavras, na linha *Automatic restart*. Os eventos 1600 e 1602 dizem o que o Windows respondeu ([Solução de problemas](Solucao-de-Problemas)).
 
 **Onde ficam os logs?**
-Na pasta de logs do Intune Management Extension, se existir, ou em `C:\ProgramData\Jornada365\RebootManager\Logs`. Veja [Registros de log](Registros-de-Log).
+`J365-RebootManager-*.log`, junto dos logs do Intune ou na pasta `Logs` do produto, e o log de eventos de Aplicativo ([Registros de log](Registros-de-Log), [IDs de evento](IDs-de-Evento)).
 
-**Como atualizo ou removo?**
-Reexecute o `Install.ps1` com o novo pacote (o ciclo é mantido) ou use o `Uninstall.ps1` (a política não é removida). Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao).
+**Como testo uma configuração sem risco?**
+Com `simulate` e `preview` da ferramenta de diagnóstico: nenhum dos dois pode reiniciar nada ([Testes e simulação](Testes-e-Simulacao)).
 
-**Funciona em Windows Server ou ARM64?**
-Não foi testado. O alvo suportado é Windows 10 22H2 e Windows 11 x64; há compilação ARM64 sem teste em hardware. Veja [Limitações conhecidas](Limitacoes-Conhecidas).
+**Como coleto dados para o suporte?**
+Com `Export-Diagnostics.ps1`. Por padrão, ele troca nomes de computadores e usuários ([Exportando diagnósticos](Exportando-Diagnosticos)).
 
-**Quanto espaço ocupa?**
-O pacote autossuficiente tem cerca de 183 MB no win-x64 (medido no pacote 1.0.0; 78 MB compactado) (inclui os runtimes .NET e WPF); nada mais precisa ser instalado.
+**Um usuário consegue burlar?**
+Um usuário comum, não. Um administrador local pode parar o serviço ou alterar o registro: o produto não é inviolável para administradores, mas as Correções e a conformidade personalizada mostram isso ([Modelo de segurança](Modelo-de-Seguranca)).
 
-## Projeto
-
-**Qual é a licença?**
-MIT. O projeto foi criado por Sérgio Sant'Ana Júnior para a comunidade Jornada 365 e não é afiliado à Microsoft.
-
-**Como relato um problema de segurança?**
-Em particular, pelo GitHub Security Advisories, sem abrir issue pública. Veja [Modelo de segurança](Modelo-de-Seguranca).
-
-**Como contribuo?**
-Veja o [CONTRIBUTING.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CONTRIBUTING.md) e [Compilando o código](Compilando-o-Codigo). Nunca teste reinicializações em um computador real: use o simulador ou uma VM descartável.
-
-## Veja também
-
-* [Solução de problemas](Solucao-de-Problemas)
-* [Limitações conhecidas](Limitacoes-Conhecidas)
-* [Visão geral](Visao-Geral)
+**Como relato um erro ou uma vulnerabilidade?**
+Erros como [issue](https://github.com/sesantanajr/Intune-RebootManager/issues); vulnerabilidades em particular, pelo [GitHub Security Advisories](https://github.com/sesantanajr/Intune-RebootManager/security/policy).

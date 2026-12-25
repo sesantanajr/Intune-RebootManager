@@ -2,93 +2,76 @@
 
 English: [Intune Remediations](Intune-Remediations)
 
-O repositório inclui dois pares de scripts de detecção e correção para o recurso **Remediations** do Intune (em português, "Correções"): um para a **saúde do produto** e outro para dispositivos **vencidos**. Esta página explica o que cada par faz, os requisitos de licença e de execução e como configurá-los. **Nenhum script de Remediations reinicia o computador**, em nenhuma circunstância: a orientação da Microsoft é que Remediations não reiniciem dispositivos, e o produto decide a reinicialização somente pela política.
+Dois pares opcionais de scripts para as *Correções* (Remediations) do Intune: um mantém o produto funcionando, o outro lembra os usuários de dispositivos vencidos. **Nenhum deles reinicia um computador, nunca.** O produto funciona sem eles.
 
-> **Ainda não validado no Intune.** Os scripts rodaram no runner do CI, mas a implantação pelas Remediations do Intune ficou bloqueada no tenant de documentação (verificação de licença do Windows desligada); veja o [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md). O passo 5 do [Guia de implantação](Implantacao-no-Intune-Passo-a-Passo) mostra onde criá-las.
+> Os scripts são testados em computadores Windows reais a cada compilação, em PowerShell de 32 e de 64 bits. Eles ainda não foram executados pelo próprio Intune: o tenant usado na documentação não tem a verificação de licença do Windows, e sem ela o Intune não oferece as Correções ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
 ## Requisitos
 
-| Requisito | Detalhe |
-|---|---|
-| Licença | Windows Enterprise E3 ou E5, Education A3 ou A5, ou Windows Virtual Desktop Access (VDA). É uma exigência da Microsoft para Remediations. Confirme na documentação atual. |
-| Execução | Como SYSTEM (não use as credenciais do usuário conectado). |
-| Arquitetura | Habilite "Executar script no PowerShell de 64 bits". Os scripts leem o registro de 64 bits. |
-| Verificação de assinatura | Não (os scripts não são assinados). |
-| PowerShell | Windows PowerShell 5.1; os scripts são ASCII puro e autocontidos (cada arquivo funciona sozinho). |
-| Saída | O Intune guarda até 2048 caracteres da saída padrão. Os scripts escrevem **uma linha**; a de saúde limita o texto a 2000 caracteres. |
-| Códigos de saída | `0` = sem problema (detecção) ou sucesso (correção); `1` = problema encontrado (detecção) ou falha (correção). |
-| Produto instalado | Os pares dependem do app Win32 já implantado (veja [Intune: app Win32](Intune-App-Win32)). |
-
-Os arquivos estão na pasta `Remediations` do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (e em `scripts\Remediations` no repositório, ou em `out\intune-<rid>` se você compilar). Como não há agendamento embutido, o Intune define a frequência na atribuição.
+* A Microsoft exige Windows Enterprise E3/E5, Education A3/A5 ou Windows VDA para as Correções, e a verificação de licença precisa estar habilitada no tenant ([Microsoft: Remediations](https://learn.microsoft.com/intune/device-management/tools/deploy-remediations)).
+* Os scripts estão na pasta `Remediations` do [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip).
 
 ## Par 1: saúde do produto
 
-| Arquivo | Função |
+O `Detect-RebootManagerHealth.ps1` pergunta ao próprio serviço se ele funciona, em vez de só olhar se está iniciado.
+
+| Saída | Significado |
 |---|---|
-| `Detect-RebootManagerHealth.ps1` | Somente leitura. Procura problemas e imprime uma linha. |
-| `Remediate-RebootManagerHealth.ps1` | Restaura o serviço sem reinstalar. |
+| `Reboot Manager is healthy. 2.0.0` | Tudo funciona |
+| `A setup of Reboot Manager is running; checked again next time.` | Não é um problema |
+| `Reboot Manager has a problem: missing RebootManager.UI.exe` | Falta um arquivo de programa |
+| `… service not installed`, `… service disabled`, `… service Stopped` | O serviço não está em execução. Um computador ligado há menos de 15 minutos não é relatado, porque o Windows inicia o serviço com atraso |
+| `… the service runs but does not answer` | Ele não respondeu duas vezes em um minuto |
+| `… no evaluation for 6 hours` | O serviço responde, mas não avalia há mais de 5 horas |
+| `… policy invalid …` | Um valor da política está errado. Nenhum script conserta isso: corrija o perfil |
 
-### Detecção
+O `Remediate-RebootManagerHealth.ps1` executa o `Repair.ps1` instalado: confere os arquivos, restaura as permissões, o serviço e suas ações de recuperação, e inicia o serviço, ou o reinicia quando ele não responde. Não baixa nada. Quando há arquivos ausentes ou danificados, a saída diz que o app Win32 precisa ser implantado de novo.
 
-O script relata **problema** (código 1) quando encontra qualquer um destes itens:
+## Par 2: tempo sem reiniciar
 
-| Texto na saída | Condição |
+O `Detect-RebootCompliance.ps1` escreve uma linha e só relata um problema quando o dispositivo está vencido:
+
+```text
+Compliance=Overdue; UptimeHours=171.4; Stage=Critical; Mode=NotifyOnly; Deadline=2026-12-20T09:00:00Z; Snoozes=5/0; PendingUpdateRestart=True
+```
+
+| Compliance | Significado | Problema |
+|---|---|---|
+| `Compliant` | Abaixo do limite de aviso | Não |
+| `WarningPeriod` | Os lembretes começaram | Não |
+| `Overdue` | Acima do tempo máximo | **Sim** |
+
+Quando o serviço não responde, o tempo é estimado a partir da última avaliação ou da última partida do Windows, e a linha diz isso. Um erro do próprio script não é relatado como problema.
+
+O `Remediate-RebootCompliance.ps1` pede ao serviço que avalie agora, para que o usuário receba o lembrete atual. Se e quando o computador reinicia continua sendo decisão da política.
+
+Mesmo sem o segundo script este par é útil: a coluna de saída no Intune é um relatório de toda a frota.
+
+## Criar no Intune
+
+*Devices > Scripts and remediations > Remediations > Create*, uma vez para cada par.
+
+| Configuração | Valor |
 |---|---|
-| `missing RebootManager.Service.exe` ou `missing RebootManager.UI.exe` | Binário ausente em `Program Files\Jornada365\RebootManager`. |
-| `service not installed` | O serviço `J365RebootManager` não existe. |
-| `service disabled` | Tipo de início desabilitado. |
-| `service <estado>` | O serviço não está em execução (por exemplo, `service Stopped`). |
-| `no evaluation for N.N h` | O serviço está em execução, mas não publica uma avaliação há mais de 2 horas (`LastEvaluationUtc`). |
-| `policy invalid` | `PolicyValid` diferente de 1 no status publicado. |
-| `no status published (ComplianceReporting disabled or service starting)` | O serviço está em execução, mas não há chave `Status`. |
+| Run this script using the logged-on credentials | **No** (SYSTEM) |
+| Enforce script signature check | No, a menos que você assine os scripts |
+| Run script in 64-bit PowerShell | Yes ou No, os dois funcionam |
+| Atribuição | O grupo de dispositivos do app |
+| Agendamento | Uma vez por dia basta |
 
-A saída é `Reboot Manager unhealthy: <lista separada por ponto e vírgula>` ou `Reboot Manager healthy.` O último item **depende de `ComplianceReporting`**: com essa política desabilitada, o produto não publica o status e a detecção sempre relata problema. Se você desabilita o relatório local de conformidade, não use este par sem ajustar o script, ou considere a falha esperada. Veja [Status e relatórios](Status-e-Relatorios).
+Comece pelo par de saúde. Use o segundo quando os dispositivos estiverem pelo menos na fase *lembrar*: enquanto o produto só observa, os usuários não veem lembretes.
 
-### Correção
+Para experimentar um script em um dispositivo, como administrador:
 
-O script de correção executa, nesta ordem:
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Detect-RebootManagerHealth.ps1; $LASTEXITCODE
+```
 
-1. Se `RebootManager.Service.exe` não existe, imprime `Reboot Manager files are missing: redeploy the Win32 app (no action taken).` e termina com 1. **Nunca baixa nem instala o produto.**
-2. Se o serviço não existe, executa `Scripts\Repair.ps1` (instalado com o produto) e confere de novo; se ainda não existir, termina com 1.
-3. Se o tipo de início estiver desabilitado, restaura `delayed-auto`.
-4. Reaplica as ações de recuperação do serviço (reinício após 1 minuto, 1 minuto e 5 minutos; reinicia a contagem de falhas após 24 horas).
-5. Se o serviço não estiver em execução, inicia-o e aguarda até 60 segundos.
+## Correções ou conformidade personalizada?
 
-Resultado: `Reboot Manager remediation: <ações>` com código 0, ou uma mensagem de falha com código 1. O script **não altera políticas** e **não resolve** `policy invalid` nem `no evaluation`: esses casos exigem investigação (veja [Solução de problemas](Solucao-de-Problemas)).
-
-## Par 2: dispositivos vencidos
-
-| Arquivo | Função |
+| Você quer | Use |
 |---|---|
-| `Detect-RebootCompliance.ps1` | Somente leitura. Relata `1` quando a conformidade publicada é `Overdue`. |
-| `Remediate-RebootCompliance.ps1` | Pede ao serviço que reavalie agora. **Não reinicia.** |
+| Encontrar e reparar problemas, ver um relatório | Correções (esta página) |
+| Marcar um dispositivo como não conforme, por exemplo para o Acesso Condicional | [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada) |
 
-### Detecção
-
-* Com o status publicado pelo serviço, imprime uma linha como `Compliance=<valor>; UptimeHours=<n>; Stage=<estágio>; Mode=<modo>; Deadline=<UTC>; Snoozes=<usados>/<restantes>; PendingUpdateRestart=<0|1>` e retorna 1 somente quando `Compliance` é `Overdue`. `Compliant` e `WarningPeriod` retornam 0.
-* **Sem o status** (produto não instalado ou relatório desabilitado), usa o horário de boot do sistema operacional contra `MaximumUptimeHours` da política (168 quando não configurado) e imprime uma nota de que o Fast Startup pode impedir que o uptime do Windows seja zerado em desligamentos.
-* Em caso de erro do próprio script, retorna 0 (não gera falso positivo).
-
-### Correção
-
-Executa `RebootManager.Diagnostics.exe reevaluate`, que pede ao serviço que releia a política e avalie imediatamente, de modo que o usuário receba o lembrete atual. Mensagens: `Re-evaluation requested; the user is reminded according to the policy. No restart was performed by this script.` (código 0) ou uma das falhas (código 1): produto não instalado, serviço parado ou solicitação recusada. **A reinicialização, se ocorrer, é decidida pelo serviço de acordo com a política** (prazo, adiamentos, contagem final) e não por esta correção. Se a política estiver em auditoria ou somente notificar, nada reinicia.
-
-## Configurar no Intune
-
-1. Em *Dispositivos > Scripts e correções* (nome do menu conforme o portal; verifique a versão atual), crie uma **correção** (script package).
-2. Selecione o script de detecção e o de correção do par.
-3. Marque: executar com credenciais de usuário = **Não**; impor verificação de assinatura = **Não**; executar em PowerShell de 64 bits = **Sim**.
-4. Atribua ao grupo de dispositivos e defina a frequência (diária costuma bastar para a saúde; o repositório não define uma recomendação).
-5. Acompanhe o relatório: a coluna de saída mostra a linha impressa pelo script.
-
-Comece pelo par de saúde, em um grupo piloto. Use o par de dispositivos vencidos somente depois de a política estar em notificação ou imposição; em auditoria, `Compliance` ainda é calculado, mas o usuário não vê nenhum lembrete. Veja [Estratégia de implantação](Estrategia-de-Implantacao).
-
-## Segurança
-
-Um teste Pester de análise estática, aplicado a todos os scripts do repositório, falha se algum comando casar com `Restart-Computer`, `Stop-Computer`, `shutdown` com `/r`, `/s`, `/f` ou `/g`, `Set-ExecutionPolicy`, `Add-MpPreference`, `Set-MpPreference`, `Invoke-Expression`, `Invoke-WebRequest`, `Start-BitsTransfer`, downloads, `AbortSystemShutdown` ou `wuauserv`. Esse teste é uma verificação estática da árvore de sintaxe, não substitui revisão nem teste em Windows. Veja [Testes e simulação](Testes-e-Simulacao) e [Modelo de segurança](Modelo-de-Seguranca).
-
-## Veja também
-
-* [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada)
-* [Referência dos scripts](Referencia-dos-Scripts)
-* [Status e relatórios](Status-e-Relatorios)
+Veja também: [Status e relatórios](Status-e-Relatorios), [Referência dos scripts](Referencia-dos-Scripts), [Solução de problemas](Solucao-de-Problemas).

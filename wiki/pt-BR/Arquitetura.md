@@ -1,120 +1,249 @@
 # Arquitetura
 
-English: [Architecture](Architecture)
-
-Esta página descreve os componentes do Reboot Manager, como a política é carregada, como o estado é guardado e como serviço e agente conversam. O documento completo do repositório, com mais diagramas, está em [ARCHITECTURE.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/ARCHITECTURE.md) e em [docs/pt-BR/ARQUITETURA.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/ARQUITETURA.md).
+English: [ARCHITECTURE.md](Architecture)
 
 ## Componentes
 
 ```mermaid
 flowchart LR
   subgraph Admin["Administração"]
-    Intune["Intune: ADMX, app Win32,\nRemediations, Custom Compliance"]
-    GPO["Group Policy"]
+    Intune["Intune: importação de ADMX, app Win32,\nRemediations, Custom Compliance"]
+    GPO["Group Policy\n(Central Store)"]
   end
   Reg[("HKLM\\SOFTWARE\\Policies\\\nJornada365\\RebootManager")]
   subgraph S0["Sessão 0 (LocalSystem)"]
-    Svc["RebootManager.Service.exe"]
+    Svc["RebootManager.Service.exe\npolítica, máquina de estados, reinicialização"]
     State[("ProgramData\\...\\State\\state.json")]
     Status[("HKLM\\SOFTWARE\\Jornada365\\\nRebootManager\\Status")]
   end
-  subgraph S1["Sessões de usuário"]
-    UI["RebootManager.UI.exe --agent"]
+  subgraph S1["Sessão de cada usuário"]
+    UI["RebootManager.UI.exe --agent\nnotificação, janela, ícone na bandeja"]
   end
-  Diag["RebootManager.Diagnostics.exe"]
+  Diag["RebootManager.Diagnostics.exe\nstatus, simulate, preview"]
   Intune --> Reg
   GPO --> Reg
   Reg -->|RegNotifyChangeKeyValue| Svc
   Svc <--> State
   Svc --> Status
   Svc -->|CreateProcessAsUser| UI
-  UI <-->|pipe nomeado| Svc
+  UI <-->|"pipe nomeado (ACL, 64 KB, comandos fechados)"| Svc
   Diag <-->|pipe nomeado| Svc
   Status --> Intune
 ```
 
 | Projeto | Destino | Papel |
 |---|---|---|
-| `RebootManager.Core` | `net10.0` | Catálogo, leitura e validação de políticas; máquina de estados (`RebootEngine`); cálculos de adiamento, prazo, calendário de manutenção, exceções e estágios; rastreamento de boot; gravação atômica do estado; log CMTrace; identidade visual; modelos de mensagem; idiomas; simulador. Sem API do Windows, portanto testável em qualquer plataforma. |
-| `RebootManager.IPC` | `net10.0` | Contratos, enquadramento, validação, limite de taxa, servidor e cliente do pipe. |
-| `RebootManager.Service` | `net10.0-windows` | Serviço do Windows (LocalSystem): lê políticas, inspeciona eventos de boot, enumera sessões, inicia o agente por sessão, executa a reinicialização e publica o status. |
-| `RebootManager.UI` | `net10.0-windows` (WPF) | Agente do usuário. Nunca roda na sessão 0 e nunca elevado. |
-| `RebootManager.Diagnostics` | `net10.0-windows` | Ferramenta de linha de comando. Não consegue reiniciar o computador. |
+| `RebootManager.Core` | `net472` | Catálogo, leitura e validação de políticas; máquina de estados (`RebootEngine`); cálculo de adiamento, prazo, calendário de manutenção, exceções e estágios; evidências e rastreamento de boot; ordem das chamadas de reinicialização (`RestartPlan`); gravação atômica do estado; log CMTrace; validação de identidade visual; modelos de mensagem; idiomas; simulador. Sem API do Windows: totalmente testável. |
+| `RebootManager.IPC` | `net472` | Contratos, enquadramento, validação, limite de taxa, servidor e cliente do pipe. |
+| `RebootManager.Service` | `net472` | Serviço do Windows (LocalSystem): lê políticas, inspeciona eventos de boot, enumera sessões, inicia o agente por sessão, executa a reinicialização e publica o status. |
+| `RebootManager.UI` | `net472` (WPF) | Agente do usuário. Nunca roda na sessão 0 e nunca elevado. |
+| `RebootManager.Diagnostics` | `net472` | Ferramenta de linha de comando. Não consegue reiniciar o computador. |
 
-A interface nunca roda como SYSTEM e o serviço nunca mostra interface (os serviços interativos do Windows não são usados). Todas as decisões de reinicialização são do serviço; o agente apenas exibe e encaminha as escolhas do usuário.
+Os programas usam o .NET Framework que faz parte do Windows (4.7.2 ou posterior), então nada é instalado além do próprio produto:
+17 arquivos, cerca de 2 MB. Os mesmos arquivos rodam em x64 e, de forma nativa, no Windows 11 para ARM64. As medições e as
+alternativas, inclusive Rust, estão no [ADR 0001](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0001-runtime.md); o motivo de o instalador ser um conjunto de scripts
+PowerShell está no [ADR 0002](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0002-installer.md).
 
-## Pipeline de política
+A interface nunca roda como SYSTEM e o serviço nunca mostra interface. Todas as decisões de reinicialização são do serviço; o
+agente apenas exibe e encaminha as escolhas do usuário.
 
-`tools/policy_catalog.py` é a fonte única: 101 políticas e 114 valores de registro. `tools/generate.py` gera o ADMX, os dois ADMLs, o catálogo C#, a referência de políticas nos dois idiomas, os perfis de referência e a matriz de rastreabilidade. O CI falha quando os arquivos gerados estão desatualizados ou quando um valor de registro não é usado pelo código.
+## Políticas
+
+`tools/policy_catalog.py` é a fonte única (102 políticas, 115 valores de registro). `tools/generate.py` gera o ADMX, os dois ADMLs,
+o catálogo C#, a referência de políticas nos dois idiomas, os perfis e a matriz de rastreabilidade. O CI falha quando os arquivos
+gerados estão desatualizados ou quando um valor de registro não é usado pelo código.
 
 Em execução:
 
-1. A visão de 64 bits da chave de políticas é lida; variáveis de ambiente nunca são expandidas.
-2. Os tipos e as faixas são normalizados. Números gravados como `REG_SZ` são aceitos. Valor desconhecido gera aviso e é ignorado; valor com tipo errado ou fora da faixa torna a política **inválida**.
-3. A validação semântica confere regras entre campos (limite de aviso menor que o uptime máximo, sequência de adiamento decrescente, dias, horários, cores, URLs, locais de imagem, nomes de processo).
-4. Política **válida** vira a última política válida (guardada no estado). Política **inválida** mantém a última válida para exibição, marca `PolicyValid = 0` e **nenhuma reinicialização automática** acontece até a correção.
+1. `RegistryPolicySource` lê a visão de 64 bits da chave de políticas (variáveis de ambiente nunca são expandidas). O serviço é
+   avisado das mudanças e também relê a chave em cada avaliação, então um aviso perdido nunca deixa uma política antiga valendo.
+2. `PolicyLoader` normaliza tipos e faixas (números gravados como `REG_SZ` são aceitos) e registra valores desconhecidos como aviso.
+3. `PolicyValidator` confere as regras de sentido (limite de aviso menor que o tempo máximo, sequência decrescente, dias, horários,
+   cores, URLs, locais das imagens...).
+4. Uma política **válida** vira a última política válida (guardada no estado). Uma política **inválida** mantém a última válida para
+   exibição, marca `PolicyValid = false` e **nenhuma reinicialização automática** acontece até a correção.
 
-O serviço observa a chave com `RegNotifyChangeKeyValue` e reavalia ao detectar mudança. Veja [Referência do registro](Referencia-do-Registro).
-
-## Modo efetivo
-
-Quatro chaves de política definem o modo. Veja [Modos de reinicialização](Modos-de-Reinicializacao).
+## Modo efetivo (três chaves)
 
 | Condição | Modo |
 |---|---|
 | `Enabled = 0` | Desativado |
-| `AuditMode = 1`, `ManagementMode = AuditOnly` ou `SnoozeStrategy = AuditOnly` | Somente auditoria |
-| `ManagementMode = NotifyOnly` ou `MandatoryRestart = 0` | Somente notificar |
-| Caso contrário, por `RestartBehavior` | Graceful, Mandatory (padrão) ou ForceAppsAfterCountdown |
+| `AuditMode = 1`, `ManagementMode = AuditOnly` ou `SnoozeStrategy = AuditOnly` | Somente auditoria (apenas log) |
+| `ManagementMode = NotifyOnly` ou `MandatoryRestart = 0` | Somente notificação (nunca reinicia) |
+| Caso contrário, `RestartBehavior = Graceful` | Uma tentativa; os aplicativos podem impedir |
+| Caso contrário, `RestartBehavior = Mandatory` (padrão) | Novas tentativas; os aplicativos podem impedir |
+| Caso contrário, `RestartBehavior = ForceAppsAfterCountdown` | Fecha os aplicativos: risco de perder dados |
+
+Reinicialização automática exige **três configurações explícitas**: `ManagementMode = Enforce`, `MandatoryRestart = 1` e
+`AuditMode = 0`. Os padrões nunca reiniciam um dispositivo.
 
 ## Relógio do ciclo
 
-O relógio de parede não mede o ciclo. O serviço usa dois relógios monotônicos: `GetTickCount64` (inclui suspensão e hibernação) e `QueryUnbiasedInterruptTime` (exclui), conforme `UptimeCalculation`. Temporizadores são guardados em milissegundos do ciclo, então mudar o relógio, o fuso ou o horário de verão não move um prazo. Valores de data e hora são derivados só para exibição e para o calendário de manutenção.
+O relógio de parede não mede o ciclo. O serviço usa dois relógios monotônicos: `GetTickCount64` (inclui suspensão e hibernação) e
+`QueryUnbiasedInterruptTime` (exclui), conforme `UptimeCalculation`. Temporizadores são guardados em milissegundos do ciclo, então
+mudar o relógio, o fuso ou o horário de verão nunca move um prazo.
 
-## Sessões e agente
+## Validação de boot
 
-* O serviço enumera as sessões (WTS) e inicia `RebootManager.UI.exe` em cada sessão elegível com `WTSQueryUserToken` e `CreateProcessAsUser`, usando o token do próprio usuário.
-* O agente só é necessário quando há um estágio de lembrete ativo (ou uma reinicialização agendada) e o modo é interativo. Em auditoria, desativado ou com política inválida, nenhum agente é iniciado.
-* Uma instância por sessão (mutex `Local\Jornada365.RebootManager.Agent`). Se o agente sair enquanto um lembrete é devido, o serviço o inicia de novo (com intervalo mínimo de 2 minutos por sessão).
-* Com `SharedDeviceBehavior = NotifyConsoleOnly`, só a sessão de console é elegível. Veja [Dispositivos compartilhados](Dispositivos-Compartilhados).
+Um novo kernel é reconhecido por uma identidade que desaparece com ele (uma chave volátil do registro). O contador monotônico e o
+relógio decidem quando a identidade não existe. Como o kernel anterior parou é lido do log do Sistema, do registro mais novo para
+trás, até o início do kernel anterior ao atual:
 
-## Pipe nomeado
+| Evidência, nesta ordem | Classificação |
+|---|---|
+| Kernel-Power 41 ou EventLog 6008, gravados pelo kernel atual | Desligamento inesperado: queda de energia ou falha (aceito) |
+| Kernel-Power 109 do kernel anterior, ação de energia 5 | Reinicialização |
+| Kernel-Power 109 do kernel anterior, ação de energia 4 ou 6 | Desligamento completo |
+| User32 1074 do kernel anterior, só quando falta o 109 | Reinicialização ou desligamento completo, pelo texto localizado |
+| Nenhuma dessas | Causa desconhecida (aceita: um kernel novo realmente iniciou) |
+| Kernel-Boot 27 do kernel atual, tipo 1 | Boot com Inicialização Rápida (híbrido) |
+| Kernel-Boot 27 do kernel atual, tipo 2 | Retomada de hibernação |
 
-* Nome `\\.\pipe\Jornada365.RebootManager.v1`, criado com `FirstPipeInstance` para que outro processo não ocupe o nome.
-* ACL: SYSTEM com controle total; Administradores e Usuários autenticados com leitura e escrita **sem** `CreateNewInstance`; REDE negada.
-* Mensagens de até 64 KB (comprimento de 4 bytes little-endian e JSON UTF-8), tempo limite de E/S de 10 s, limite de taxa por processo (`IpcMaxRequestsPerMinute`, padrão 60).
-* Conjunto fechado de comandos: `GetStatus`, `WaitForUpdate`, `Snooze`, `RestartNow`, `ScheduleRestart`, `ReportNotification`, `ReportSignals`, `Log`, `Reevaluate`. Nenhum comando aceita caminhos, linhas de comando ou scripts.
-* A identidade do chamador vem do handle do pipe, nunca da mensagem. As ações exigem um usuário interativo em sessão diferente de zero e elegível; `Reevaluate` exige administrador ou SYSTEM. O cliente recusa um servidor que não esteja na sessão 0.
+O evento Kernel-General 12 marca onde um kernel termina e o próximo começa. O que decide é a posição dos registros, não a hora,
+porque o relógio pode ter sido corrigido entre um e outro. Sempre que o Windows grava números, são eles que contam; por isso o
+idioma do Windows não importa.
 
-## Persistência
+`BootValidationMode = FullBootOnly` e `RestartOrFullShutdown` se comportam igual (um kernel novo é um boot completo). Um boot com
+Inicialização Rápida é aceito com `BootValidationMode = RestartOrShutdown` **ou** `AcceptHybridShutdown = 1`. O desligamento completo
+conta com `AcceptFullShutdown = 1` (padrão). Suspensão, retomada de hibernação, saída da conta e troca de usuário nunca zeram o
+ciclo. A Inicialização Rápida nunca é desativada. Evidência inconclusiva nunca pede reinicialização automática.
 
-`C:\ProgramData\Jornada365\RebootManager` guarda `State` (`state.json`), `Cache`, `Assets`, `Logs` e `Diagnostics`. O `state.json` é gravado de forma atômica (arquivo temporário e substituição, com `state.json.bak`), com versão de esquema e SHA-256 do conteúdo. Esquema mais novo é recusado; arquivo corrompido usa o backup; se ambos falharem, um novo ciclo começa com carência (nunca uma reinicialização inesperada). Pontos de reanálise (reparse points) são recusados.
+## Máquina de estados
+
+```mermaid
+stateDiagram-v2
+  [*] --> Monitoring
+  Monitoring --> Warning: limite de aviso
+  Warning --> Snoozed: o usuário adia
+  Snoozed --> Warning: fim do adiamento
+  Warning --> DeferredByException: apresentação, reunião, bateria, app crítico...
+  DeferredByException --> Warning: exceção encerrada ou tempo esgotado
+  Warning --> FinalWarning: prazo - contagem, ou adiamentos esgotados
+  FinalWarning --> RestartPending: fim da contagem (espera do calendário)
+  FinalWarning --> RestartInitiated: fim da contagem
+  RestartPending --> RestartInitiated: janela permitida
+  RestartInitiated --> RestartCompleted: novo kernel confirmado
+  RestartInitiated --> Warning: sem confirmação em 10 min, ou 3 min quando o usuário pediu
+  RestartCompleted --> Monitoring
+  Monitoring --> AuditOnly: modo de auditoria
+  Monitoring --> PolicyError: política inválida
+  Monitoring --> Recovery: arquivo de estado ilegível
+  Recovery --> Monitoring
+  Monitoring --> Disabled: Enabled = 0
+```
+
+### Regras do prazo
+
+* O **prazo final** é o momento da reinicialização automática: último boot válido + `MaximumUptimeHours` (tempo do ciclo).
+* A **contagem final** (`FinalCountdownMinutes`) começa em *prazo - contagem* ou quando os adiamentos acabaram e o último terminou.
+* Pisos protegem quem acabou de conhecer o produto: o primeiro aviso antecede a reinicialização em pelo menos
+  `max(MinimumNoticeHours, FinalCountdownMinutes)`; depois da instalação ou da recuperação do estado vale `FirstInstallGraceHours`;
+  depois de retomar ou entrar na conta, `PostResumeGraceMinutes` / `PostLogonGraceMinutes` empurram a contagem (no máximo três
+  extensões por ciclo).
+* Adiamentos nunca passam do prazo; o último é encurtado quando necessário. Nenhum adiamento é infinito.
+* Exceções (apresentação, tela cheia, reunião, RDP, bateria, aplicativo crítico, sessão bloqueada, Windows Installer ocupado, vários
+  usuários) seguram a contagem dentro de um limite por ciclo (`MaximumExceptionMinutes`). Com `DeadlinePrecedence = DeadlineWins` o
+  prazo absoluto não é adiado por exceções; com `WindowsAndExceptionsFirst`, ele espera.
+* O calendário de manutenção (janela, horário ativo, fim de semana) pode levar a reinicialização automática para o próximo horário
+  permitido.
+* Uma contagem que ninguém pôde ver (o dispositivo dormia, ninguém estava conectado) é mostrada de novo por pelo menos cinco minutos.
+* O usuário pode agendar a reinicialização para antes do prazo e cancelar o agendamento até ela começar.
 
 ## Execução da reinicialização
 
-1. O motor cria um pedido de reinicialização (identificador, motivo, iniciado pelo usuário ou automático, forçar aplicativos, instalar atualizações).
-2. Em reinicialização automática, o serviço **relê a política** e confirma; se não for mais permitido, cancela.
-3. Se o Windows já estiver desligando, nada é enviado.
-4. `InitiateShutdownW` com período de espera 0 e `SHUTDOWN_RESTART`; `SHUTDOWN_FORCE_OTHERS` somente em ForceAppsAfterCountdown; `SHUTDOWN_INSTALL_UPDATES` quando `CoordinateRestartRequests` está ligada e há atualizações pendentes (se o Windows rejeitar o sinalizador, a chamada é repetida sem ele).
-5. A reinicialização só é **confirmada** por um novo boot de kernel. Sem ele em 10 minutos, a tentativa conta como falha.
+1. O motor cria um pedido (`RestartRequest`: identificação, motivo, do usuário ou automático, forçar, instalar atualizações).
+2. Para reinicialização automática, o serviço **relê a política** e chama `ConfirmAutomaticRestart`; se não for mais permitido, o
+   pedido é cancelado.
+3. Se o Windows já estiver desligando (`SM_SHUTTINGDOWN`), nada é enviado.
+4. `RestartPlan` decide quem pede ao Windows e como. A primeira chamada aceita encerra o plano:
 
-Veja [Modos de reinicialização](Modos-de-Reinicializacao).
+   | Situação | Chamada |
+   |---|---|
+   | Graceful ou Mandatory, com usuário conectado | `InitiateShutdownW` com o token desse usuário: os aplicativos podem se opor por causa de trabalho não salvo |
+   | ForceAppsAfterCountdown, ou ninguém conectado | `InitiateShutdownW` como serviço; `SHUTDOWN_FORCE_OTHERS` e `SHUTDOWN_FORCE_SELF` só em ForceAppsAfterCountdown |
+   | O Windows recusa as opções (erro 87) | A mesma chamada sem *instalar atualizações* e *reabrir aplicativos* |
+   | O Windows ainda recusa, por exemplo porque há vários usuários conectados (erro 1191) | `InitiateSystemShutdownExW` como serviço |
+
+   Opções: `SHUTDOWN_INSTALL_UPDATES` com `CoordinateRestartRequests` ligado e atualizações pendentes; `SHUTDOWN_RESTARTAPPS` com
+   `ReopenAppsAfterRestart` ligado e usuário conectado. Os erros 1115 e 1190 significam que já há uma reinicialização em andamento:
+   ela é respeitada. Cada chamada e a resposta ficam no log (eventos 1600 e 1602).
+5. A reinicialização só é **confirmada** por um novo kernel. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa
+   conta como falha; novas tentativas seguem `RestartRetryLimit` e `RestartRetryCooldownMinutes`.
+6. **Proteção contra loop**: seis reinicializações automáticas em 24 h, ou duas seguidas menos de 60 minutos após o boot, bloqueiam
+   novas reinicializações automáticas por 24 h.
+
+`AbortSystemShutdown` nunca é chamado: reinicializações do Windows Update, do Intune e do Configuration Manager nunca são canceladas,
+e o Windows Update nunca é desativado.
+
+## Sessões e agente
+
+* O serviço inicia o agente em cada sessão elegível com o token do usuário conectado (`WTSQueryUserToken`, `CreateProcessAsUser`):
+  todas as sessões interativas, ou só a do console com `SharedDeviceBehavior = NotifyConsoleOnly`.
+* O agente só roda enquanto há algo a mostrar: um estágio de lembrete ou uma reinicialização agendada, em um modo que fala com o
+  usuário. Em auditoria, desativado ou com política inválida, nenhum agente roda.
+* Há um agente por sessão. Quando ele termina e ainda é necessário, o serviço o inicia de novo, no máximo a cada dois minutos.
+
+## IPC
+
+* Pipe `\\.\pipe\Jornada365.RebootManager.v1`, criado com `FirstPipeInstance` para que outro processo não ocupe o nome.
+* ACL: controle total para SYSTEM; leitura e escrita **sem** `CreateNewInstance` para Administradores e Usuários Autenticados;
+  acesso pela rede negado.
+* Enquadramento: tamanho em 4 bytes (little-endian) + JSON UTF-8, no máximo 64 KB, tempo limite de E/S de 10 s.
+* Conjunto fechado de comandos: `GetStatus`, `WaitForUpdate`, `Snooze`, `RestartNow`, `ScheduleRestart`, `CancelSchedule`,
+  `ReportNotification`, `ReportSignals`, `Log`, `Reevaluate`. Nenhum aceita caminho, linha de comando ou script.
+* A identidade vem do handle do pipe e da impersonação em nível de identificação, nunca da mensagem. Ações exigem um usuário
+  interativo em uma sessão elegível; `Reevaluate` exige administrador ou SYSTEM.
+* Limite de taxa por processo (`IpcMaxRequestsPerMinute`). O cliente recusa um servidor que não esteja na sessão 0.
+
+## Nomes e locais
+
+| Item | Local ou nome |
+|---|---|
+| Programas | `C:\Program Files\Jornada365\RebootManager`, scripts em `Scripts` |
+| Dados | `C:\ProgramData\Jornada365\RebootManager`: `State`, `Cache`, `Assets`, `Logs`, `Diagnostics` |
+| Serviço | `J365RebootManager`, nome de exibição *Jornada 365 Reboot Manager*, LocalSystem, início automático com atraso, reinício após falha |
+| Chave de políticas | `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` |
+| Chave do produto | `HKLM\SOFTWARE\Jornada365\RebootManager`, com `Status` e a chave volátil `KernelSession` |
+| Entrada em Configurações > Aplicativos | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Jornada365.RebootManager` |
+| Identidade das notificações | AppUserModelID `Jornada365.RebootManager`: um atalho no menu Iniciar e um registro de cada usuário |
+
+## Persistência
+
+`state.json` é gravado de forma atômica: arquivo temporário com gravação direta e `File.Replace`, que mantém `state.json.bak`. O
+arquivo tem versão de esquema e SHA-256 do conteúdo. Um esquema mais novo é recusado; um arquivo corrompido usa a cópia; se as duas
+falharem, um novo ciclo começa com a carência de primeira instalação (nenhuma reinicialização inesperada). Links são recusados, e a
+pasta de dados só é usada quando pertence ao SYSTEM ou aos administradores. Arquivos da versão 1.0 são lidos como estão: o ciclo
+sobrevive à atualização.
+
+## Logs
+
+* Formato CMTrace: `J365-RebootManager-Service.log`, `-UI.log` (mensagens do agente recebidas pelo pipe), `-Policy.log` e os logs dos
+  scripts `-Install.log`, `-Repair.log`.
+* Local: pasta de logs do IME (`C:\ProgramData\Microsoft\IntuneManagementExtension\Logs`), com alternativa em
+  `C:\ProgramData\Jornada365\RebootManager\Logs` (política `LogLocation`).
+* Rotação por tamanho para arquivos `.lo_` e retenção por idade (`MaxLogSizeMB`, `LogRetentionDays`). Linhas escritas enquanto outro
+  programa segura o arquivo são guardadas e gravadas depois.
+* Log de Eventos de Aplicativo, origem `Jornada365-RebootManager`, IDs de 1000 a 2200 (página *IDs de evento* da wiki).
+
+## Tratamento de falhas
+
+* Um erro inesperado em uma avaliação é registrado (evento 1002) e a avaliação é repetida depois de uma pausa crescente. Depois de
+  cinco seguidos o processo termina, e as configurações de recuperação do serviço o iniciam de novo (após 1, 1 e 5 minutos).
+* O agente é iniciado de novo quando termina. Quando o serviço não responde, o agente espera cada vez mais e nunca desiste.
+* Uma janela ou notificação que deixou de ser verdade é retirada: quando a contagem começa, quando o lembrete foi respondido em
+  outro lugar ou quando o agente inicia de novo.
 
 ## Decisões de projeto
 
 | Decisão | Motivo |
 |---|---|
-| Serviço C# e agente WPF self-contained | Sem pré-requisito de runtime, sem PowerShell 7, sem Electron e sem módulos externos. |
-| Toast WinRT com atalho e AppUserModelID, sem Windows App SDK | O App SDK exige bootstrapper e runtime para aplicativos não empacotados. |
-| Agente iniciado por sessão pelo serviço | O serviço enxerga logon, desbloqueio e troca de console; o usuário não consegue iniciar uma segunda cópia. |
-| `FullBootOnly` e `RestartOrFullShutdown` equivalentes | Uma nova sessão de kernel é um boot completo nos dois casos; manter os dois valores evita quebrar atribuições. |
-| Causa de desligamento desconhecida é aceita | Uma nova sessão de kernel realmente iniciou; recusar puniria o usuário por eventos ausentes. |
-| Prazo é o momento da reinicialização | Simples de explicar a usuários e auditores; a contagem o antecede. |
-| Extensões de carência limitadas a 3 | Evita adiamento sem fim por suspensões ou logons repetidos. |
-| Gerador em Python para o ADMX | Um catálogo gera ADMX, ADML, C#, documentação e rastreabilidade, sem duplicatas editadas à mão. |
-
-## Veja também
-
-* [Como funciona o ciclo](Como-Funciona-o-Ciclo)
-* [Modelo de segurança](Modelo-de-Seguranca)
-* [Registros de log](Registros-de-Log)
+| Serviço C# + agente WPF sobre o .NET Framework do Windows | Nenhum runtime para instalar ou atualizar, 2 MB em vez de 182 MB, um pacote para x64 e ARM64 ([ADR 0001](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0001-runtime.md)). |
+| Instalador PowerShell que funciona como uma transação | Legível pelo administrador, volta sozinho à versão anterior ([ADR 0002](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0002-installer.md)). |
+| Reinicializações educadas são pedidas com o token do usuário | O Windows recusa o pedido educado de um serviço quando há usuário conectado (erro 1191). |
+| `ToastNotificationManager` do WinRT + atalho com AUMID, em vez do Windows App SDK | O App SDK exige um runtime para aplicativos sem pacote. |
+| Agente iniciado pelo serviço em cada sessão | O serviço vê entrada, desbloqueio e troca de console; o usuário não consegue abrir uma segunda cópia. |
+| Causa de desligamento desconhecida é aceita | Um kernel novo realmente iniciou; recusar puniria o usuário por eventos ausentes. |
+| Números dos eventos antes do texto | O evento 1074 é gravado no idioma do Windows; Kernel-Power 109 e Kernel-Boot 27 trazem números. |
+| Prazo = momento da reinicialização | Simples de explicar para usuários e auditores; a contagem vem antes dele. |
+| No máximo 3 extensões de carência | Evita o adiamento sem fim por suspensão ou entrada repetida. |
+| Gerador Python para o ADMX | Um catálogo alimenta ADMX, ADML, C#, documentação e rastreabilidade; nada é duplicado à mão. |

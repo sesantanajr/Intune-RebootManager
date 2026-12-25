@@ -1,112 +1,72 @@
 [English](Home) · **Português (Brasil)**
 
+![Intune Reboot Manager: gestão de reinicializações do Windows com Microsoft Intune e Política de Grupo](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/assets/branding/hero-banner.png)
+
 # Intune Reboot Manager
 
-English: [Home](Home)
+Lembra as pessoas de reiniciar o computador com Windows, permite adiar dentro dos seus limites e, só se você decidir, reinicia o computador depois de uma contagem visível. Para dispositivos gerenciados com Microsoft Intune ou Política de Grupo.
 
-O Intune Reboot Manager é uma solução de gerenciamento de reinicialização do Windows para administradores de Microsoft Intune e Group Policy. Um serviço C# (LocalSystem) mede o tempo desde o último boot válido, um agente WPF avisa o usuário dentro de limites que você define, e scripts PowerShell 5.1 e modelos administrativos ADMX/ADML cuidam da implantação, da conformidade e do diagnóstico. Esta wiki descreve como a solução funciona, como implantá-la e como operá-la.
+![Janela de lembrete com dados de exemplo](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Warning-light.png)
 
-> **Seguro por padrão.** Uma instalação nova apenas audita: calcula prazos e grava logs, mas não mostra notificações e não reinicia nada. Reinicialização automática exige três configurações explícitas: `ManagementMode = Enforce`, `MandatoryRestart = 1` e `AuditMode = 0`. Política inválida nunca reinicia o dispositivo.
+## Download
+
+**Versão 2.0.0** · [novidades](Novidades) · [todas as versões](https://github.com/sesantanajr/Intune-RebootManager/releases)
+
+| Arquivo | O que é |
+|---|---|
+| **[Intune-RebootManager-2.0.0.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0.intunewin)** | O aplicativo para o Intune (Win32). Um só arquivo para x64 e ARM64, 1 MB |
+| **[Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip)** | Modelos ADMX/ADML, script de detecção, correções (Remediations) e conformidade personalizada |
+
+Outros arquivos, conteúdo e como conferir: [Baixar](Baixar).
+
+## Comece aqui
+
+| Se você quer | Leia |
+|---|---|
+| **Implantar com o Intune** | [Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo), com capturas de tela |
+| Implantar com Política de Grupo | [Implantação via Política de Grupo](Implantacao-via-Group-Policy) |
+| Atualizar da versão 1.0 | [Novidades](Novidades) e depois [Atualização e desinstalação](Atualizacao-e-Desinstalacao) |
+| Saber o que o produto faz e não faz | [Visão geral](Visao-Geral) |
+| Conferir os requisitos | [Requisitos](Requisitos) |
+| Escolher uma configuração | [Perfis de referência](Perfis-de-Referencia) e [Estratégia de implantação](Estrategia-de-Implantacao) |
+| Consultar uma configuração | [Referência de políticas](Referencia-de-Politicas) |
+| Resolver um problema | [Solução de problemas](Solucao-de-Problemas) e [Perguntas frequentes](Perguntas-Frequentes) |
+| Experimentar sem mexer em um dispositivo | [Testes e simulação](Testes-e-Simulacao) |
+
+## Seguro por padrão
+
+* Uma instalação nova **só observa**: calcula prazos e grava logs, não mostra nada aos usuários e não reinicia nada.
+* A reinicialização automática exige três configurações explícitas ao mesmo tempo: `ManagementMode = 2` (Enforce), `MandatoryRestart = 1` e `AuditMode = 0`.
+* Uma política inválida nunca reinicia um computador.
+* Os scripts do Intune nunca reiniciam um computador.
+* O produto nunca cancela uma reinicialização do Windows Update, do Intune ou do Configuration Manager, e nunca desativa a Inicialização Rápida nem o Windows Update.
+* Ele não é inviolável para administradores locais.
+
+## Páginas por assunto
+
+| Assunto | Páginas |
+|---|---|
+| Conceitos | [Arquitetura](Arquitetura), [Como funciona o ciclo](Como-Funciona-o-Ciclo), [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup), [Estratégias de adiamento](Estrategias-de-Adiamento), [Prazos e contagem final](Prazos-e-Contagem-Final), [Modos de reinicialização](Modos-de-Reinicializacao), [Exceções e adiamentos automáticos](Excecoes), [Janelas de manutenção](Janelas-de-Manutencao), [Integração com o Windows Update](Integracao-com-Windows-Update) |
+| Implantação | [Intune: app Win32](Intune-App-Win32), [Intune: importação de ADMX](Intune-Importacao-ADMX), [Intune: Correções](Intune-Correcoes), [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada), [Atualização e desinstalação](Atualizacao-e-Desinstalacao) |
+| Experiência do usuário | [Notificações](Notificacoes), [Identidade visual](Identidade-Visual), [Variáveis de mensagem](Variaveis-de-Mensagem), [Acessibilidade](Acessibilidade), [Dispositivos compartilhados](Dispositivos-Compartilhados) |
+| Operação | [Referência dos scripts](Referencia-dos-Scripts), [CLI de diagnóstico](CLI-de-Diagnostico), [Registros de log](Registros-de-Log), [IDs de evento](IDs-de-Evento), [Status e relatórios](Status-e-Relatorios), [Exportando diagnósticos](Exportando-Diagnosticos), [Referência do registro](Referencia-do-Registro) |
+| Segurança | [Modelo de segurança](Modelo-de-Seguranca), [Privacidade](Privacidade), [Limitações conhecidas](Limitacoes-Conhecidas) |
+| Desenvolvimento | [Compilando o código](Compilando-o-Codigo), [Testes e simulação](Testes-e-Simulacao) |
 
 ## Em resumo
 
-| Tema | O que o produto faz |
+| Item | Valor |
 |---|---|
-| Ciclo | Mede o tempo desde o último boot válido com relógio monotônico. Suspensão, hibernação, logoff e troca de usuário não zeram o ciclo. |
-| Adiamento | Progressivo (8 h, 4 h, 2 h, 1 h e 30 min por padrão), fixo, só prazo, sem adiamento ou somente auditoria. Nenhum adiamento ultrapassa o prazo final. |
-| Reinicialização | Só com a trava de três chaves. Contagem final visível antes de reiniciar; o serviço relê a política imediatamente antes de agir. |
-| Respeito ao usuário | Apresentações, tela cheia, reuniões (heurística), RDP, bateria, aplicativos críticos, sessão bloqueada, janela de manutenção, horário ativo e fim de semana. |
-| Identidade visual | Nome da empresa e do aplicativo, cores, logotipo, banner, ícone, mensagens com 15 variáveis e links de suporte. |
-| Gestão | 101 políticas ADMX (114 valores de registro), ADML en-US e pt-BR, app Win32, Remediations e Custom Compliance. |
-| Observabilidade | Logs CMTrace, Log de Eventos de Aplicativo, status local no registro e diagnóstico anonimizado. Sem telemetria. |
+| Serviço | `J365RebootManager` (*Jornada 365 Reboot Manager*), LocalSystem, início automático (atrasado) |
+| Programas | `C:\Program Files\Jornada365\RebootManager` |
+| Dados | `C:\ProgramData\Jornada365\RebootManager` (State, Cache, Assets, Logs, Diagnostics) |
+| Chave de política | `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` |
+| Chave de status | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` |
+| Log de eventos | Aplicativo, origem `Jornada365-RebootManager`, IDs 1000 a 2200 |
+| Arquivos de log | `J365-RebootManager-*.log`, formato CMTrace, junto dos logs do Intune |
+| Políticas | 102 políticas, 115 valores de registro, ADML em inglês e português |
+| Idiomas dos lembretes | Inglês (EUA) e português (Brasil) |
 
-O produto nunca desativa o Fast Startup, nunca cancela reinicializações do Windows Update, do Intune ou do Configuration Manager e não é inviolável para administradores locais. Detalhes em [Modelo de segurança](Modelo-de-Seguranca) e [Limitações conhecidas](Limitacoes-Conhecidas).
+## Projeto
 
-## Por onde começar
-
-1. Leia a [Visão geral](Visao-Geral) e os [Requisitos](Requisitos).
-2. Entenda o [ciclo de reinicialização](Como-Funciona-o-Ciclo) e os [modos de reinicialização](Modos-de-Reinicializacao).
-3. Siga a **[Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo)**, com capturas de tela: baixe a [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest), importe as políticas e publique o app Win32.
-4. Sem Intune, use [Group Policy](Implantacao-via-Group-Policy). Para gerar o pacote você mesmo, veja [Compilando o código](Compilando-o-Codigo).
-5. Siga a [estratégia de implantação](Estrategia-de-Implantacao): auditoria, piloto em NotificationOnly e, depois, imposição.
-
-## Índice por assunto
-
-### Conceitos
-
-| Página | Conteúdo |
-|---|---|
-| [Visão geral](Visao-Geral) | O que é, o que faz e o que nunca faz |
-| [Requisitos](Requisitos) | Windows, licenças, Intune e Group Policy |
-| [Arquitetura](Arquitetura) | Serviço, agente, pipe nomeado, estado e política |
-| [Como funciona o ciclo](Como-Funciona-o-Ciclo) | Máquina de estados do boot até a reinicialização |
-| [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup) | Quais boots reiniciam o ciclo |
-| [Estratégias de adiamento](Estrategias-de-Adiamento) | Progressivo, fixo, só prazo, sem adiamento e auditoria |
-| [Prazos e contagem final](Prazos-e-Contagem-Final) | Como o prazo é calculado e protegido |
-| [Modos de reinicialização](Modos-de-Reinicializacao) | Auditoria, somente notificar, Graceful, Mandatory e Force |
-| [Exceções e adiamentos automáticos](Excecoes) | Apresentação, reunião, bateria, RDP e outras |
-| [Janelas de manutenção](Janelas-de-Manutencao) | Janela, horário ativo e fim de semana |
-| [Integração com o Windows Update](Integracao-com-Windows-Update) | Reinicialização pendente e coordenação |
-
-### Experiência do usuário
-
-| Página | Conteúdo |
-|---|---|
-| [Notificações](Notificacoes) | Toast, janela de lembrete e ícone na área de notificação |
-| [Identidade visual](Identidade-Visual) | Logotipo, banner, cores e tema |
-| [Variáveis de mensagem](Variaveis-de-Mensagem) | As 15 variáveis e as regras de texto |
-| [Acessibilidade](Acessibilidade) | Teclado, leitores de tela, alto contraste e DPI |
-
-### Implantação
-
-| Página | Conteúdo |
-|---|---|
-| [Compilando o código](Compilando-o-Codigo) | Build, pacote e `.intunewin` |
-| [Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo) | Guia com capturas de tela do portal |
-| [Intune: app Win32](Intune-App-Win32) | Instalação, desinstalação e detecção |
-| [Intune: importação de ADMX](Intune-Importacao-ADMX) | Limites da importação e perfil de configuração |
-| [Implantação via Group Policy](Implantacao-via-Group-Policy) | Central Store e ADML pt-BR |
-| [Intune: Remediations (Correções)](Intune-Correcoes) | Saúde do serviço e conformidade de reinicialização |
-| [Intune: Custom Compliance](Intune-Conformidade-Personalizada) | Script de descoberta e arquivo de regras |
-| [Perfis de referência](Perfis-de-Referencia) | Audit, NotificationOnly, Relaxed, Balanced, Strict, Critical e SharedDevices |
-| [Estratégia de implantação](Estrategia-de-Implantacao) | Piloto, ondas e reversão |
-
-### Referência
-
-| Página | Conteúdo |
-|---|---|
-| [Referência de políticas](Referencia-de-Politicas) | As 101 políticas por categoria |
-| [Referência do registro](Referencia-do-Registro) | Chaves de política, produto e status |
-| [Referência dos scripts](Referencia-dos-Scripts) | Parâmetros e códigos de saída |
-| [CLI de diagnóstico](CLI-de-Diagnostico) | `RebootManager.Diagnostics.exe` |
-| [IDs de evento](IDs-de-Evento) | Todos os eventos 1000 a 2200 |
-
-### Operação
-
-| Página | Conteúdo |
-|---|---|
-| [Registros de log](Registros-de-Log) | Arquivos, formato, rotação e Log de Eventos |
-| [Status e relatórios](Status-e-Relatorios) | Chave Status e uso em Intune |
-| [Exportando diagnósticos](Exportando-Diagnosticos) | ZIP anonimizado |
-| [Solução de problemas](Solucao-de-Problemas) | Sintomas, causas e verificações |
-| [Atualização e desinstalação](Atualizacao-e-Desinstalacao) | O que é preservado e o que é removido |
-| [Dispositivos compartilhados](Dispositivos-Compartilhados) | Vários usuários no mesmo computador |
-| [Testes e simulação](Testes-e-Simulacao) | Simulador, testes automatizados e limites da validação |
-
-### Segurança e dúvidas
-
-| Página | Conteúdo |
-|---|---|
-| [Modelo de segurança](Modelo-de-Seguranca) | Ameaças, controles e o que o produto nunca faz |
-| [Privacidade](Privacidade) | Dados lidos, gravados e nunca enviados |
-| [Perguntas frequentes](Perguntas-Frequentes) | Respostas curtas |
-| [Limitações conhecidas](Limitacoes-Conhecidas) | O que o produto não faz ou não garante |
-
-## Links do repositório
-
-* [README em português](https://github.com/sesantanajr/Intune-RebootManager/blob/main/README.pt-BR.md)
-* [Referência completa e gerada das políticas (pt-BR)](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/POLICY-REFERENCE.md)
-* [Arquitetura (pt-BR)](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/ARQUITETURA.md)
-* [SECURITY.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/SECURITY.md) · [KNOWN_LIMITATIONS.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/KNOWN_LIMITATIONS.md) · [CHANGELOG.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md)
-
-Projeto de código aberto sob licença MIT, criado por Sérgio Sant'Ana Júnior para a comunidade [Jornada 365](https://jornada365.cloud). Microsoft, Windows e Intune são marcas do grupo Microsoft; este projeto não é afiliado à Microsoft.
+Código aberto sob a [licença MIT](https://github.com/sesantanajr/Intune-RebootManager/blob/main/LICENSE), criado por Sérgio Sant'Ana Júnior para a comunidade [Jornada 365](https://jornada365.cloud). Não é afiliado à Microsoft. [Repositório](https://github.com/sesantanajr/Intune-RebootManager/blob/main/README.pt-BR.md) · [Changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md) · [O que foi testado](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md) · [Relatar um problema](https://github.com/sesantanajr/Intune-RebootManager/issues) · [Relatar uma vulnerabilidade](https://github.com/sesantanajr/Intune-RebootManager/security/policy)

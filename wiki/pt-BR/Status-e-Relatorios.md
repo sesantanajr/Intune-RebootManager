@@ -10,7 +10,7 @@ O serviço publica localmente, a cada avaliação, um resumo do ciclo do disposi
 |---|---|---|
 | Chave de registro `Status` | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` | Fonte para scripts, Remediations e Conformidade personalizada. Disponível mesmo com o serviço parado (último retrato). |
 | CLI | `RebootManager.Diagnostics.exe status [--json]` | Estado em tempo real pedido ao serviço, com contagem, adiamento, reinicialização agendada e motivo de deferimento. |
-| Script | `Get-Status.ps1 [-AsJson]` | Resumo local com instalação, serviço e valores publicados. |
+| Script | `Get-Status.ps1 [-AsJson]` | Resumo com instalação, serviço e ciclo. Pergunta primeiro ao serviço; o campo `Source` diz se a resposta é atual ou o último status publicado. |
 
 ```powershell
 & "$env:ProgramFiles\Jornada365\RebootManager\Scripts\Get-Status.ps1"
@@ -24,7 +24,7 @@ A lista completa de valores, com tipos e formatos, está em [Referência do regi
 A política *Habilitar o Relatório Local de Conformidade* (`ComplianceReporting`, padrão habilitada) controla a publicação:
 
 * Habilitada: a subchave `Status` é atualizada a cada avaliação do serviço (intervalo máximo padrão de 15 minutos, `EvaluationInterval`; o serviço também pode avaliar antes disso).
-* Desabilitada: o serviço **apaga** a subchave `Status`. Os scripts de detecção de saúde e de conformidade que dependem dela passam a relatar "sem status": veja [Intune: Correções](Intune-Correcoes).
+* Desabilitada: o serviço **apaga** a subchave `Status`. Os scripts do Intune continuam funcionando, porque perguntam ao próprio serviço e só usam essa chave quando ele não responde: veja [Intune: Correções](Intune-Correcoes).
 
 ## Valores publicados
 
@@ -59,8 +59,8 @@ O cálculo vale em **todos os modos**, inclusive em auditoria: é a forma de med
 
 | Recurso | Uso |
 |---|---|
-| Remediations (`Detect-RebootCompliance.ps1`) | Imprime uma linha com `Compliance`, uptime, estágio, modo, prazo, adiamentos e reinicialização pendente; falha quando `Overdue`. O relatório do Intune mostra essa saída por dispositivo. |
-| Remediations (`Detect-RebootManagerHealth.ps1`) | Relata serviço parado, binários ausentes, política inválida e falta de avaliação por mais de 2 horas. |
+| Remediations (`Detect-RebootCompliance.ps1`) | Imprime uma linha com `Compliance`, uptime, estágio, modo, prazo, adiamentos e reinicialização pendente; falha quando `Overdue`. O relatório do Intune mostra essa saída por dispositivo. Quando o serviço não responde, a linha traz uma estimativa e diz isso. |
+| Remediations (`Detect-RebootManagerHealth.ps1`) | Relata programa ou serviço ausente, serviço desativado, parado ou que não responde, política inválida e falta de avaliação por mais de 5 horas (o maior intervalo que a política permite é de 4). |
 | Conformidade personalizada | `Discovery-RebootCompliance.ps1` e `RebootCompliance.json` marcam como não conforme um dispositivo sem o produto, sem serviço em execução ou vencido. |
 
 Veja [Intune: Correções](Intune-Correcoes) e [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada). O repositório não traz um painel de relatórios próprio: use os relatórios dessas funções do Intune ou colete os dados com seu próprio mecanismo.
@@ -73,7 +73,7 @@ Veja [Intune: Correções](Intune-Correcoes) e [Intune: Conformidade personaliza
 | `PolicyValid = 0` | Política inválida; veja o log `Policy` e `validate-policy`. Nenhuma reinicialização automática. |
 | `State = DeferredByException` | Uma exceção ou a janela de manutenção está segurando a contagem; veja `Deferral` na CLI (`Exception:...`, `MaintenanceWindow`, `ActiveHours`, `Weekend`). |
 | `State = RestartPending` com `Compliance = Overdue` | As tentativas automáticas esgotaram ou aguardam intervalo; os lembretes continuam. Veja [Modos de reinicialização](Modos-de-Reinicializacao). |
-| `LastEvaluationUtc` antiga e serviço em execução | O serviço pode estar travado: a correção de saúde acusa após 2 horas. |
+| `LastEvaluationUtc` antiga e serviço em execução | O serviço pode estar travado: a verificação de saúde acusa após 5 horas e a correção o reinicia. |
 | `LastValidBootUtc` antigo apesar de reinicializações ou desligamentos recentes | Os boots podem não ter sido aceitos pela política (evento 1011), então o ciclo continua acumulando. Veja `LastValidBootKind` e [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup). |
 
 ## Privacidade

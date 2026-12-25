@@ -2,6 +2,8 @@
 
 **Start**
 * [Home](Home)
+* [**Download**](Download)
+* [What is new in 2.0](What-Is-New)
 * [Overview](Overview)
 * [Requirements](Requirements)
 
@@ -59,9 +61,10 @@
 
 ### Português (Brasil)
 
-
 **Início**
-* [Intune Reboot Manager](Inicio)
+* [Início](Inicio)
+* [**Baixar**](Baixar)
+* [Novidades da 2.0](Novidades)
 * [Visão geral](Visao-Geral)
 * [Requisitos](Requisitos)
 
@@ -80,7 +83,7 @@
 * [**Implantação no Intune passo a passo**](Implantacao-no-Intune-Passo-a-Passo)
 * [Intune: app Win32](Intune-App-Win32)
 * [Intune: importação de ADMX](Intune-Importacao-ADMX)
-* [Implantação via Group Policy](Implantacao-via-Group-Policy)
+* [Implantação via Política de Grupo](Implantacao-via-Group-Policy)
 * [Intune: Correções (Remediations)](Intune-Correcoes)
 * [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada)
 * [Perfis de referência](Perfis-de-Referencia)

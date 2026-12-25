@@ -2,7 +2,7 @@
 
 Português (Brasil): [Acessibilidade](Acessibilidade)
 
-The reminder window and the toasts are built to work with keyboard, screen readers, high contrast and scaled displays. This page describes what the product implements, how themes and contrast are handled, and what to check before a rollout. It describes implemented behavior only; it is not a conformance statement.
+The reminder window and the toasts are built to work with keyboard, screen readers, high contrast and scaled displays. This page describes what the product implements, how themes and contrast are handled, and what to check before a rollout. It describes implemented behavior only. It is not a conformance statement: no test with people who use assistive technologies has been done.
 
 ## Keyboard and screen readers
 
@@ -11,8 +11,10 @@ The reminder window and the toasts are built to work with keyboard, screen reade
 | Keyboard | Buttons are standard WPF controls, reachable with Tab. **Esc** closes the choice panel (snooze or schedule options) or the window when closing is allowed. |
 | Automation names | Controls carry an automation ID and a name, so UI Automation clients (Narrator, NVDA, JAWS, test tools) can identify them. The progress bar has an automation name. |
 | Headings | The title is exposed as a level 1 heading. |
+| Hidden elements | Buttons and texts that do not apply at the moment are not announced (Windows 10 version 1903 and later). |
 | Live regions | The countdown and the result text (for example "Reminder postponed.") are announced through a polite live region. The countdown is announced **once per minute**, not every second, so it does not flood a screen reader. |
-| Focus | The window is not modal and does not block other applications. |
+| Focus | The window is not modal and does not block other applications. A reminder comes to the front without taking the keyboard, so nobody presses a button by accident while typing. When a question or a list opens, its first button gets the focus. |
+| Help text | *Restart now* carries the warning about unsaved work, and about other people who are signed in. |
 | Language | Texts are English (United States) or Portuguese (Brazil), per `Language` ([Message variables](Message-Variables)). |
 
 Toasts use the standard Windows notification text and button elements, which Windows exposes to assistive technologies.
@@ -37,7 +39,7 @@ Dark theme example (final countdown):
 
 * The agent declares per-monitor DPI awareness (PerMonitorV2), so the window stays sharp when moved between monitors with different scaling.
 * On multi-monitor setups the window opens on the monitor under the mouse pointer, at the position configured by `DialogPosition` (center, bottom right or top right) ([Notifications](Notifications)).
-* The window is 560 device-independent pixels wide, so it scales with the display scaling factor.
+* The window is 560 device-independent pixels wide, so it scales with the display scaling factor. On a small screen or with large text the text scrolls and the buttons stay in view.
 
 ## Motion and sound
 

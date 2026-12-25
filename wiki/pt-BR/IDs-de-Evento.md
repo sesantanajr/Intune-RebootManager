@@ -2,7 +2,7 @@
 
 English: [Event IDs](Event-IDs)
 
-Cada decisão ou ocorrência relevante do Reboot Manager tem um identificador numérico fixo. Esta página lista **todos os 37 identificadores** definidos no produto, com o nível, o significado e onde o evento é gravado. O mesmo número aparece no texto do log em arquivo (prefixo `[id]`) e como ID do evento no Log de Eventos do Windows (log Aplicativo, origem `Jornada365-RebootManager`). Os níveis e os locais abaixo foram obtidos do ponto do código em que cada evento é emitido.
+Cada decisão ou ocorrência relevante do Reboot Manager tem um identificador numérico fixo. Esta página lista **todos os 39 identificadores** definidos no produto, com o nível, o significado e onde o evento é gravado. O mesmo número aparece no texto do log em arquivo (prefixo `[id]`) e como ID do evento no Log de Eventos do Windows (log Aplicativo, origem `Jornada365-RebootManager`). Os níveis e os locais abaixo foram obtidos do ponto do código em que cada evento é emitido.
 
 ## Onde cada evento é gravado
 
@@ -19,6 +19,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 |---|---|---|---|---|
 | 1000 | ServiceStarted | Informação | Arquivo e Log de Eventos | Serviço iniciado: "Service started (version X, policy valid\|invalid)". |
 | 1001 | ServiceStopped | Informação | Arquivo e Log de Eventos | Serviço parado: "Service stopped (version X)". A **falha de inicialização** ("Initialization failed: ...") reutiliza o 1001 com nível **Erro**, somente em arquivo. |
+| 1002 | ServiceError | Erro | Arquivo e Log de Eventos | Uma avaliação falhou por um erro inesperado ("Evaluation failed (1 of 5), next attempt in 30 s: ..."). Ela é repetida depois de uma pausa crescente. Depois de cinco falhas seguidas, o serviço termina e o Windows o inicia de novo. |
 | 1010 | BootValidated | Informação | Arquivo e Log de Eventos | Um boot válido iniciou ou confirmou o ciclo: primeira observação do dispositivo, nova sessão de kernel aceita ou boot com Fast Startup aceito pela política. |
 | 1011 | BootNotAccepted | Aviso ou Informação | Arquivo e Log de Eventos | Nova sessão de kernel **não aceita** pela política, então o uptime continua acumulando. Aviso para um desligamento completo recusado (`AcceptFullShutdown = 0`); Informação para um boot com Fast Startup recusado. |
 | 1012 | ClockChanged | Aviso | Arquivo e Log de Eventos | Mudança de relógio maior que a tolerância (`BootTimeToleranceSeconds`). Os prazos usam relógio monotônico e não se movem. |
@@ -52,6 +53,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 | 1301 | SnoozeGranted | Informação | Arquivo e Log de Eventos | Adiamento concedido, com o novo horário. |
 | 1302 | SnoozeRejected | Informação | Arquivo e Log de Eventos | Adiamento recusado, com o motivo (por exemplo, sem adiamentos, contagem ativa, duração inválida). Veja [Estratégias de adiamento](Estrategias-de-Adiamento). |
 | 1303 | RestartScheduledByUser | Informação | Arquivo e Log de Eventos | O usuário agendou a reinicialização para um horário anterior ao prazo. |
+| 1304 | ScheduleCancelled | Informação | Arquivo e Log de Eventos | O usuário cancelou o agendamento; os lembretes normais voltam. |
 
 ## Exceções (1400 a 1499)
 
@@ -72,9 +74,9 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 
 | ID | Nome | Nível | Onde | Significado |
 |---|---|---|---|---|
-| 1600 | RestartRequested | Aviso ou Informação | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | O pedido de reinicialização foi criado (Aviso: "Restart requested...") e aceito pelo Windows (Informação: "accepted by Windows"). O serviço também grava, somente em arquivo, "Restart ... sent to Windows". |
+| 1600 | RestartRequested | Aviso ou Informação | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | O pedido de reinicialização foi criado (Aviso: "Restart requested...") e aceito pelo Windows (Informação: "accepted by Windows"). O serviço também grava, somente em arquivo, cada chamada e a resposta do Windows, por exemplo "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." |
 | 1601 | RestartConfirmed | Informação | Arquivo e Log de Eventos | Um novo boot confirmou a reinicialização solicitada. |
-| 1602 | RestartFailed | Erro | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | A reinicialização não ocorreu (por exemplo, aplicativos bloquearam ou o Windows recusou); a mensagem diz se haverá nova tentativa. Em arquivo, o serviço registra também "Restart ... failed: erro". |
+| 1602 | RestartFailed | Erro | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | A reinicialização não ocorreu: o Windows recusou o pedido, ou não houve novo boot em 10 minutos (3 minutos quando o usuário pediu), por exemplo porque um aplicativo segurou a reinicialização. A mensagem diz se haverá nova tentativa. Se o Windows recusou, a entrada em arquivo tem cada chamada e o código de erro. |
 | 1603 | RebootLoopProtection | Erro | Arquivo e Log de Eventos | A proteção contra loop bloqueou novas reinicializações automáticas por 24 horas. |
 | 1604 | RestartSkippedShutdownInProgress | Informação | Arquivo e Log de Eventos (e também somente em arquivo no envio) | A reinicialização não foi enviada porque o Windows já está desligando. |
 
@@ -116,6 +118,7 @@ Níveis do Windows: 1 crítico, 2 erro, 3 aviso, 4 informação. O produto não 
 
 | Evento | Motivo |
 |---|---|
+| 1002 | Erro inesperado no serviço. |
 | 1101 | Política inválida: nenhuma reinicialização automática. |
 | 1602 e 1603 | Falha ou bloqueio de reinicialização. |
 | 1700 | Estado recuperado; verifique o disco e o ciclo do dispositivo. |

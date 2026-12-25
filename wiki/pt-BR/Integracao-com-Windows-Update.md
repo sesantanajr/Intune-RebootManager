@@ -36,7 +36,7 @@ Os pisos de proteção continuam valendo: aviso mínimo, carência da primeira i
 
 ## Instalação de atualizações na reinicialização
 
-Quando o Reboot Manager solicita a reinicialização com `CoordinateRestartRequests` e `DetectPendingRestart` habilitadas e há pendência, o pedido inclui `SHUTDOWN_INSTALL_UPDATES`. O evento 1600 registra `install updates: True` e o log do serviço registra "install updates" no envio. Se o Windows rejeitar o sinalizador (`ERROR_INVALID_PARAMETER`), o serviço repete a chamada sem ele. Como o Windows decide quais atualizações são aplicadas nessa reinicialização não é detalhado além da documentação da API `InitiateShutdownW`.
+Quando o Reboot Manager solicita a reinicialização com `CoordinateRestartRequests` e `DetectPendingRestart` habilitadas e há pendência, o pedido inclui `SHUTDOWN_INSTALL_UPDATES`. O evento 1600 registra `install updates: True` e o log do serviço registra "install updates" no envio. Se o Windows rejeitar as opções (`ERROR_INVALID_PARAMETER`), o serviço repete a chamada sem elas; se `InitiateShutdownW` não aceitar o pedido de forma alguma, a função usada no lugar não tem opções. A reinicialização acontece mesmo assim e o Windows Update instala as atualizações do seu jeito. Como o Windows decide quais atualizações são aplicadas nessa reinicialização não é detalhado além da documentação da API `InitiateShutdownW`.
 
 ## Mensagens
 

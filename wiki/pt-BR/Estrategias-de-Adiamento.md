@@ -16,7 +16,7 @@ A estratégia é escolhida em *Configurar a Estratégia de Adiamento* (`SnoozeSt
 | 3 | `NoSnooze` | Mostra só notificações e a contagem final; nenhum adiamento é oferecido. |
 | 4 | `AuditOnly` | Força o modo de auditoria (nada é exibido, nada é reiniciado). |
 
-`EnableSnooze` (`SnoozeEnabled`, padrão habilitado) desliga todos os adiamentos: o usuário só pode reiniciar agora ou agendar (quando permitido).
+`SnoozeEnabled = 0` (o padrão é 1) desliga todos os adiamentos, como `NoSnooze`: o usuário só pode reiniciar agora ou agendar (quando permitido).
 
 ## Padrão
 
@@ -86,4 +86,4 @@ O botão de adiamento exibe "Lembrar mais tarde" quando não há duração defin
 
 * [Referência de políticas](Referencia-de-Politicas)
 * [Notificações](Notificacoes)
-* [IDs de evento](IDs-de-Evento) (1300 a 1303)
+* [IDs de evento](IDs-de-Evento) (1300 a 1304)

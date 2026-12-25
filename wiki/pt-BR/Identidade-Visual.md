@@ -17,8 +17,8 @@ O Reboot Manager é white-label: você define nomes, cores, logotipo, banner, í
 | Política | Valor | Padrão | Uso |
 |---|---|---|---|
 | Configurar o Nome da Empresa | `CompanyName` | vazio | Cabeçalho da janela e variável `{CompanyName}`. Até 100 caracteres. Texto simples, nunca interpretado como código, HTML ou XAML. |
-| Configurar o Nome do Departamento | `DepartmentName` | vazio | Assinatura das mensagens e variável `{DepartmentName}`. Até 100 caracteres. Quando vazio, usa o texto interno "Suporte de TI". |
-| Configurar o Nome de Exibição da Aplicação | `ApplicationDisplayName` | "Reboot Manager" | Janela, área de notificação e remetente do toast. Até 64 caracteres. Também nomeia o atalho do menu Iniciar que carrega o AppUserModelID. |
+| Configurar o Nome do Departamento | `DepartmentName` | vazio | Ao lado do nome da empresa no cabeçalho da janela e variável `{DepartmentName}`. Até 100 caracteres. |
+| Configurar o Nome de Exibição da Aplicação | `ApplicationDisplayName` | "Reboot Manager" | Janela, área de notificação e remetente do toast. Até 64 caracteres. Também nomeia o atalho do menu Iniciar que carrega o AppUserModelID; quando a política muda o nome, o serviço troca o atalho na hora. |
 
 ## Imagens
 
@@ -36,11 +36,11 @@ Requisitos de cada imagem:
 * **Locais aceitos:** caminho local absoluto (por exemplo `C:\ProgramData\Jornada365\RebootManager\Assets\logo.png`), caminho UNC (`\\servidor\compartilhamento\arquivo.png`) ou URL `https://`.
 * **Rejeitados:** caminhos relativos, segmentos `..`, caminhos de dispositivo (`\\?\`, `\\.\`), fluxos de dados alternativos, esquemas que não sejam `https`, URLs com credenciais, arquivos que sejam links ou pontos de reanálise e extensões fora de `.png`, `.jpg`, `.jpeg` e `.ico`.
 
-O instalador copia para `C:\ProgramData\Jornada365\RebootManager\Assets` os arquivos `.png`, `.jpg`, `.jpeg` e `.ico` de até 2 MB que estiverem na pasta `Assets` do pacote (opção `-AssetsPath` de `Build-IntunePackage.ps1`). Os usuários têm leitura em `Assets` e `Cache`; só administradores e SYSTEM escrevem.
+O caminho mais simples dispensa compilação: extraia o [Intune-RebootManager-2.0.0-Package.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Package.zip), coloque suas imagens (`.png`, `.jpg`, `.jpeg`, `.ico`, até 2 MB cada) em uma pasta `Assets` ao lado do `Install.ps1` e gere o `.intunewin` a partir da pasta com o Microsoft Win32 Content Prep Tool. O `Install.ps1` as copia para `C:\ProgramData\Jornada365\RebootManager\Assets`. Se você mesmo gera o pacote, `-AssetsPath <pasta>` faz o mesmo ([Compilando o código](Compilando-o-Codigo)). Os usuários têm leitura em `Assets` e `Cache`; só administradores e SYSTEM gravam.
 
 ### Cópia validada
 
-O serviço (LocalSystem) lê a imagem, valida e grava uma **cópia protegida** no cache (`Cache\<tipo>-<16 primeiros caracteres do SHA-256>.<extensão>`). O agente usa **somente** essa cópia, de modo que um usuário que substitua o arquivo original não consegue injetar uma imagem. Arquivos do cache que deixam de ser usados são apagados.
+O serviço (LocalSystem) lê a imagem, valida e grava uma **cópia protegida** na pasta `Cache`. O agente usa **somente** essa cópia, de modo que um usuário que substitua o arquivo original não consegue injetar uma imagem. Quando a rede ou o host não responde, a última cópia conferida do mesmo endereço continua em uso e o serviço tenta de novo mais tarde. Arquivos do cache que deixam de ser usados são apagados.
 
 ## Recursos remotos (opcional)
 
@@ -76,11 +76,11 @@ Regras do download: somente `https`, host na lista, sem credenciais na URL, no m
 | Política | Valor | Regra |
 |---|---|---|
 | Configurar a URL de Suporte Corporativo | `SupportUrl` | Somente `https://`, sem credenciais. Outros esquemas são rejeitados e o link é ocultado. |
-| Configurar o E-mail de Suporte | `SupportEmail` | Endereço de e-mail válido; também disponível como `{SupportEmail}`. Inválido: oculto. |
-| Configurar o Telefone de Suporte | `SupportPhone` | Somente dígitos, espaços e `+ ( ) -`; disponível como `{SupportPhone}`. |
+| Configurar o E-mail de Suporte | `SupportEmail` | Endereço de e-mail válido; mostrado como texto na parte de baixo da janela e disponível como `{SupportEmail}`. Inválido: oculto. |
+| Configurar o Telefone de Suporte | `SupportPhone` | Somente dígitos, espaços e `+ ( ) - .`; mostrado como texto na parte de baixo da janela e disponível como `{SupportPhone}`. |
 | Configurar o Texto do Botão de Suporte | `SupportButtonText` | Até 40 caracteres; vazio usa "Obter ajuda". |
 
-O botão de suporte aparece quando `ShowSupportLink` está habilitada e há URL https ou e-mail.
+O botão de suporte abre a URL https ou, sem ela, uma mensagem para o e-mail. `ShowSupportLink = 0` oculta o botão, o telefone e o e-mail.
 
 ## Exemplo mínimo
 

@@ -77,4 +77,4 @@ During the final countdown a snooze is rejected ("The final countdown cannot be 
 
 The reference profiles use these sequences: Relaxed `1440,720,480,240,120,60`, Balanced `480,240,120,60,30`, Strict `240,120,60,30`, Critical `120,60,30`, SharedDevices `240,120,60`. See [Reference profiles](Reference-Profiles).
 
-Snoozes are recorded in the log with event IDs 1300-1302 ([Event IDs](Event-IDs)), and `SnoozesUsed` and `SnoozesRemaining` are published in the status key ([Status and reporting](Status-and-Reporting)). For the effect on the deadline, see [Deadlines and final countdown](Deadlines-and-Final-Countdown).
+Snoozes are recorded in the log with event IDs 1300-1302, scheduled and cancelled restarts with 1303 and 1304 ([Event IDs](Event-IDs)), and `SnoozesUsed` and `SnoozesRemaining` are published in the status key ([Status and reporting](Status-and-Reporting)). For the effect on the deadline, see [Deadlines and final countdown](Deadlines-and-Final-Countdown).

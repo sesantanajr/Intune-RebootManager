@@ -21,4 +21,5 @@ jobs:
         with:
           python-version: '3.13'
       - run: python tools/generate.py --check
+      - run: python tools/build_wiki.py --check
       - run: python tools/check_links.py

@@ -2,72 +2,82 @@
 
 Português (Brasil): [Estratégia de implantação](Estrategia-de-Implantacao)
 
-Restarting devices affects people, so introduce the product in steps that raise the impact only after the previous step is understood. This page proposes a staged rollout from installation to enforcement, lists what to verify at each stage, and describes how to stop quickly. The path (audit, then NotificationOnly pilot, then Balanced) follows the repository README; the group sizes and durations here are suggestions you should adapt.
+Introduce the product in three steps: **observe, remind, restart**. Each step changes only the policy, so you can always go back. The numbers of computers and days are suggestions; everything else follows from how the product works.
 
-## Principles
+## The steps
 
-* **Defaults are safe.** With no policy the product only audits. Installing it never restarts anything.
-* **Change one thing at a time.** Moving from audit to notification, and from notification to enforcement, are separate steps.
-* **Enforcement needs three settings together**: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0` ([Restart modes](Restart-Modes)).
-* **Pilot with real users**, including people who rarely restart and shared devices.
-* **Keep an exit.** Know how to stop the product before you need to (see below).
+| Step | Policy | People see | Restarts by itself | Go on when |
+|---|---|---|---|---|
+| 0. Prepare | – | Nothing | No | Package, texts and pictures are tested on a computer of your own |
+| 1. Observe | None: the defaults only observe | Nothing | No | The service runs everywhere, and you know how many computers are overdue |
+| 2. Remind | Profile NotificationOnly | Reminders that they can postpone | No | Texts are understood, reminders appear, the service desk is ready |
+| 3. Restart, pilot | Profile Balanced (or your own) | Reminders, then a countdown | At the deadline | One full cycle without surprises |
+| 4. Restart, all | The same, in groups that grow | As before | At the deadline | – |
 
-## Stages
+All profiles with their values: [Reference profiles](Reference-Profiles).
 
-| Stage | What you deploy | What users see | What to check |
-|---|---|---|---|
-| 0. Lab | Package on a few test devices; [Testing and simulation](Testing-and-Simulation) | Nothing | Install, detection, upgrade, uninstall, simulator runs for the profile you plan to use |
-| 1. Install, audit | Win32 app to a pilot group, no policy (or the Audit profile) | Nothing | Detection success, service running, log files and events, status key ([Status and reporting](Status-and-Reporting)) |
-| 2. Measure | Same, for enough time to see a full cycle | Nothing | How many devices would have been in the warning phase or overdue; `Compliance` values; boot kinds (Fast Startup share) |
-| 3. Notify | NotificationOnly profile to the pilot, with your branding and messages | Reminders and snoozes; no countdown, no automatic restart | Support tickets, snooze use, wording, behavior on shared devices, toast delivery |
-| 4. Enforce pilot | Balanced (or your tuned values) to the same pilot | Reminders, snoozes, final countdown, automatic restart | Restarts confirmed (events 1600 and 1601), failures (1602), exceptions (1400 and 1401), reboot-loop events (1603) |
-| 5. Expand | Rings of increasing size | As above | Same checks per ring; pause between rings |
-| 6. Operate | Remediations and Custom Compliance | As above | Health and overdue reports ([Intune Remediations](Intune-Remediations), [Intune Custom Compliance](Intune-Custom-Compliance)) |
+### 0. Prepare
 
-Allow at least one full cycle (the maximum uptime) in the audit stage if you want data that represents real behavior; a shorter test only proves installation.
+1. Install the package on one test computer, by hand ([Intune Win32 app](Intune-Win32-App)).
+2. Look at every reminder with your texts and pictures: `RebootManager.Diagnostics.exe preview --stage Warning`. Nothing is restarted ([Diagnostics CLI](Diagnostics-CLI)).
+3. Play two weeks with your profile: `RebootManager.Diagnostics.exe simulate --profile Balanced --days 14`.
+4. Decide what else you need: [exceptions](Exceptions-and-Deferrals), a [maintenance window](Maintenance-Windows), a separate policy for [shared computers](Shared-and-Multi-User-Devices).
 
-## Things to decide before stage 3
+### 1. Observe
 
-| Question | Where |
+Deploy the app **without a policy**. After some days the reports show how long computers really run ([Intune Remediations](Intune-Remediations), [Status and reporting](Status-and-Reporting)). `Overdue` means: this computer would be restarted in step 3. If many computers are overdue, look at *Fast Startup* first: with it, *Shut down* is no restart ([Boot detection](Boot-Detection-and-Fast-Startup)).
+
+### 2. Remind
+
+Assign NotificationOnly to a pilot group with people from different departments. No computer restarts by itself in this step. Look at questions to the service desk and at the events 1202 (reminder could not be shown) and 1204 (reminder ignored).
+
+### 3. Restart
+
+Three settings together allow automatic restarts: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0` ([Restart modes](Restart-Modes)). The profiles Relaxed, Balanced, Strict, Critical and SharedDevices contain them. Start with a small group and wait for one full cycle: seven days with Balanced. Then look at the events:
+
+| Event | Meaning |
 |---|---|
-| How long may a device run? How early do users hear about it? | [Deadlines and final countdown](Deadlines-and-Final-Countdown) |
-| How many snoozes and how long? | [Snooze strategies](Snooze-Strategies) |
-| Is Fast Startup in use? Should Shut down reset the cycle? | [Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup) |
-| Which situations should postpone a restart (meetings, presentations, battery)? | [Exceptions and deferrals](Exceptions-and-Deferrals) |
-| Do you need a night window or a weekend pause? | [Maintenance windows](Maintenance-Windows) |
-| Shared computers, kiosks, labs? | [Shared and multi-user devices](Shared-and-Multi-User-Devices) |
-| Branding and message texts, languages | [Branding](Branding), [Message variables](Message-Variables) |
-| Which accessibility checks apply? | [Accessibility](Accessibility) |
+| 1600, then 1601 | Requested and confirmed. This is what you want to see |
+| 1602 | Windows did not restart, often because of an app with unsaved work |
+| 1603 | Several restarts within a short time: automatic restarts are blocked for 24 hours. Find the cause |
+| 1101 | The policy is invalid. Nothing is restarted until it is corrected |
 
-## Communicating
+### 4. All computers
 
-Tell users before stage 3: what the reminder looks like (use `preview` for screenshots), why it exists, what Postpone and Schedule do, and who to contact (`SupportUrl`, `SupportEmail`, `SupportPhone`). Tell your service desk how to read the status of a device (`Get-Status.ps1`) and how to export diagnostics ([Exporting diagnostics](Exporting-Diagnostics)).
+Let the groups grow, with some days in between. Keep the health remediation on: it tells you where the service does not run.
 
-## Stopping quickly
+## Tell people first
 
-| Need | Action | Effect |
+Send a message before step 2. A text to start from, with the values of Balanced:
+
+> **Your computer will remind you to restart**
+>
+> Windows needs a restart from time to time, to finish updates and to keep running well. From *date*, your computer reminds you when the last restart was more than five days ago.
+>
+> * You choose the moment: *Restart now*, *Schedule* or *Postpone*. Closing the reminder does not postpone it.
+> * After seven days the computer restarts by itself. You see a countdown of 15 minutes before that. Save your work when it appears.
+> * Use *Restart*, not *Shut down*: after *Shut down*, Windows often only continues where it was.
+>
+> Questions? *Service desk, phone, address*
+
+Leave out the second point during step 2. Put the contact into the policy too (`SupportUrl`, `SupportEmail`, `SupportPhone`), so that each reminder shows it ([Branding](Branding)).
+
+## Stop or go back
+
+| You want | Set | Effect |
 |---|---|---|
-| Stop automatic restarts for a group now | Set `AuditMode = 1` (or `ManagementMode` to NotifyOnly or AuditOnly) in the policy | Within seconds, no countdown starts; a countdown in progress is cancelled when the policy no longer allows it |
-| Switch everything off | `Enabled = 0` | No notifications, no countdown, no restart; agents close |
-| Remove the policy | Unassign the Intune profile or unlink the GPO | Defaults apply (audit) |
-| Remove the product | Uninstall with `Uninstall.ps1` ([Upgrade and uninstall](Upgrade-and-Uninstall)) | Service, agents and files are removed |
+| No automatic restarts, but reminders | `ManagementMode = 1` | A running countdown is cancelled |
+| Only observe | `AuditMode = 1`, or remove the policy | Reminders end too |
+| Everything off | `Enabled = 0` | Nothing is shown, counted down or restarted |
+| Remove the product | [Upgrade and uninstall](Upgrade-and-Uninstall) | |
 
-Only a restart already requested by Windows can no longer be stopped by the product, because it never calls `AbortSystemShutdown`.
+The service reacts within seconds after the computer has received the policy; Intune or Group Policy decides how long that takes. Only a restart that Windows has already accepted cannot be stopped any more.
 
-## Signals that you are ready to expand
+## After the pilot
 
-* Detection and the service are healthy on every pilot device.
-* No unexplained 1602, 1603 or 1900 events ([Event IDs](Event-IDs)).
-* Support requests about reminders are understood and answered in your messages.
-* Shared and special-purpose devices behave as designed.
-* Users complete restarts before the countdown most of the time.
-
-## Common adjustments after the pilot
-
-| Observation | Adjustment |
+| You see | Change |
 |---|---|
-| Users snooze everything | Shorter sequence or fewer snoozes ([Snooze strategies](Snooze-Strategies)) |
-| Restarts hit meetings | Meeting and presentation exceptions on, check the budget ([Exceptions and deferrals](Exceptions-and-Deferrals)) |
-| Cycles do not reset after shutdowns | Fast Startup: decide on `AcceptHybridShutdown` ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)) |
-| Toasts do not show | Notification settings and Focus assist ([Notifications](Notifications), [Troubleshooting](Troubleshooting)) |
-| Devices overdue after long absences | `OverdueBehavior` and the grace settings ([Deadlines and final countdown](Deadlines-and-Final-Countdown)) |
+| People postpone until the end | A shorter list of postponements ([Snooze strategies](Snooze-Strategies)) |
+| Restarts at a bad moment | A maintenance window or active hours ([Maintenance windows](Maintenance-Windows)) |
+| The countdown surprises people who come back from a holiday | `OverdueBehavior` and the grace periods ([Deadlines and final countdown](Deadlines-and-Final-Countdown)) |
+| Reminders are not noticed | `NotificationMode` and `NotificationPriority` ([Notifications](Notifications)) |
