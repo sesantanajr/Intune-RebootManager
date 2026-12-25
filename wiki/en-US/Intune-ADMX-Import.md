@@ -29,7 +29,7 @@ With pictures: steps 1 and 2 of the [deployment guide](Intune-Deployment-Step-by
 
 ![Imported ADMX with status Available](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/03-admx-imported-available.png)
 
-*The picture was taken with the files of version 1.0.0. The files of version 2.0.0 pass the same static checks, but they were not imported in a tenant yet: import them in a test tenant or pilot group first.*
+*The picture was taken with the files of version 1.0.0. On 25 December 2026 the files of version 2.0.0 were imported in the same tenant, next to the old ones: both are available, and a profile was made from the new templates and assigned. The arrival of the values on a device was not tested yet ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)): start with a pilot group.*
 
 ## Not configured, enabled, disabled
 

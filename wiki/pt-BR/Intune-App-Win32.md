@@ -22,8 +22,10 @@ Os nomes são os do portal em inglês.
 | Campo no Intune | Valor |
 |---|---|
 | App type | Windows app (Win32) |
+| Installer type, Uninstaller type | Command line |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
+| Allow available uninstall | Mantenha o padrão; não tem efeito com uma atribuição *Required*. Se você oferecer o app como *Available for enrolled devices*, *No* impede que os usuários o removam pelo Portal da Empresa |
 | Install behavior | System |
 | Device restart behavior | No specific action |
 | Return codes | Mantenha a lista padrão |
@@ -34,6 +36,7 @@ Os nomes são os do portal em inglês.
 | Enforce script signature check | No, a menos que você assine o script |
 | Supersedence | Só quando há uma versão antiga implantada: *Uninstall previous version* = **No** ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)) |
 | Assignment | Required, para um grupo de **dispositivos** |
+| End user notifications | *Hide all toast notifications*, se o Intune não deve avisar os usuários da instalação |
 
 ![Configurações de programa do app Win32](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
 
