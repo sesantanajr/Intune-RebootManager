@@ -53,7 +53,7 @@ In short:
 | Platforms | Windows 11 for ARM64 | CI, restart proof | PASSED |
 | Platforms | Windows 10 and Windows 11 on x64, with a real user | Developer PC: only unit tests and the window | NOT TESTED with the installed product. Windows Server 2025 has the same build as Windows 11 version 24H2 |
 | Speed | Size, memory and start of the window compared with version 1.0.0 | Developer PC | PASSED: numbers in [ADR 0001](docs/adr/0001-runtime.md) |
-| Release | Files built from the tag, checksums, attestation of origin | CI | See the [release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) |
+| Release | Files built from the tag, checksums, attestation of origin ([run](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51806075179)); the published files read again afterwards | CI, public download | PASSED |
 | Release | Code signing | – | BLOCKED: needs a certificate of the publisher. You can [sign the package yourself](wiki/en-US/Building-from-Source.md#your-signature) |
 
 Runs: [all runs of CI](https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml).
