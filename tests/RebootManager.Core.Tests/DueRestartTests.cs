@@ -249,17 +249,42 @@ public sealed class DueRestartTests
     }
 
     [Fact]
-    public void Withdrawn_restart_is_neither_an_attempt_nor_a_restart()
+    public void Countdown_that_ends_while_the_policy_changes_waits_for_the_whole_policy()
     {
         var m = JustEnded();
+        m.PolicySettled = false;
+
         var d = m.Eval();
 
-        m.Engine.WithdrawRestart(d.Restart!.Id, "the policy has just changed");
+        Assert.Null(d.Restart);
+        Assert.Equal(EngineState.FinalWarning, d.State);
+        m.Advance(TimeSpan.FromSeconds(10));
+        m.PolicySettled = true;
+        Assert.NotNull(m.Eval().Restart);
+    }
 
-        Assert.Null(m.State.Cycle!.RestartRequestId);
-        Assert.Equal(0, m.State.Cycle.RestartAttempts);
-        Assert.Empty(m.State.RestartHistory);
-        Assert.Contains(m.Eval().Events, e => e.Id == EventIds.CountdownCancelled && e.Message.Contains("the policy has just changed"));
+    [Fact]
+    public void Computer_without_a_user_does_not_restart_while_the_policy_changes()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(169));
+        m.Sessions.Clear();
+        m.PolicySettled = false;
+
+        Assert.Null(m.Eval().Restart);
+
+        m.PolicySettled = true;
+        Assert.NotNull(m.Eval().Restart);
+    }
+
+    [Fact]
+    public void Time_chosen_by_the_user_does_not_wait_for_the_policy()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(130));
+        m.Eval();
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(2), "alice").Accepted);
+        m.PolicySettled = false;
+
+        Assert.True(m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(3)).Restart!.UserInitiated);
     }
 
     [Fact]

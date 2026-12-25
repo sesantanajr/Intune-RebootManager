@@ -39,7 +39,17 @@ public sealed class PipeServer(Func<IpcRequest, ClientIdentity, CancellationToke
                 try
                 {
                     listening ??= Create(first: true);
-                    await listening.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                    try
+                    {
+                        // A token of its own: .NET Framework leaves the callback of a wait that failed in the token, and it would run when the service stops.
+                        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                        await listening.WaitForConnectionAsync(wait.Token).ConfigureAwait(false);
+                    }
+                    catch (IOException) when (!ct.IsCancellationRequested && NativeMethods.DisconnectNamedPipe(listening.SafePipeHandle))
+                    {
+                        continue; // The client was gone before it was accepted. The same instance waits for the next one: without it the name would be free.
+                    }
+
                     var connected = listening;
                     listening = null;
                     try

@@ -72,6 +72,16 @@ public sealed class DiagnosticsTests : IDisposable
         Assert.Matches($@"Last evaluation:\s+{evaluated.ToLocalTime():yyyy-MM-dd HH:mm}", _text.ToString());
     }
 
+    [Fact]
+    public async Task Status_does_not_announce_automatic_restarts_for_an_invalid_policy()
+    {
+        Tool.Send = _ => Task.FromResult(new IpcResponse { Ok = true, Status = new StatusDto { PolicyValid = false } });
+
+        Assert.Equal(0, await Tool.Main(["status"]));
+
+        Assert.Matches(@"Automatic restart:\s+no \(the policy is invalid\)", _text.ToString());
+    }
+
     [Theory]
     [InlineData("statsu")]
     [InlineData("simulate --profile Nope")]
@@ -136,6 +146,11 @@ public sealed class DiagnosticsTests : IDisposable
             File.WriteAllText(file, """{ "values": { "AuditMode": 0, "ManagementMode": 2, "MandatoryRestart": 1, "MaximumUptimeHours": 96, "WarningThresholdHours": 72 } }""");
             Assert.Equal(0, await Tool.Main(["validate-policy", "--file", file]));
             Assert.Contains("Automatic restart: yes, from 96 h", _text.ToString());
+
+            _text.GetStringBuilder().Clear();
+            File.WriteAllText(file, """{ "values": { "AuditMode": 0, "ManagementMode": 2, "MandatoryRestart": 1, "MaximumUptimeHours": 1 } }""");
+            Assert.Equal(1, await Tool.Main(["validate-policy", "--file", file]));
+            Assert.Contains("Automatic restart: no (the policy is invalid)", _text.ToString());
         }
         finally
         {

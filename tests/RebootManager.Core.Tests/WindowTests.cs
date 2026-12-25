@@ -115,7 +115,7 @@ public sealed class WindowTests(WpfHost wpf) : IClassFixture<WpfHost>
     [Fact]
     public Task Schedule_is_offered_only_when_a_time_is_left() => wpf.RunAsync(async () =>
     {
-        var w = await ShowAsync(Sample(Stage.Warning) with { CanSchedule = true, DeadlineUtc = DateTime.UtcNow.AddMinutes(16) });
+        var w = await ShowAsync(Sample(Stage.Warning) with { CanSchedule = true, DeadlineUtc = DateTime.UtcNow.AddMinutes(14) }); // the user can choose a time from 15 minutes on
         Assert.False(w.ScheduleButton.IsVisible);
         w.Update(Sample(Stage.Warning) with { CanSchedule = true, DeadlineUtc = DateTime.UtcNow.AddHours(6) }, TimeSpan.Zero, Pt, false);
         Assert.True(w.ScheduleButton.IsVisible);

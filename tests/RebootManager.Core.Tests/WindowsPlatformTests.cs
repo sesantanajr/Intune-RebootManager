@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32;
@@ -56,6 +58,65 @@ public sealed class WindowsPlatformTests
         {
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\RebootManager.Tests", throwOnMissingSubKey: false);
         }
+    }
+
+    [Fact]
+    public void Policy_written_while_the_last_change_is_handled_is_noticed_too()
+    {
+        var path = @"Software\RebootManager.Tests\" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var policy = Registry.CurrentUser.CreateSubKey(path)!;
+            using var changes = new BlockingCollection<int>();
+            var seen = 0;
+            using var watcher = new PolicyChangeWatcher(() =>
+            {
+                if (++seen == 1)
+                {
+                    policy.SetValue("MaximumUptimeHours", 336); // the rest of the policy arrives at this moment
+                }
+
+                changes.Add(seen);
+            }, _ => { }, () => Registry.CurrentUser.OpenSubKey(path), TimeSpan.FromMilliseconds(50));
+            watcher.Start();
+
+            var clock = Stopwatch.StartNew();
+            while (seen == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                policy.SetValue("ManagementMode", (int)clock.ElapsedMilliseconds); // until the watcher has begun
+                Thread.Sleep(200);
+            }
+
+            Assert.True(changes.TryTake(out _, 5_000), "the first change was not noticed");
+            Assert.True(changes.TryTake(out _, 5_000), "the change during the first notification was not noticed");
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\RebootManager.Tests", throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void Everybody_who_is_signed_in_is_known()
+    {
+        var list = WtsSessions.Enumerate();
+
+        Assert.True(list.Complete);
+        Assert.All(list.Sessions, s => Assert.NotEqual("", s.UserName));
+        Assert.Null(WtsSessions.UserName(int.MaxValue)); // an answer that Windows does not give is not "nobody"
+        Assert.False(WtsSessions.ShowMessage(int.MaxValue, "Reboot Manager", "Test", TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public void Pending_restarts_are_found_without_the_windows_update_agent()
+    {
+        var problems = new List<string>();
+
+        var found = PendingRestartDetector.Detect(problems.Add, () => throw new FileNotFoundException("wuapi.dll"));
+
+        Assert.DoesNotContain("WindowsUpdateAgent", found.Sources);
+        Assert.Contains("wuapi.dll", Assert.Single(problems));
+        Assert.Contains("WindowsUpdateAgent", PendingRestartDetector.Detect(problems.Add, () => true).Sources);
     }
 
     [Fact]

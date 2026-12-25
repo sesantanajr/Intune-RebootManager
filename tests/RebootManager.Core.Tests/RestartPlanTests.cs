@@ -89,16 +89,17 @@ public sealed class RestartPlanTests
     }
 
     [Theory]
-    [InlineData(WindowsError.ShutdownInProgress)]
-    [InlineData(WindowsError.ShutdownIsScheduled)]
-    public void Restart_already_started_by_something_else_is_left_alone(int code)
+    [InlineData(WindowsError.ShutdownInProgress, true)]
+    [InlineData(WindowsError.ShutdownIsScheduled, false)] // it may be days away
+    public void Shutdown_of_something_else_is_left_alone_and_counts_only_when_it_has_begun(int code, bool begun)
     {
         var windows = new FakeWindows(users: 1) { Always = code };
 
-        var o = RestartPlan.Execute(Request(force: true), userSignedIn: true, windows.Call);
+        var o = RestartPlan.Execute(Request(), userSignedIn: true, windows.Call);
 
-        Assert.True(o.Accepted);
-        Assert.True(o.AlreadyUnderWay);
+        Assert.Equal(begun, o.Accepted);
+        Assert.Equal(begun, o.AlreadyUnderWay);
+        Assert.Equal(code, o.Error);
         Assert.Single(windows.Calls);
     }
 

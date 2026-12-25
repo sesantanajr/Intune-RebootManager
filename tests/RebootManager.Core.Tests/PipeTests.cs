@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using RebootManager.IPC;
 
 namespace RebootManager.Core.Tests;
@@ -110,6 +112,27 @@ public sealed class PipeTests
     }
 
     [Fact]
+    public async Task Clients_that_are_gone_before_they_are_accepted_do_not_stop_the_server()
+    {
+        await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true }, retryDelay: TimeSpan.FromSeconds(30)); // as in the service
+        Assert.True((await host.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus })).Ok);
+        var clock = Stopwatch.StartNew();
+        var flood = Enumerable.Range(0, 4).Select(_ => new Thread(() =>
+        {
+            while (clock.Elapsed < TimeSpan.FromSeconds(3))
+            {
+                CreateFileW(@"\\.\pipe\" + host.Name, 0xC000_0000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero).Dispose();
+            }
+        })).ToList();
+
+        flood.ForEach(t => t.Start());
+        flood.ForEach(t => t.Join());
+
+        Assert.True((await host.SendWithRetryAsync(new IpcRequest { Command = IpcCommand.GetStatus })).Ok);
+        Assert.DoesNotContain(host.Log, l => l.Contains("could not be created"));
+    }
+
+    [Fact]
     public async Task Client_refuses_a_server_that_is_not_the_service_session()
     {
         await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true });
@@ -149,6 +172,9 @@ public sealed class PipeTests
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), $"took {sw.Elapsed}");
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
     private static async Task<bool> ReadsEndOfStreamAsync(NamedPipeClientStream pipe)
     {
         var read = pipe.ReadAsync(new byte[1], 0, 1);
@@ -175,9 +201,20 @@ public sealed class PipeTests
 
         public required string Name { get; init; }
 
+        public IReadOnlyList<string> Log
+        {
+            get
+            {
+                lock (_log)
+                {
+                    return _log.ToList();
+                }
+            }
+        }
+
         public static string NewName() => "J365RM.Test." + Guid.NewGuid().ToString("N");
 
-        public static Host Start(Func<IpcRequest, ClientIdentity, IpcResponse> handler, string? name = null, TimeSpan? ioTimeout = null, int maxPerSession = 16, int rateLimit = 1000)
+        public static Host Start(Func<IpcRequest, ClientIdentity, IpcResponse> handler, string? name = null, TimeSpan? ioTimeout = null, int maxPerSession = 16, int rateLimit = 1000, TimeSpan? retryDelay = null)
         {
             var host = new Host { Name = name ?? NewName() };
             var server = new PipeServer((r, who, _) => Task.FromResult(handler(r, who)), new RateLimiter(() => rateLimit, () => DateTime.UtcNow), host.Add)
@@ -185,7 +222,7 @@ public sealed class PipeTests
                 PipeName = host.Name,
                 MaxPerSession = maxPerSession,
                 IoTimeout = ioTimeout ?? TimeSpan.FromSeconds(10),
-                RetryDelay = TimeSpan.FromMilliseconds(100),
+                RetryDelay = retryDelay ?? TimeSpan.FromMilliseconds(100),
                 ServerSid = WindowsIdentity.GetCurrent().User!,
             };
             host._run = Task.Run(() => server.RunAsync(host._stop.Token));

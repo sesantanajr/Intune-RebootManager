@@ -129,6 +129,17 @@ public sealed class AgentTests
     }
 
     [Theory]
+    [InlineData(1, "will restart automatically at")]
+    [InlineData(-1, "is overdue for a restart")] // on hold, or waiting for the next attempt
+    public void Reminder_does_not_promise_a_restart_in_the_past(int hoursToDeadline, string expected)
+    {
+        var now = new DateTime(2026, 5, 4, 12, 0, 0, DateTimeKind.Utc);
+        var status = new StatusDto { Stage = "Critical", Mode = nameof(EffectiveMode.MandatoryRestart), NowUtc = now, UptimeMs = 170 * 3600_000L, LastBootUtc = now.AddHours(-170), DeadlineUtc = now.AddHours(hoursToDeadline) };
+
+        Assert.Contains(expected, ReminderText.Build(status, now, UiText.English, TimeZoneInfo.Utc).Message);
+    }
+
+    [Theory]
     [InlineData(30, "30 hours")]
     [InlineData(47, "47 hours")]
     [InlineData(48, "2 days")]

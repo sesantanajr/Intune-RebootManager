@@ -279,21 +279,6 @@ public sealed class RebootEngine(DeviceState state)
         return new ActionResult(code, message, after with { Restart = after.Restart ?? before.Restart, Events = [.. before.Events, .. after.Events] });
     }
 
-    /// <summary>Takes back an automatic restart that the service did not pass on to Windows, as if it had never been due.</summary>
-    public void WithdrawRestart(Guid requestId, string reason)
-    {
-        var c = State.Cycle;
-        if (c?.RestartRequestId != requestId)
-        {
-            return;
-        }
-
-        c.ClearRequest();
-        c.RestartAttempts = Math.Max(0, c.RestartAttempts - 1);
-        State.RestartHistory.RemoveAll(r => r.Id == requestId);
-        _actionEvents.Add(new EngineEvent(EventIds.CountdownCancelled, EventLevel.Warning, $"Restart {requestId} not requested: {reason}."));
-    }
-
     /// <summary>Result of the restart API call. Failure is handled as a restart that did not happen.</summary>
     /// <param name="p">Policy in use.</param>
     /// <param name="ctx">Inputs of the evaluation that made the request.</param>
@@ -494,6 +479,10 @@ public sealed class RebootEngine(DeviceState state)
                 b.Restart = CreateRequest(p, ctx, c, elapsed, userInitiated: true, "Restart scheduled by the user");
                 st = EngineState.RestartInitiated;
             }
+            else if (!ctx.PolicySettled)
+            {
+                st = EngineState.FinalWarning;
+            }
             else
             {
                 var gate = Gate(p, ctx, c, elapsed, absoluteDue, local, b);
@@ -527,7 +516,7 @@ public sealed class RebootEngine(DeviceState state)
             }
             else if (!HasUserSession(ctx))
             {
-                b.Restart = CreateRequest(p, ctx, c, elapsed, userInitiated: false, "Deadline reached with no user signed in");
+                b.Restart = ctx.PolicySettled ? CreateRequest(p, ctx, c, elapsed, userInitiated: false, "Deadline reached with no user signed in") : null;
                 st = b.Restart is null ? EngineState.RestartPending : EngineState.RestartInitiated;
             }
             else

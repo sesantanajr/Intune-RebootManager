@@ -10,8 +10,9 @@ using RebootManager.Core.Policy;
 
 namespace RebootManager.Service.Platform;
 
-/// <summary>Signals an event when anything under HKLM\SOFTWARE\Policies changes (the product key may not exist yet).</summary>
-internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : IDisposable
+/// <summary>Reports that something under HKLM\SOFTWARE\Policies has changed (the product key may not exist yet). What is written while a
+/// change is handled is reported too.</summary>
+internal sealed class PolicyChangeWatcher(Action changed, Action<string> log, Func<RegistryKey?>? open = null, TimeSpan? pause = null) : IDisposable
 {
     private readonly CancellationTokenSource _cts = new();
 
@@ -19,12 +20,12 @@ internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : 
 
     private async Task Loop()
     {
+        var noticed = false;
         while (!_cts.IsCancellationRequested)
         {
             try
             {
-                using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-                using var key = hklm.OpenSubKey(@"SOFTWARE\Policies", writable: false);
+                using var key = (open ?? OpenPolicies)();
                 using var evt = new AutoResetEvent(false);
                 if (key is null)
                 {
@@ -39,14 +40,20 @@ internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : 
                     return;
                 }
 
+                if (noticed)
+                {
+                    noticed = false;
+                    changed(); // only now: Windows reports what is written from here on
+                }
+
                 await Task.Run(() => WaitHandle.WaitAny([evt, _cts.Token.WaitHandle]), _cts.Token).ConfigureAwait(false);
                 if (_cts.IsCancellationRequested)
                 {
                     return;
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(3), _cts.Token).ConfigureAwait(false); // GP writes many values: debounce
-                changed();
+                noticed = true;
+                await Task.Delay(pause ?? TimeSpan.FromSeconds(3), _cts.Token).ConfigureAwait(false); // Group Policy writes many values at once
             }
             catch (OperationCanceledException)
             {
@@ -64,6 +71,12 @@ internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : 
     {
         _cts.Cancel();
         _cts.Dispose();
+    }
+
+    private static RegistryKey? OpenPolicies()
+    {
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        return hklm.OpenSubKey(@"SOFTWARE\Policies", writable: false);
     }
 }
 
@@ -186,17 +199,22 @@ internal sealed class BootInspector(Action<string> log, string logName = "System
     }
 }
 
+/// <param name="Sessions">Sessions with a signed-in user.</param>
+/// <param name="Complete">False when Windows did not answer every question: somebody else may be signed in.</param>
+internal sealed record SessionList(IReadOnlyList<SessionInfo> Sessions, bool Complete);
+
 /// <summary>Interactive sessions through the documented WTS API.</summary>
 internal static class WtsSessions
 {
-    public static IReadOnlyList<SessionInfo> Enumerate()
+    public static SessionList Enumerate()
     {
         var list = new List<SessionInfo>();
         if (!Native.WTSEnumerateSessionsW(IntPtr.Zero, 0, 1, out var buffer, out var count))
         {
-            return list;
+            return new SessionList(list, false);
         }
 
+        var complete = true;
         try
         {
             var console = (int)Native.WTSGetActiveConsoleSessionId();
@@ -209,7 +227,8 @@ internal static class WtsSessions
                     continue;
                 }
 
-                var user = QueryString(info.SessionId, Native.WTS_INFO_CLASS.WTSUserName);
+                var user = UserName(info.SessionId);
+                complete &= user is not null;
                 if (string.IsNullOrEmpty(user))
                 {
                     continue;
@@ -217,7 +236,7 @@ internal static class WtsSessions
 
                 var domain = QueryString(info.SessionId, Native.WTS_INFO_CLASS.WTSDomainName);
                 var protocol = QueryShort(info.SessionId, Native.WTS_INFO_CLASS.WTSClientProtocolType);
-                list.Add(new SessionInfo(info.SessionId, string.IsNullOrEmpty(domain) ? user : domain + "\\" + user, info.SessionId == console,
+                list.Add(new SessionInfo(info.SessionId, string.IsNullOrEmpty(domain) ? user! : domain + "\\" + user, info.SessionId == console,
                     protocol == 2, IsLocked(info.SessionId), info.State == Native.WTS_CONNECTSTATE_CLASS.WTSActive));
             }
         }
@@ -226,14 +245,22 @@ internal static class WtsSessions
             Native.WTSFreeMemory(buffer);
         }
 
-        return list;
+        return new SessionList(list, complete);
     }
 
-    private static string QueryString(int session, Native.WTS_INFO_CLASS cls)
+    /// <summary>Empty when nobody is signed in to the session, null when Windows does not tell.</summary>
+    internal static string? UserName(int session) => QueryString(session, Native.WTS_INFO_CLASS.WTSUserName);
+
+    /// <summary>Message box that Windows shows in the session, without a program of this product. It closes by itself.</summary>
+    public static bool ShowMessage(int session, string title, string text, TimeSpan visible) =>
+        Native.WTSSendMessageW(IntPtr.Zero, session, title, title.Length * 2, text, text.Length * 2, Native.MB_ICONWARNING | Native.MB_SETFOREGROUND | Native.MB_TOPMOST,
+            (int)Math.Max(1, visible.TotalSeconds), out _, wait: false);
+
+    private static string? QueryString(int session, Native.WTS_INFO_CLASS cls)
     {
         if (!Native.WTSQuerySessionInformationW(IntPtr.Zero, session, cls, out var buf, out _))
         {
-            return "";
+            return null;
         }
 
         try
@@ -465,35 +492,21 @@ internal static class RestartExecutor
 /// Servicing RebootPending key. Heuristic only (logged, never decisive): PendingFileRenameOperations.</summary>
 internal static class PendingRestartDetector
 {
-    public static PendingRestartInfo Detect(Action<string> log)
+    public static PendingRestartInfo Detect(Action<string> log, Func<bool>? windowsUpdateAgent = null)
     {
         var sources = new List<string>();
         var heuristics = new List<string>();
         try
         {
-            var type = Type.GetTypeFromProgID("Microsoft.Update.SystemInfo");
-            if (type is not null)
+            if ((windowsUpdateAgent ?? WindowsUpdateAgent)())
             {
-                var obj = Activator.CreateInstance(type);
-                try
-                {
-                    if (obj is not null && type.InvokeMember("RebootRequired", System.Reflection.BindingFlags.GetProperty, null, obj, null) is true)
-                    {
-                        sources.Add("WindowsUpdateAgent");
-                    }
-                }
-                finally
-                {
-                    if (obj is not null && Marshal.IsComObject(obj))
-                    {
-                        Marshal.FinalReleaseComObject(obj);
-                    }
-                }
+                sources.Add("WindowsUpdateAgent");
             }
         }
-        catch (Exception ex) when (ex is COMException or System.Reflection.TargetInvocationException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            log("Windows Update Agent query failed: " + ex.Message);
+            // The agent is a component of Windows that can be damaged in any way. The other signs below do not need it.
+            log("Windows Update Agent query failed: " + ex.GetBaseException().Message);
         }
 
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -522,6 +535,23 @@ internal static class PendingRestartDetector
         }
 
         return new PendingRestartInfo(sources.Count > 0, sources, heuristics);
+    }
+
+    private static bool WindowsUpdateAgent()
+    {
+        var type = Type.GetTypeFromProgID("Microsoft.Update.SystemInfo");
+        var obj = type is null ? null : Activator.CreateInstance(type);
+        try
+        {
+            return obj is not null && type!.InvokeMember("RebootRequired", System.Reflection.BindingFlags.GetProperty, null, obj, null) is true;
+        }
+        finally
+        {
+            if (obj is not null && Marshal.IsComObject(obj))
+            {
+                Marshal.FinalReleaseComObject(obj);
+            }
+        }
     }
 }
 

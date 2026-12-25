@@ -115,7 +115,7 @@ internal static class Program
         Console.WriteLine($"Compliance:         {s.Compliance}");
         Console.WriteLine($"State:              {s.State}");
         Console.WriteLine($"Mode:               {s.Mode}");
-        Console.WriteLine($"Automatic restart:  {AutomaticRestart(PolicyLoader.Load(new RegistryPolicySource()).Settings)}");
+        Console.WriteLine($"Automatic restart:  {AutomaticRestart(PolicyLoader.Load(new RegistryPolicySource()).Settings, s.PolicyValid)}");
         Console.WriteLine($"Stage:              {s.Stage}");
         Console.WriteLine($"Cycle:              {s.CycleId}");
         Console.WriteLine($"Uptime (cycle):     {TimeSpan.FromMilliseconds(s.UptimeMs):d\\.hh\\:mm} (d.hh:mm)");
@@ -144,8 +144,13 @@ internal static class Program
     }
 
     /// <summary>The question that administrators ask most: will this policy restart the computer and, if not, why not.</summary>
-    private static string AutomaticRestart(PolicySettings p)
+    private static string AutomaticRestart(PolicySettings p, bool valid)
     {
+        if (!valid)
+        {
+            return "no (the policy is invalid)";
+        }
+
         var blockers = RebootEngine.AutomaticRestartBlockers(p);
         return blockers.Count == 0
             ? $"yes, from {p.MaximumUptimeHours} h without a restart, always after a visible countdown of {p.FinalCountdownMinutes} min"
@@ -169,7 +174,7 @@ internal static class Program
 
         Console.WriteLine($"Configured values: {result.Configured.Count}");
         Console.WriteLine($"Effective mode:    {RebootEngine.ResolveMode(result.Settings)}");
-        Console.WriteLine($"Automatic restart: {AutomaticRestart(result.Settings)}");
+        Console.WriteLine($"Automatic restart: {AutomaticRestart(result.Settings, result.IsValid)}");
         Console.WriteLine($"Policy hash:       {result.Hash}");
         foreach (var issue in result.Issues)
         {

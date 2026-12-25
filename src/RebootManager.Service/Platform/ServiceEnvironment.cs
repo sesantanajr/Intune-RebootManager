@@ -34,7 +34,7 @@ internal class ServiceEnvironment
 
     public virtual BootObservation ObserveBoot(DateTime kernelBootUtc, Action<string> log) => (_bootInspector ??= new BootInspector(log)).Observe(kernelBootUtc);
 
-    public virtual IReadOnlyList<SessionInfo> Sessions() => WtsSessions.Enumerate();
+    public virtual SessionList Sessions() => WtsSessions.Enumerate();
 
     public virtual (bool OnBattery, int? Percent) Power() => HostSignals.Power();
 
@@ -47,6 +47,8 @@ internal class ServiceEnvironment
     public virtual bool IsAgentRunning(int sessionId, string path) => UserProcessLauncher.IsAgentRunning(sessionId, path);
 
     public virtual int LaunchAgent(int sessionId, string path) => UserProcessLauncher.Launch(sessionId, path);
+
+    public virtual bool ShowMessage(int sessionId, string title, string text, TimeSpan visible) => WtsSessions.ShowMessage(sessionId, title, text, visible);
 
     public virtual RestartOutcome Restart(RestartRequest request, string message, int? sessionId) => RestartExecutor.Restart(request, message, sessionId);
 

@@ -185,6 +185,9 @@ public sealed record EvaluationContext
     public BootObservation Boot { get; init; } = BootObservation.Unknown;
     public IReadOnlyList<SessionInfo> Sessions { get; init; } = [];
 
+    /// <summary>False while the policy changes: what is in use may no longer be wanted, so nothing restarts by itself.</summary>
+    public bool PolicySettled { get; init; } = true;
+
     /// <summary>False when Windows did not tell who is signed in: somebody may be working.</summary>
     public bool SessionsKnown { get; init; } = true;
     public ExceptionSignals Signals { get; init; } = ExceptionSignals.None;

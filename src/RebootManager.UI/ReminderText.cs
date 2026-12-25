@@ -38,6 +38,7 @@ internal sealed class ReminderText
         var automatic = s.Mode is nameof(EffectiveMode.MandatoryRestart) or nameof(EffectiveMode.ForceRestartAfterCountdown) or nameof(EffectiveMode.GracefulRestart);
         var elapsed = TimeSpan.FromMilliseconds(s.UptimeMs) + (nowUtc - s.NowUtc);
         var countdownLeft = s.CountdownEndsUtc is DateTime end ? end - nowUtc : (TimeSpan?)null;
+        var overdue = s.DeadlineUtc <= nowUtc; // a restart that is on hold or did not happen has no time that could be promised
         var deadlineText = s.DeadlineUtc is DateTime d ? UiText.DateTimeShort(d, language, zone) : UiText.Get("Label.NoDeadline", language);
         var remaining = s.DeadlineUtc is DateTime d3 ? UiText.Duration(d3 - nowUtc, language) : "";
         var snoozes = s.SnoozesRemaining?.ToString(App.Culture(language)) ?? UiText.Get("Label.Unlimited", language);
@@ -69,7 +70,7 @@ internal sealed class ReminderText
         var (titleKey, messagePolicy, messageKey) = stage switch
         {
             Stage.FinalCountdown => ("Title.FinalCountdown", ui.FinalCountdownMessage, "Message.FinalCountdown"),
-            Stage.Critical => ("Title.Critical", ui.CriticalMessage, automatic ? "Message.Critical.Automatic" : "Message.Critical.NotifyOnly"),
+            Stage.Critical => ("Title.Critical", ui.CriticalMessage, automatic && !overdue ? "Message.Critical.Automatic" : "Message.Critical.NotifyOnly"),
             Stage.Warning => ("Title.Warning", ui.WarningMessage, "Message.Warning"),
             _ => ("Title.Normal", ui.InitialMessage, elapsed.TotalDays >= 2 ? "Message.Normal" : "Message.Normal.Hours"),
         };

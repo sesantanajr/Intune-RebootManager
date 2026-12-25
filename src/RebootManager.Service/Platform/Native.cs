@@ -112,6 +112,9 @@ internal static class Native
     }
 
     public const int WTS_SESSIONSTATE_LOCK = 0;
+    public const uint MB_ICONWARNING = 0x30;
+    public const uint MB_SETFOREGROUND = 0x1_0000;
+    public const uint MB_TOPMOST = 0x4_0000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct STARTUPINFO
@@ -206,6 +209,10 @@ internal static class Native
 
     [DllImport("wtsapi32.dll")]
     public static extern void WTSFreeMemory(IntPtr memory);
+
+    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool WTSSendMessageW(IntPtr server, int sessionId, string title, int titleBytes, string message, int messageBytes, uint style, int timeoutSeconds, out int response, [MarshalAs(UnmanagedType.Bool)] bool wait);
 
     [DllImport("wtsapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

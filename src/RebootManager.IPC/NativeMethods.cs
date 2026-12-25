@@ -25,6 +25,10 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DisconnectNamedPipe(SafePipeHandle pipe);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
 
     [DllImport("kernel32.dll", SetLastError = true)]

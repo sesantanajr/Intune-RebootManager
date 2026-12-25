@@ -39,6 +39,23 @@ public sealed class RuntimeTests
     }
 
     [Fact]
+    public void Damaged_icon_is_replaced_by_the_one_of_the_program()
+    {
+        var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".ico");
+        try
+        {
+            // One picture of 16 x 16 pixels and 40 bytes that starts at byte 22 and is not a picture.
+            File.WriteAllBytes(file, [0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0, 40, 0, 0, 0, 22, 0, 0, 0, .. Enumerable.Repeat((byte)0xFF, 40)]);
+
+            Assert.Null(TrayIcon.LoadIcon(file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public async Task Client_gives_up_quickly_and_without_spinning_when_there_is_no_service()
     {
         var cpu = Process.GetCurrentProcess().TotalProcessorTime;

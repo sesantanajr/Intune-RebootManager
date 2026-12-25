@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -48,7 +49,7 @@ internal sealed class TrayIcon : IDisposable
     /// <summary>NotifyIcon.Text throws above 63 characters.</summary>
     internal static string Tooltip(string text) => text.Length > 63 ? text[..62] + "…" : text;
 
-    private static Icon? LoadIcon(string? file)
+    internal static Icon? LoadIcon(string? file)
     {
         if (file is null || !File.Exists(file) || !file.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
         {
@@ -59,7 +60,7 @@ internal sealed class TrayIcon : IDisposable
         {
             return new Icon(file, SystemInformation.SmallIconSize);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or Win32Exception)
         {
             return null;
         }

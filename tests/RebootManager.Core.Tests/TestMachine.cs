@@ -19,6 +19,7 @@ internal sealed class TestMachine
     public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
     public DateTime? LastLogon { get; set; }
     public bool PolicyValid { get; set; } = true;
+    public bool PolicySettled { get; set; } = true;
     public bool SessionsKnown { get; set; } = true;
     public bool ShuttingDown { get; set; }
 
@@ -58,6 +59,7 @@ internal sealed class TestMachine
         Boot = Boot,
         LastLogonUtc = LastLogon,
         PolicyValid = PolicyValid,
+        PolicySettled = PolicySettled,
         SessionsKnown = SessionsKnown,
         SystemShuttingDown = ShuttingDown,
     };

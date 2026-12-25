@@ -34,6 +34,9 @@ public static class UiText
         ["Message.FinalCountdown"] = (
             "Your computer will restart in {Countdown}. Save your work and close your apps now.",
             "O computador será reiniciado em {Countdown}. Salve seu trabalho e feche os aplicativos agora."),
+        ["Message.Announcement"] = (
+            "Your computer will restart automatically at {0}. Save your work and close your apps now.",
+            "O computador será reiniciado automaticamente em {0}. Salve seu trabalho e feche os aplicativos agora."),
         ["Label.Uptime"] = ("Time since last restart", "Tempo desde a última reinicialização"),
         ["Label.Deadline"] = ("Restart deadline", "Prazo para reiniciar"),
         ["Label.Snoozes"] = ("Postponements left", "Adiamentos restantes"),
