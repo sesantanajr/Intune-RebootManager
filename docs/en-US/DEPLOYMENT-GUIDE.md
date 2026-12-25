@@ -3,9 +3,9 @@
 Português (Brasil): [Guia de implantação](../pt-BR/GUIA-DE-IMPLANTACAO.md)
 
 This guide deploys Intune Reboot Manager 2.0 with Microsoft Intune. Its 29 pictures were taken in a real tenant on 12 December 2026
-with version 1.0.0; the steps are the same. Where a picture shows another file name, category name or architecture, follow the
-text. The objects in the pictures were created **without any assignment**, so they reached no device. The account, tenant name and
-unrelated objects of that tenant are blurred or replaced.
+with version 1.0.0; the steps are the same, and steps 1 to 3 were carried out again with version 2.0.0 on 25 December 2026. Where a
+picture shows another file name, category name or architecture, follow the text. The objects in the pictures were created **without
+any assignment**, so they reached no device. The account, tenant name and unrelated objects of that tenant are blurred or replaced.
 
 Version 1.0 is already deployed? Read [Upgrade from version 1.0](#upgrade-from-version-10) first.
 
@@ -153,9 +153,11 @@ logo are optional; the logo is `assets/branding/app-icon-256.png`.
 
 | Field | Value |
 |---|---|
+| Installer type, Uninstaller type | **Command line** (default) |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
 | Installation time required | 60 minutes (default) |
+| Allow available uninstall | Keep the default. It has no effect with **Required**, as in this guide. If you offer the app as *Available for enrolled devices* instead, *No* prevents users from removing it in the Company Portal |
 | Install behavior | **System** |
 | Device restart behavior | **No specific action** (the installer never restarts the device; the default is *App install may force a device restart*) |
 | Return codes | Keep the default list. 0 is success and 1618 means *try again later*, as Intune expects. Failures are 1 (the previous version is back), 1603 (damaged package), 1633 (Windows version, architecture, .NET Framework or disk space not supported) and 1638 (a newer version is installed) |
@@ -181,8 +183,9 @@ exist and the installed version is 2.0.0 or newer.
 **Dependencies**: none. **Supersedence**: only if version 1.0 is deployed, see
 [Upgrade from version 1.0](#upgrade-from-version-10).
 
-**Assignments**: add the pilot device group under **Required**. The screenshot shows the documentation app with **no
-assignment**.
+**Assignments**: add the pilot device group under **Required**. By default Intune itself tells users about the installation. If they
+should not notice it, select the text under *End user notifications* and choose **Hide all toast notifications**. The screenshot shows
+the documentation app with **no assignment**.
 
 ![Assignments: no assignments](../images/intune/27-win32-assignments-none.png)
 
@@ -276,7 +279,8 @@ Get-Service J365RebootManager
 What to expect: the registry key lists the values of the profile, the service is **Running**, and `status` shows the mode:
 `AuditOnly` (Audit profile), `NotifyOnly` (NotificationOnly) or `MandatoryRestart` (Balanced and the other restart profiles). The
 line *Automatic restart* says in words whether this computer will be restarted and, if not, which setting prevents it. If the
-mode is not the one you expect, the profile has not reached the device yet.
+mode is not the one you expect, the profile has not reached the device yet. For the Audit profile only the registry key proves it:
+without any policy the mode is `AuditOnly` too.
 
 Logs (CMTrace format): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` on Intune devices (default), otherwise
 `C:\ProgramData\Jornada365\RebootManager\Logs`; also the event log *Application*, source `Jornada365-RebootManager`. See
@@ -322,8 +326,10 @@ last part of it, and then the device restarts. Tell your users.
 
 [VALIDATION.md](../../VALIDATION.md) lists every check and the system on which it ran. Installation, repair, upgrade, reminders in the
 session of a user and the restart itself were tested on GitHub computers with Windows Server 2022, Windows Server 2025 and Windows
-11 for ARM64. **Not tested:** the delivery of version 2.0.0 by Intune (app, templates and remediations) and Windows 10. That is
-why the pilot starts in audit mode.
+11 for ARM64. In Intune, steps 1 to 3 were carried out with version 2.0.0: templates imported, profile and app created and assigned.
+**Not tested:** what follows on the device (installation by Intune, arrival of the policy), remediations and custom compliance of
+version 2.0.0 in Intune, and the installed product on Windows 10 and Windows 11 with an x64 processor. That is why the pilot starts
+in audit mode.
 
 ## Removing the objects
 

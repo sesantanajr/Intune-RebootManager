@@ -4,7 +4,7 @@ Legend: `[x]` done, `[ ]` open.
 
 ## Open
 
-- [ ] Pilot of 2.0.0 in an Intune tenant: templates, app (new and as an upgrade of 1.0.0), remediations, custom compliance
+- [ ] Pilot of 2.0.0 on devices: delivery of policy and app by Intune (new, and as an upgrade of 1.0.0), remediations, custom compliance
 - [ ] Windows 10 and Windows 11 x64 clients with a signed-in user
 - [ ] One complete round on one computer: automatic restart, start of Windows, confirmation of the restart
 - [ ] Screen reader pass (Narrator, NVDA)
@@ -25,6 +25,7 @@ Legend: `[x]` done, `[ ]` open.
 - [x] One package for x64 and ARM64, `.intunewin` in the build, checksums, attestation, optional signing
 - [x] End-to-end tests on Windows Server 2022, Windows Server 2025 and Windows 11 for ARM64
 - [x] README, guides and wiki in English and Portuguese (Brazil)
+- [x] Templates, profile and app of the release created in an Intune tenant and assigned to a group of devices
 
 ## 1.0.0
 

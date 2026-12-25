@@ -3,9 +3,10 @@
 English: [Deployment guide](../en-US/DEPLOYMENT-GUIDE.md)
 
 Este guia implanta o Intune Reboot Manager 2.0 com o Microsoft Intune. As 29 capturas de tela foram feitas em um tenant real em
-12 de dezembro de 2026, com a versão 1.0.0; os passos são os mesmos. Quando uma captura mostrar outro nome de arquivo, de categoria
-ou de arquitetura, siga o texto. Os objetos das capturas foram criados **sem nenhuma atribuição**, então não chegaram a nenhum
-dispositivo. A conta, o nome do tenant e os demais objetos desse tenant estão borrados ou substituídos.
+12 de dezembro de 2026, com a versão 1.0.0; os passos são os mesmos, e os passos 1 a 3 foram refeitos com a versão 2.0.0 em 25 de
+dezembro de 2026. Quando uma captura mostrar outro nome de arquivo, de categoria ou de arquitetura, siga o texto. Os objetos das
+capturas foram criados **sem nenhuma atribuição**, então não chegaram a nenhum dispositivo. A conta, o nome do tenant e os demais
+objetos desse tenant estão borrados ou substituídos.
 
 Já tem a versão 1.0 implantada? Leia antes [Atualizar da versão 1.0](#atualizar-da-versão-10).
 
@@ -157,9 +158,11 @@ opcionais; o logotipo é o `assets/branding/app-icon-256.png`.
 
 | Campo | Valor |
 |---|---|
+| Installer type, Uninstaller type | **Command line** (padrão) |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
 | Installation time required | 60 minutos (padrão) |
+| Allow available uninstall | Mantenha o padrão. Não tem efeito com **Required**, como neste guia. Se você oferecer o app como *Available for enrolled devices*, *No* impede que os usuários o removam pelo Portal da Empresa |
 | Install behavior | **System** |
 | Device restart behavior | **No specific action** (o instalador nunca reinicia o dispositivo; o padrão é *App install may force a device restart*) |
 | Return codes | Mantenha a lista padrão. 0 é sucesso e 1618 significa *tentar de novo mais tarde*, como o Intune espera. As falhas são 1 (a versão anterior foi devolvida), 1603 (pacote danificado), 1633 (versão do Windows, arquitetura, .NET Framework ou espaço em disco sem suporte) e 1638 (já existe uma versão mais nova) |
@@ -185,8 +188,9 @@ existem e a versão instalada é 2.0.0 ou mais nova.
 **Dependencies**: nenhuma. **Supersedence**: só se a versão 1.0 estiver implantada, veja
 [Atualizar da versão 1.0](#atualizar-da-versão-10).
 
-**Assignments**: adicione o grupo de dispositivos piloto em **Required**. A captura mostra o app de documentação **sem
-atribuição**.
+**Assignments**: adicione o grupo de dispositivos piloto em **Required**. Por padrão, o próprio Intune avisa os usuários da
+instalação. Para ela passar despercebida, selecione o texto da coluna *End user notifications* e escolha **Hide all toast
+notifications**. A captura mostra o app de documentação **sem atribuição**.
 
 ![Atribuições: nenhuma](../images/intune/27-win32-assignments-none.png)
 
@@ -281,7 +285,8 @@ Get-Service J365RebootManager
 O que esperar: a chave do registro lista os valores do perfil, o serviço está **Running** e o `status` mostra o modo: `AuditOnly`
 (perfil Audit), `NotifyOnly` (NotificationOnly) ou `MandatoryRestart` (Balanced e os outros perfis que reiniciam). A linha
 *Automatic restart* diz por extenso se esse computador será reiniciado e, se não for, qual configuração impede. Se o modo não for o
-esperado, o perfil ainda não chegou ao dispositivo.
+esperado, o perfil ainda não chegou ao dispositivo. No perfil Audit, só a chave do registro prova que ele chegou: sem nenhuma
+política, o modo também é `AuditOnly`.
 
 Logs (formato CMTrace): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` em dispositivos do Intune (padrão), senão
 `C:\ProgramData\Jornada365\RebootManager\Logs`; e o log de eventos *Application*, origem `Jornada365-RebootManager`. Veja
@@ -327,8 +332,10 @@ contagem visível é a última parte dele, e então o dispositivo reinicia. Avis
 
 O [VALIDATION.md](../../VALIDATION.md) lista cada verificação e o sistema em que ela rodou. Instalação, reparo, atualização,
 lembretes na sessão de um usuário e a própria reinicialização foram testados em computadores do GitHub com Windows Server 2022,
-Windows Server 2025 e Windows 11 para ARM64. **Não foram testados:** a entrega da versão 2.0.0 pelo Intune (app, modelos e
-Remediations) e o Windows 10. Por isso o piloto começa em modo de auditoria.
+Windows Server 2025 e Windows 11 para ARM64. No Intune, os passos 1 a 3 foram feitos com a versão 2.0.0: modelos importados, perfil
+e app criados e atribuídos. **Não foram testados:** o que vem depois, no dispositivo (instalação pelo Intune, chegada da política),
+as Remediations e a conformidade personalizada da versão 2.0.0 no Intune, e o produto instalado no Windows 10 e no Windows 11 com
+processador x64. Por isso o piloto começa em modo de auditoria.
 
 ## Removendo os objetos
 

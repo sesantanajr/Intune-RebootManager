@@ -29,7 +29,7 @@ Com capturas de tela: passos 1 e 2 do [guia de implantação](Implantacao-no-Int
 
 ![ADMX importado com status Available](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/03-admx-imported-available.png)
 
-*A imagem foi feita com os arquivos da versão 1.0.0. Os arquivos da versão 2.0.0 passam pelas mesmas verificações estáticas, mas ainda não foram importados em um tenant: importe-os primeiro em um tenant de teste ou para um grupo piloto.*
+*A imagem foi feita com os arquivos da versão 1.0.0. Em 25 de dezembro de 2026, os arquivos da versão 2.0.0 foram importados no mesmo tenant, ao lado dos antigos: os dois estão disponíveis, e um perfil foi criado a partir dos modelos novos e atribuído. A chegada dos valores a um dispositivo ainda não foi testada ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)): comece por um grupo piloto.*
 
 ## Não configurado, habilitado, desabilitado
 

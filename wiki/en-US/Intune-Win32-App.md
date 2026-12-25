@@ -20,8 +20,10 @@ To add your own images or signature, build the package yourself ([Building from 
 | Field in Intune | Value |
 |---|---|
 | App type | Windows app (Win32) |
+| Installer type, Uninstaller type | Command line |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
+| Allow available uninstall | Keep the default; it has no effect with a *Required* assignment. If you offer the app as *Available for enrolled devices*, *No* prevents users from removing it in the Company Portal |
 | Install behavior | System |
 | Device restart behavior | No specific action |
 | Return codes | Keep the default list |
@@ -32,6 +34,7 @@ To add your own images or signature, build the package yourself ([Building from 
 | Enforce script signature check | No, unless you sign the script |
 | Supersedence | Only when an older version is deployed: *Uninstall previous version* = **No** ([Upgrade and uninstall](Upgrade-and-Uninstall)) |
 | Assignment | Required, for a group of **devices** |
+| End user notifications | *Hide all toast notifications*, if Intune should not tell the users about the installation |
 
 ![Program settings of the Win32 app](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
 
