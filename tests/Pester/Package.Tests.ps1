@@ -3,6 +3,7 @@
 
 BeforeDiscovery {
     $script:Built = Test-Path (Join-Path $PSScriptRoot '..\..\out\package\manifest.json')
+    $script:HasIntuneWin = Test-Path (Join-Path $PSScriptRoot '..\..\out\release\*.intunewin')
 }
 
 Describe 'Package' -Skip:(-not $Built) {
@@ -14,6 +15,7 @@ Describe 'Package' -Skip:(-not $Built) {
         $manifest = Get-Content (Join-Path $package 'manifest.json') -Raw | ConvertFrom-Json
         $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $repo 'Directory.Build.props')), '<RmVersion>([^<]+)<').Groups[1].Value
         Add-Type -AssemblyName System.IO.Compression.FileSystem
+        . (Join-Path $PSScriptRoot '..\IntuneWin.ps1')
         function Get-RelativePath([string]$Root) {
             Get-ChildItem -LiteralPath $Root -Recurse -File | ForEach-Object { $_.FullName.Substring($Root.Length + 1) } | Sort-Object
         }
@@ -56,11 +58,23 @@ Describe 'Package' -Skip:(-not $Built) {
         )
         (Get-RelativePath $intune) -join '|' | Should -Be (($expected | Sort-Object) -join '|')
         [IO.File]::ReadAllText((Join-Path $intune 'Win32-app\Detect.ps1')) | Should -Match ([regex]::Escape("`$ExpectedVersion = '$version'"))
+        # Microsoft recommends a byte order mark for detection scripts, and scripts without one for Remediations and custom compliance.
+        foreach ($script in Get-ChildItem $intune -Recurse -Filter *.ps1) {
+            [IO.File]::ReadAllBytes($script.FullName)[0] -eq 0xEF | Should -Be ($script.Name -eq 'Detect.ps1') -Because $script.Name
+        }
     }
 
     It 'gives ZIP files that open everywhere: names with forward slashes' {
         (Get-ZipName 'Intune-RebootManager-{0}-Intune-files.zip') -join '|' | Should -Be (((Get-RelativePath $intune) -replace '\\', '/') -join '|')
         (Get-ZipName 'Intune-RebootManager-{0}-Package.zip') -join '|' | Should -Be (((Get-RelativePath $package) -replace '\\', '/') -join '|')
+    }
+
+    It 'has the same files in the .intunewin file' -Skip:(-not $HasIntuneWin) {
+        $content = Join-Path $TestDrive 'intunewin'
+        $info = Expand-IntuneWin (Join-Path $release "Intune-RebootManager-$version.intunewin") $content
+        $info.SetupFile | Should -Be 'Install.ps1'
+        (Get-RelativePath $content) -join '|' | Should -Be ((Get-RelativePath $package) -join '|')
+        foreach ($file in $manifest.files) { (Get-FileHash (Join-Path $content $file.path)).Hash | Should -Be $file.sha256 }
     }
 
     It 'has the checksums of the release files' {

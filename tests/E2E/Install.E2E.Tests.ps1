@@ -29,6 +29,9 @@ BeforeAll {
     }
     if ($env:GITHUB_ACTIONS -ne 'true' -and $env:RM_E2E_ALLOWED -ne '1') { throw 'These tests install a service. Set RM_E2E_ALLOWED=1 only on a disposable lab VM.' }
 
+    . (Join-Path $PSScriptRoot '..\IntuneWin.ps1')
+    [Diagnostics.Process]::EnterDebugMode() # to be able to end and to stop a process of SYSTEM
+
     # Runs a script in its own process, as the current administrator. The error output is captured, not raised.
     function Invoke-Script([string]$Path, [string[]]$Arguments = @(), [string]$PowerShell = $ps64) {
         $ErrorActionPreference = 'Continue'
@@ -87,7 +90,7 @@ BeforeAll {
 using System; using System.Globalization; using RebootManager.Core.State;
 static class Age {
     static void Main(string[] args) {
-        var store = new StateStore(args[0]); var state = store.Load().State;
+        var store = new StateStore(args[0]); var state = store.Load().get_State(); // the old compiler of Windows does not know this kind of property
         var ms = (long)(double.Parse(args[1], CultureInfo.InvariantCulture) * 3600000);
         state.Cycle.AccumulatedBiasedMs += ms; state.Cycle.AccumulatedUnbiasedMs += ms; store.Save(state);
     }
@@ -102,33 +105,14 @@ static class Age {
         Wait-Until { $s = Get-Live; $s -and $s.State -ne 'Starting' } | Should -BeTrue
     }
 
-    # Version 1.0.0 as it was published. A .intunewin file is a ZIP with an encrypted ZIP and its key inside.
+    # Version 1.0.0 as it was published.
     function Get-Version1 {
         $name = 'x64-Intel-AMD'
         if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE -eq 'ARM64') { $name = 'ARM64' }
-        $folder = Join-Path $env:TEMP 'rm-1.0.0'
-        if (Test-Path "$folder\package\Install.ps1") { return "$folder\package" }
-        [void][IO.Directory]::CreateDirectory($folder)
         [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-        (New-Object Net.WebClient).DownloadFile("https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-$name.intunewin", "$folder\1.zip")
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [IO.Compression.ZipFile]::ExtractToDirectory("$folder\1.zip", "$folder\outer")
-        $info = ([xml](Get-Content "$folder\outer\IntuneWinPackage\Metadata\Detection.xml" -Raw)).ApplicationInfo.EncryptionInfo
-        $source = [IO.File]::OpenRead((Get-ChildItem "$folder\outer\IntuneWinPackage\Contents" -File)[0].FullName)
-        $aes = New-Object Security.Cryptography.AesCryptoServiceProvider
-        $aes.Key = [Convert]::FromBase64String($info.EncryptionKey)
-        $aes.IV = [Convert]::FromBase64String($info.InitializationVector)
-        [void]$source.Seek(48, 'Begin') # after the checksum (32 bytes) and the initialization vector (16 bytes)
-        $target = [IO.File]::Create("$folder\2.zip")
-        $crypto = New-Object Security.Cryptography.CryptoStream($source, $aes.CreateDecryptor(), 'Read')
-        $crypto.CopyTo($target)
-        $crypto.Dispose(); $target.Dispose()
-        [IO.Compression.ZipFile]::ExtractToDirectory("$folder\2.zip", "$folder\package")
-        return "$folder\package"
-    }
-
-    function Remove-Product {
-        if (Get-Service J365RebootManager -ErrorAction SilentlyContinue) { (Invoke-Script (Join-Path $package 'Uninstall.ps1') '-RemoveAllData').Exit | Should -Be 0 }
+        (New-Object Net.WebClient).DownloadFile("https://github.com/sesantanajr/Intune-RebootManager/releases/download/v1.0.0/Intune-RebootManager-1.0.0-$name.intunewin", "$TestDrive\1.0.0.intunewin")
+        Expand-IntuneWin "$TestDrive\1.0.0.intunewin" "$TestDrive\1.0.0" | Out-Null
+        return "$TestDrive\1.0.0"
     }
 
     if (Test-Path $policyKey) { Remove-Item $policyKey -Recurse -Force }
@@ -451,9 +435,30 @@ Describe 'Installation over an existing one' {
     }
 }
 
+Describe 'Signed package' {
+    It 'installs and is detected where only signed scripts may run' {
+        $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Reboot Manager test' -CertStoreLocation Cert:\LocalMachine\My
+        foreach ($name in 'Root', 'TrustedPublisher') {
+            $store = New-Object Security.Cryptography.X509Certificates.X509Store $name, 'LocalMachine'
+            $store.Open('ReadWrite'); $store.Add($certificate); $store.Close()
+        }
+        $signed = Join-Path $TestDrive 'signed'
+        [void](New-Item -ItemType Directory $signed)
+        Copy-Item (Join-Path $package 'bin') $signed -Recurse
+        & (Join-Path $repo 'build\Build-IntunePackage.ps1') -OutputRoot $signed -SigningCertificateThumbprint $certificate.Thumbprint -TimestampServer ''
+        $LASTEXITCODE | Should -Be 0
+        foreach ($script in 'package\Install.ps1', 'intune\Win32-app\Detect.ps1') {
+            $out = & $ps64 -NoProfile -ExecutionPolicy AllSigned -File (Join-Path $signed $script) | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because "$script $out"
+        }
+        $out | Should -BeLike "*$version detected*"
+        foreach ($file in Get-ChildItem $app -Recurse -Include *.ps1, *.psm1, RebootManager.*.exe, RebootManager.*.dll) { (Get-AuthenticodeSignature $file.FullName).Status | Should -Be 'Valid' -Because $file.Name }
+    }
+}
+
 Describe 'Removal' {
     It 'with the command of the list of installed apps removes everything but logs and policy' {
-        $r = Invoke-Expression ('& ' + (Get-ItemProperty $uninstallKey).QuietUninstallString) | Out-String
+        $r = & cmd.exe /d /s /c ('"{0}"' -f (Get-ItemProperty $uninstallKey).QuietUninstallString) | Out-String
         $LASTEXITCODE | Should -Be 0 -Because $r
         Get-Service J365RebootManager -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         Get-Process RebootManager.* | Should -BeNullOrEmpty

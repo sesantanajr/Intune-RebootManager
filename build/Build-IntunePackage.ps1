@@ -88,7 +88,7 @@ try {
     Copy-File 'scripts\Remediations\*.ps1' (Join-Path $intune 'Remediations')
     $detect = [IO.File]::ReadAllText((Join-Path $repo 'scripts\Install\Detect.ps1')) -replace "(?<=\`$ExpectedVersion = ')[0-9.]+", $number
     [void][IO.Directory]::CreateDirectory((Join-Path $intune 'Win32-app'))
-    [IO.File]::WriteAllText((Join-Path $intune 'Win32-app\Detect.ps1'), $detect, $utf8)
+    [IO.File]::WriteAllText((Join-Path $intune 'Win32-app\Detect.ps1'), $detect, (New-Object Text.UTF8Encoding $true)) # Microsoft recommends the byte order mark
 
     if ($SigningCertificateThumbprint) {
         $certificate = Get-ChildItem -Path Cert:\CurrentUser\My, Cert:\LocalMachine\My | Where-Object { $_.Thumbprint -eq $SigningCertificateThumbprint -and $_.HasPrivateKey } | Select-Object -First 1

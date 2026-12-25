@@ -1,0 +1,24 @@
+name: Documentation
+
+# Changes of documentation only do not run the long CI workflow. This one checks what can break there: links and generated pages.
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**', 'release/**']
+    paths: ['wiki/**', '**/*.md', 'docs/images/**']
+  pull_request:
+    paths: ['wiki/**', '**/*.md', 'docs/images/**']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Links and generated pages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python tools/generate.py --check
+      - run: python tools/check_links.py
