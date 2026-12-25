@@ -11,7 +11,7 @@
 .EXAMPLE
     .\tests\Invoke-ScriptTests.ps1 -Suite Analyzer
 .NOTES
-    Exit codes: 0 success, otherwise the number of failed tests or 1.
+    Exit codes: 0 success, otherwise the number of failures (1 for the analyzer).
 #>
 [CmdletBinding()]
 param([ValidateSet('Scripts', 'Analyzer', 'E2E')][string]$Suite = 'Scripts')
@@ -44,8 +44,17 @@ $folder = 'Pester'
 if ($Suite -eq 'E2E') { $folder = 'E2E' }
 $configuration = New-PesterConfiguration
 $configuration.Run.Path = Join-Path $PSScriptRoot $folder
-$configuration.Run.Exit = $true
+$configuration.Run.PassThru = $true
 $configuration.TestResult.Enabled = $true
 $configuration.TestResult.OutputPath = Join-Path $results "$folder.xml"
 $configuration.Output.Verbosity = 'Detailed'
-Invoke-Pester -Configuration $configuration
+$run = Invoke-Pester -Configuration $configuration
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    # Shown on the page of the run, also to people who are not signed in to GitHub.
+    $clean = { param($Text) $Text -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A' }
+    foreach ($test in $run.Failed) {
+        Write-Host ('::error title={0}::{1}' -f ((& $clean $test.ExpandedName) -replace '[:,]', ' '), (& $clean (($test.ErrorRecord | ForEach-Object { $_.Exception.Message }) -join "`n")))
+    }
+    Write-Host ('::notice title={0} on {1}::{2} passed, {3} failed, {4} skipped in {5:N0} s' -f $Suite, [Environment]::OSVersion.VersionString, $run.PassedCount, $run.FailedCount, $run.SkippedCount, $run.Duration.TotalSeconds)
+}
+exit [Math]::Min(255, $run.FailedCount + $run.FailedBlocksCount + $run.FailedContainersCount)

@@ -458,8 +458,14 @@ Describe 'Signed package' {
 
 Describe 'Removal' {
     It 'with the command of the list of installed apps removes everything but logs and policy' {
-        $r = & cmd.exe /d /s /c ('"{0}"' -f (Get-ItemProperty $uninstallKey).QuietUninstallString) | Out-String
-        $LASTEXITCODE | Should -Be 0 -Because $r
+        # The command line exactly as it is registered. Windows PowerShell would add quotes of its own.
+        $start = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', ('/d /s /c "{0}"' -f (Get-ItemProperty $uninstallKey).QuietUninstallString)
+        $start.UseShellExecute = $false
+        $start.RedirectStandardOutput = $true
+        $process = [Diagnostics.Process]::Start($start)
+        $r = $process.StandardOutput.ReadToEnd()
+        $process.WaitForExit()
+        $process.ExitCode | Should -Be 0 -Because $r
         Get-Service J365RebootManager -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         Get-Process RebootManager.* | Should -BeNullOrEmpty
         foreach ($gone in 'C:\Program Files\Jornada365', "$data\State", "$data\Cache", 'HKLM:\SOFTWARE\Jornada365', $uninstallKey) { Test-Path $gone | Should -BeFalse -Because $gone }

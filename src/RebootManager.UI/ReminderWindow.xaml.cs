@@ -455,7 +455,7 @@ public partial class ReminderWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_closingByCode || IsPreview)
+        if (_closingByCode || IsPreview || App.SessionEnds)
         {
             return;
         }

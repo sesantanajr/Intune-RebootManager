@@ -16,6 +16,9 @@ public partial class App : Application
     private AgentController? _agent;
     private Mutex? _singleInstance;
 
+    /// <summary>Windows is closing the programs of this session, because of a restart or a sign-out.</summary>
+    internal static bool SessionEnds { get; set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -53,6 +56,12 @@ public partial class App : Application
             Shutdown(1);
         };
         _agent.Start();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        SessionEnds = true;
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)

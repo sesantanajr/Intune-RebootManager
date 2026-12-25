@@ -13,6 +13,7 @@
     .\Get-Configuration.ps1 -Effective
 .NOTES
     Windows PowerShell 5.1 or PowerShell 7. Exit codes: 0 success; 1 not installed, or the policy is invalid (-Effective).
+    The last part writes objects and then simply ends: with "exit" Windows PowerShell would drop the table before it is shown.
 #>
 [CmdletBinding()]
 param([switch]$Effective)
@@ -33,10 +34,10 @@ if ($Effective) {
 
 if (-not (Test-Path -LiteralPath $paths.PolicyKey)) {
     Write-Output 'No policy on this computer. The defaults apply: the product only observes (audit mode).'
-    exit 0
 }
-$key = Get-Item -LiteralPath $paths.PolicyKey
-foreach ($name in ($key.GetValueNames() | Sort-Object)) {
-    [pscustomobject]@{ Name = $name; Kind = $key.GetValueKind($name).ToString(); Value = $key.GetValue($name, $null, 'DoNotExpandEnvironmentNames') }
+else {
+    $key = Get-Item -LiteralPath $paths.PolicyKey
+    foreach ($name in ($key.GetValueNames() | Sort-Object)) {
+        [pscustomobject]@{ Name = $name; Kind = $key.GetValueKind($name).ToString(); Value = $key.GetValue($name, $null, 'DoNotExpandEnvironmentNames') }
+    }
 }
-exit 0

@@ -159,6 +159,28 @@ Describe 'Get-Status.ps1' {
     }
 }
 
+Describe 'Get-Configuration.ps1' {
+    # As administrators and tools start it: a process of its own. PowerShell drops a table that is not finished when a script calls exit.
+    It 'writes every configured value in the <Bits>-bit PowerShell' -ForEach @(@{ Bits = 64; System = 'System32' }, @{ Bits = 32; System = 'SysWOW64' }) {
+        $folder = Join-Path $TestDrive "configuration $Bits"
+        New-Item -ItemType Directory $folder | Out-Null
+        Copy-Item (Join-Path $repo 'scripts\Tools\Get-Configuration.ps1') $folder
+        $name = 'Software\RebootManagerTest-' + [guid]::NewGuid().ToString('N')
+        $module = [IO.File]::ReadAllText((Join-Path $repo 'scripts\Common\RebootManager.Common.psm1')).Replace('HKLM:\SOFTWARE\Policies\Jornada365\RebootManager', "HKCU:\$name")
+        [IO.File]::WriteAllText((Join-Path $folder 'RebootManager.Common.psm1'), $module)
+        New-Item "HKCU:\$name" -Force | Out-Null
+        try {
+            Set-ItemProperty "HKCU:\$name" -Name MaximumUptimeHours -Value 168 -Type DWord
+            Set-ItemProperty "HKCU:\$name" -Name SnoozeSequence -Value '480,240' -Type String
+            $out = & "$env:SystemRoot\$System\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File (Join-Path $folder 'Get-Configuration.ps1') | Out-String
+            $LASTEXITCODE | Should -Be 0
+        }
+        finally { Remove-Item "HKCU:\$name" -Recurse -Force }
+        $out | Should -Match 'MaximumUptimeHours +DWord +168'
+        $out | Should -Match 'SnoozeSequence +String +480,240'
+    }
+}
+
 Describe 'Export-Diagnostics.ps1' {
     BeforeAll {
         Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -33,25 +33,31 @@ flowchart LR
 
 | Project | Target | Role |
 |---|---|---|
-| `RebootManager.Core` | `net10.0` | Policy catalog, loader and validator; state machine (`RebootEngine`); calculators (snooze, deadline, maintenance calendar, exceptions, stages); boot tracking; atomic state store; CMTrace logger; branding validation; message templates; localization; simulator. No Windows API: fully unit-testable. |
-| `RebootManager.IPC` | `net10.0` | Contracts, framing, validation, rate limiting, pipe server and client. |
-| `RebootManager.Service` | `net10.0-windows` | Windows service (LocalSystem). Reads policies, inspects boot events, enumerates sessions, starts the agent per session, executes restarts, publishes status. |
-| `RebootManager.UI` | `net10.0-windows` (WPF) | User agent. Never runs in session 0 and never elevated. |
-| `RebootManager.Diagnostics` | `net10.0-windows` | Command-line tool. Cannot restart the computer. |
+| `RebootManager.Core` | `net472` | Policy catalog, loader and validator; state machine (`RebootEngine`); calculators (snooze, deadline, maintenance calendar, exceptions, stages); boot evidence and boot tracking; order of the restart calls (`RestartPlan`); atomic state store; CMTrace logger; branding validation; message templates; localization; simulator. No Windows API: fully unit-testable. |
+| `RebootManager.IPC` | `net472` | Contracts, framing, validation, rate limiting, pipe server and client. |
+| `RebootManager.Service` | `net472` | Windows service (LocalSystem). Reads policies, inspects boot events, enumerates sessions, starts the agent per session, executes restarts, publishes status. |
+| `RebootManager.UI` | `net472` (WPF) | User agent. Never runs in session 0 and never elevated. |
+| `RebootManager.Diagnostics` | `net472` | Command-line tool. Cannot restart the computer. |
+
+The programs run on the .NET Framework that is part of Windows (4.7.2 or later), so nothing is installed besides the product
+itself: 17 files, about 2 MB. The same files run on x64 and, natively, on Windows 11 for ARM64. The measurements and the
+alternatives, Rust included, are in [ADR 0001](docs/adr/0001-runtime.md); why the installer is a set of PowerShell scripts is
+in [ADR 0002](docs/adr/0002-installer.md).
 
 The UI never runs as SYSTEM and the service never shows UI ([Interactive Services](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services)
 are not used). All restart decisions are taken by the service; the agent only displays and forwards the user's choices.
 
 ## Policy pipeline
 
-`tools/policy_catalog.py` is the single source of truth (101 policies, 114 registry values). `tools/generate.py` emits the
+`tools/policy_catalog.py` is the single source of truth (102 policies, 115 registry values). `tools/generate.py` emits the
 ADMX, both ADMLs, the C# catalog (`PolicyCatalog.g.cs`, typed `PolicySettings`), the policy reference in both languages, the
 reference profiles and the traceability matrix. CI fails when the generated files are stale or when a registry value has no
 consumer in `src/`.
 
 At run time:
 
-1. `RegistryPolicySource` reads the 64-bit view of the policy key (environment variables are never expanded).
+1. `RegistryPolicySource` reads the 64-bit view of the policy key (environment variables are never expanded). The service is
+   notified of changes and also reads the key again at every evaluation, so a missed notification never leaves an old policy.
 2. `PolicyLoader` normalizes types and ranges (numbers stored as `REG_SZ` are accepted), records unknown values as warnings.
 3. `PolicyValidator` checks semantic rules (warning threshold below maximum uptime, decreasing progressive sequence, valid days,
    times, colors, URLs, image locations...).
@@ -87,16 +93,23 @@ values are derived only for display and for the maintenance calendar.
 
 ## Boot validation
 
-A new kernel session is detected when the tick count goes backwards or the device was last seen before the current kernel
-started. The previous shutdown is classified from the System log:
+A new kernel session is recognized by an identity that disappears with the kernel (a volatile registry key). The monotonic tick
+count and the clock decide when an identity is missing. How the previous kernel stopped is read from the System log, from the
+newest record back to the start of the kernel before the running one:
 
-| Evidence | Classification |
+| Evidence, in this order | Classification |
 |---|---|
-| User32 1074 with a restart keyword | Restart |
-| User32 1074 with a power-off keyword | Full shutdown |
-| EventLog 6008 | Unexpected shutdown (accepted) |
-| No evidence | Unknown cause (accepted: a new kernel really started) |
-| Kernel-Boot 27, boot type 0x1, in the current kernel session | Fast Startup (hybrid) boot |
+| Kernel-Power 41 or EventLog 6008, written by the running kernel | Unexpected shutdown: power loss or crash (accepted) |
+| Kernel-Power 109 of the previous kernel, power action 5 | Restart |
+| Kernel-Power 109 of the previous kernel, power action 4 or 6 | Full shutdown |
+| User32 1074 of the previous kernel, only when 109 is missing | Restart or full shutdown, from the localized text |
+| None of these | Unknown cause (accepted: a new kernel really started) |
+| Kernel-Boot 27 of the running kernel, boot type 1 | Fast Startup (hybrid) boot |
+| Kernel-Boot 27 of the running kernel, boot type 2 | Resume from hibernation |
+
+Kernel-General 12 marks where one kernel ends and the next begins. The position of the records decides, not their time, because
+the clock may have been corrected in between. Numbers are used wherever Windows writes numbers, so the display language of
+Windows does not matter.
 
 `BootValidationMode = FullBootOnly` and `RestartOrFullShutdown` behave the same (a new kernel session is a full boot); they are
 kept as separate values for readability and documented as equivalent. A Fast Startup boot is accepted when
@@ -119,7 +132,7 @@ stateDiagram-v2
   FinalWarning --> RestartInitiated: countdown ends
   RestartPending --> RestartInitiated: allowed window
   RestartInitiated --> RestartCompleted: new kernel boot confirmed
-  RestartInitiated --> Warning: not confirmed in 10 min (retry with cooldown)
+  RestartInitiated --> Warning: not confirmed in 10 min, or 3 min when the user asked (retry with cooldown)
   RestartCompleted --> Monitoring
   Monitoring --> AuditOnly: audit mode
   Monitoring --> PolicyError: invalid policy
@@ -141,6 +154,8 @@ stateDiagram-v2
   several users) hold the countdown within a per-cycle budget (`MaximumExceptionMinutes`). With `DeadlinePrecedence =
   DeadlineWins` the absolute deadline is not postponed by exceptions; with `WindowsAndExceptionsFirst` it waits.
 * The maintenance calendar (window, active hours, weekend) can move an automatic restart to the next allowed slot.
+* A countdown that nobody could see (the device was asleep, nobody was signed in) is shown again for at least five minutes.
+* A user can schedule the restart for a time before the deadline, and cancel that schedule until the restart begins.
 
 ## Restart execution
 
@@ -148,11 +163,20 @@ stateDiagram-v2
 2. For automatic restarts the service **re-reads the policy** and calls `ConfirmAutomaticRestart`; if the policy no longer
    allows it, the request is cancelled.
 3. If Windows is already shutting down (`SM_SHUTTINGDOWN`), nothing is sent.
-4. `InitiateShutdownW` with grace period 0 and `SHUTDOWN_RESTART`, plus `SHUTDOWN_FORCE_OTHERS` only in
-   `ForceRestartAfterCountdown`, and `SHUTDOWN_INSTALL_UPDATES` when `CoordinateRestartRequests` is on and updates are pending
-   (retried without it on `ERROR_INVALID_PARAMETER`).
-5. The restart is **confirmed** only by a new kernel boot. Without it after 10 minutes the attempt counts as failed; retries follow
-   `RestartRetryLimit` and `RestartRetryCooldownMinutes`.
+4. `RestartPlan` decides who asks Windows and how. The first call that Windows accepts ends the plan:
+
+   | Situation | Call |
+   |---|---|
+   | Graceful or Mandatory, a user is signed in | `InitiateShutdownW` with the token of that user: applications can object because of unsaved work |
+   | ForceAppsAfterCountdown, or nobody is signed in | `InitiateShutdownW` as the service; `SHUTDOWN_FORCE_OTHERS` and `SHUTDOWN_FORCE_SELF` only in ForceAppsAfterCountdown |
+   | Windows refuses the options (error 87) | The same call without *install updates* and *reopen applications* |
+   | Windows still refuses, for example because several users are signed in (error 1191) | `InitiateSystemShutdownExW` as the service |
+
+   Options: `SHUTDOWN_INSTALL_UPDATES` when `CoordinateRestartRequests` is on and updates are pending; `SHUTDOWN_RESTARTAPPS`
+   when `ReopenAppsAfterRestart` is on and a user is signed in. Error 1115 or 1190 means that a restart is already under way: it
+   is left alone. Every call and its answer is in the log (events 1600 and 1602).
+5. The restart is **confirmed** only by a new kernel boot. Without it after 10 minutes (3 minutes when the user asked) the
+   attempt counts as failed; retries follow `RestartRetryLimit` and `RestartRetryCooldownMinutes`.
 6. **Reboot-loop protection**: six automatic restarts in 24 hours, or two consecutive automatic restarts less than 60 minutes
    after boot, block automatic restarts for 24 hours.
 
@@ -163,9 +187,9 @@ Windows Update is never disabled.
 
 * Pipe `\\.\pipe\Jornada365.RebootManager.v1`, created with `FirstPipeInstance` so another process cannot squat the name.
 * ACL: SYSTEM full control; Administrators and Authenticated Users read/write **without** `CreateNewInstance`; NETWORK denied.
-* Framing: 4-byte little-endian length + UTF-8 JSON, 64 KB maximum, 10 s I/O timeout, source-generated serializer.
-* Closed command set: `GetStatus`, `WaitForUpdate`, `Snooze`, `RestartNow`, `ScheduleRestart`, `ReportNotification`,
-  `ReportSignals`, `Log`, `Reevaluate`. No paths, no command lines, no scripts are ever accepted.
+* Framing: 4-byte little-endian length + UTF-8 JSON, 64 KB maximum, 10 s I/O timeout.
+* Closed command set: `GetStatus`, `WaitForUpdate`, `Snooze`, `RestartNow`, `ScheduleRestart`, `CancelSchedule`,
+  `ReportNotification`, `ReportSignals`, `Log`, `Reevaluate`. No paths, no command lines, no scripts are ever accepted.
 * Identity comes from the pipe handle (`GetNamedPipeClientProcessId`, `GetNamedPipeClientSessionId`) and impersonation at
   identification level, never from the message. Actions require an interactive user in a non-zero session whose session is
   eligible; `Reevaluate` requires an administrator or SYSTEM.
@@ -176,7 +200,8 @@ Windows Update is never disabled.
 `state.json` is written atomically: temporary file with write-through, then `File.Replace` keeping `state.json.bak`. The file
 carries a schema version and a SHA-256 of the canonical payload. A newer schema is refused; a corrupt file falls back to the
 backup; if both fail, a new cycle starts with the first-installation grace period (no unexpected restart). Reparse points are
-refused.
+refused, and the data folder is used only when SYSTEM or the administrators own it. State files of version 1.0 are read as they
+are: the cycle survives the upgrade.
 
 ## Logging
 
@@ -184,18 +209,30 @@ refused.
   script logs `-Install.log`, `-Repair.log`, `-Diagnostics.log`.
 * Location: IME logs folder (`C:\ProgramData\Microsoft\IntuneManagementExtension\Logs`) with fallback to
   `C:\ProgramData\Jornada365\RebootManager\Logs` (policy `LogLocation`).
-* Size rotation to `.lo_` archives and retention by age (`MaxLogSizeMB`, `LogRetentionDays`).
+* Size rotation to `.lo_` archives and retention by age (`MaxLogSizeMB`, `LogRetentionDays`). Lines written while another
+  program has the file open for itself are kept and written afterwards.
 * Application Event Log, source `Jornada365-RebootManager`, event IDs 1000-2200 (see the wiki page *Event IDs*).
+
+## Failure handling
+
+* An unexpected error in an evaluation is logged (event 1002) and the evaluation is repeated after a growing pause. After five in
+  a row the process ends, and the recovery settings of the service start it again (after 1, 1 and 5 minutes).
+* The agent is started again when it ends. When the service does not answer, the agent waits longer and longer and never gives up.
+* A window or notification that is no longer true is withdrawn: when the countdown starts, when the reminder was answered
+  somewhere else, or when the agent starts again.
 
 ## Design decisions
 
 | Decision | Reason |
 |---|---|
-| C# service + WPF agent, self-contained | No runtime prerequisite, no PowerShell 7, no Electron, no external modules. |
+| C# service + WPF agent on the .NET Framework of Windows | No runtime to install or to update, 2 MB instead of 182 MB, one package for x64 and ARM64 ([ADR 0001](docs/adr/0001-runtime.md)). |
+| PowerShell installer that works like a transaction | Readable by the administrator, no custom actions, returns to the previous version by itself ([ADR 0002](docs/adr/0002-installer.md)). |
+| Graceful restarts are requested with the token of the user | Windows refuses a graceful request of a service while a user is signed in (error 1191). |
 | WinRT `ToastNotificationManager` + AUMID shortcut instead of Windows App SDK | The App SDK needs a bootstrapper/runtime for unpackaged apps. |
 | Agent started per session by the service | The service sees logon, unlock and console changes; the user cannot start a second copy (single-instance mutex). |
 | Consolidated `FullBootOnly` and `RestartOrFullShutdown` | A new kernel session is a full boot in both cases; keeping both values avoids breaking assignments. |
 | Unknown shutdown cause accepted | A new kernel session did start; refusing it would penalize users for missing events. |
+| Numeric boot events before text | Event 1074 is written in the language of Windows; Kernel-Power 109 and Kernel-Boot 27 carry numbers. |
 | Deadline = restart moment | Simple to explain to users and auditors; the countdown precedes it. |
 | Grace extensions capped at 3 | Prevents endless postponement by repeated sleep or sign-in. |
 | Python generator for ADMX | One catalog drives ADMX, ADML, C#, docs and traceability; no hand-edited duplicates. |

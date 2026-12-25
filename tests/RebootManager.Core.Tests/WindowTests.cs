@@ -68,6 +68,30 @@ public sealed class WindowTests(WpfHost wpf) : IClassFixture<WpfHost>
     });
 
     [Fact]
+    public Task Window_that_ends_with_the_session_was_not_closed_by_the_user() => wpf.RunAsync(async () =>
+    {
+        var actions = new Actions();
+        var w = await ShowAsync(Sample(Stage.Warning), actions);
+        w.Close();
+        Assert.Equal(["closed"], actions.Calls);
+
+        // Windows restarts or the user signs out: WPF tells the application first and then closes its windows.
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var ending = Activator.CreateInstance(typeof(SessionEndingCancelEventArgs), Hidden, null, [ReasonSessionEnding.Shutdown], null);
+        typeof(Application).GetMethod("OnSessionEnding", Hidden)!.Invoke(Application.Current, [ending]);
+        try
+        {
+            w = await ShowAsync(Sample(Stage.Warning), actions);
+            w.Close();
+            Assert.Equal(["closed"], actions.Calls);
+        }
+        finally
+        {
+            App.SessionEnds = false;
+        }
+    });
+
+    [Fact]
     public Task Scheduled_restart_can_be_cancelled_from_the_window() => wpf.RunAsync(async () =>
     {
         var actions = new Actions();
