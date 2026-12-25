@@ -80,12 +80,15 @@ public sealed class RestartPlanTests
         Assert.Equal(new RestartStep(RestartCaller.Service, RestartApi.InitiateShutdown, true, true, true), Assert.Single(windows.Calls));
     }
 
-    [Fact]
-    public void Options_that_windows_rejects_are_dropped()
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Options_that_windows_rejects_are_dropped(bool updates, bool reopen)
     {
         var windows = new FakeWindows(users: 1) { RejectsOptions = true };
 
-        var o = RestartPlan.Execute(Request(), userSignedIn: true, windows.Call);
+        var o = RestartPlan.Execute(Request(updates: updates, reopen: reopen), userSignedIn: true, windows.Call);
 
         Assert.True(o.Accepted);
         Assert.Equal(2, windows.Calls.Count);
@@ -124,6 +127,15 @@ public sealed class RestartPlanTests
         Assert.False(windows.Calls[0].ReplaceScheduledShutdown); // Windows is asked without it first
         Assert.Equal(windows.Calls[0] with { ReplaceScheduledShutdown = true }, windows.Calls.Last());
         Assert.Contains("replace the scheduled shutdown", o.Trace);
+    }
+
+    [Fact]
+    public void Log_names_every_call_with_its_options_and_its_answer()
+    {
+        Assert.Equal("InitiateShutdown as signed-in user, install updates, reopen apps: error 1191; InitiateSystemShutdown as service: accepted",
+            RestartPlan.Execute(Request(), userSignedIn: true, new FakeWindows(users: 3).Call).Trace);
+        Assert.Equal("InitiateShutdown as service, force apps: error 1190; InitiateShutdown as service, force apps, replace the scheduled shutdown: accepted",
+            RestartPlan.Execute(Request(force: true, updates: false, replace: true), userSignedIn: false, new FakeWindows(users: 0) { AnotherIsScheduled = true }.Call).Trace);
     }
 
     /// <summary>Windows itself lets the only signed-in user restart although something else is scheduled.</summary>

@@ -77,6 +77,11 @@ public sealed class BootEvidenceTests
         Assert.Equal(Boot.AddMinutes(500), o.LastHibernateResumeUtc);
         Assert.Equal(Boot.AddMinutes(300), o.LastHybridBootUtc);
         Assert.Equal(ShutdownKind.Restart, o.PreviousShutdown);
+
+        // What an older kernel left behind says nothing about the running one.
+        o = BootEvidence.Classify([At(-200, KernelBootType, 1), At(-201, UnexpectedShutdown), At(-202, ShutdownTransition, 5)], Boot);
+        Assert.Null(o.LastHybridBootUtc);
+        Assert.Equal(ShutdownKind.Restart, o.PreviousShutdown);
     }
 
     [Fact]

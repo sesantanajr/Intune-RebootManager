@@ -1,3 +1,4 @@
+using System.Globalization;
 using RebootManager.Core.Policy;
 using RebootManager.Core.State;
 
@@ -103,7 +104,7 @@ public static class BootTracker
         if (Math.Abs((kernelBoot - c.KernelBootUtc).TotalMilliseconds) > tol)
         {
             ev.Add(new EngineEvent(EventIds.ClockChanged, EventLevel.Warning,
-                $"System clock changed by {(kernelBoot - c.KernelBootUtc).TotalMinutes:F1} min. Deadlines use the monotonic clock and are not affected."));
+                $"System clock changed by {(kernelBoot - c.KernelBootUtc).TotalMinutes.ToString("F1", CultureInfo.InvariantCulture)} min. Deadlines use the monotonic clock and are not affected."));
             c.KernelBootUtc = kernelBoot;
         }
 

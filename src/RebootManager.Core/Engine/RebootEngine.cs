@@ -1,3 +1,4 @@
+using System.Globalization;
 using RebootManager.Core.Policy;
 using RebootManager.Core.State;
 
@@ -36,6 +37,7 @@ public sealed class RebootEngine(DeviceState state)
 
     private readonly List<EngineEvent> _actionEvents = [];
     private bool _bootInconclusive;
+    private bool _shutdownReported;
 
     private static readonly TimeSpan RestartSuspension = TimeSpan.FromHours(24);
 
@@ -359,6 +361,7 @@ public sealed class RebootEngine(DeviceState state)
                 : new EngineEvent(EventIds.BootInconclusive, EventLevel.Information, "Boot information is available again."));
         }
 
+        _shutdownReported &= ctx.SystemShuttingDown;
         var elapsed = c.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs);
         if (c.Clock is { } clock && clock != p.UptimeCalculation)
         {
@@ -417,13 +420,13 @@ public sealed class RebootEngine(DeviceState state)
             if (elapsed >= warnAt && !c.AuditWarningLogged)
             {
                 c.AuditWarningLogged = true;
-                ev.Add(new EngineEvent(EventIds.WarningThresholdReached, EventLevel.Information, $"[Audit] Warning threshold reached at {elapsed / 3_600_000.0:F1} h of uptime; no notification is shown in audit mode."));
+                ev.Add(new EngineEvent(EventIds.WarningThresholdReached, EventLevel.Information, $"[Audit] Warning threshold reached at {Hours(elapsed)} h of uptime; no notification is shown in audit mode."));
             }
 
             if (elapsed >= projected && !c.AuditDeadlineLogged)
             {
                 c.AuditDeadlineLogged = true;
-                ev.Add(new EngineEvent(EventIds.DeadlineReached, EventLevel.Warning, $"[Audit] Deadline reached at {elapsed / 3_600_000.0:F1} h of uptime; the device would be restarted in enforcement mode."));
+                ev.Add(new EngineEvent(EventIds.DeadlineReached, EventLevel.Warning, $"[Audit] Deadline reached at {Hours(elapsed)} h of uptime; the device would be restarted in enforcement mode."));
             }
 
             return b.Done(EngineState.AuditOnly, Stage.None, projected);
@@ -488,7 +491,7 @@ public sealed class RebootEngine(DeviceState state)
             c.FirstNotificationUtc = ctx.UtcNow;
             c.Overdue = DeadlineCalculator.Overdue(p, baseDeadline, elapsed);
             ev.Add(new EngineEvent(EventIds.WarningThresholdReached, EventLevel.Information,
-                $"Warning phase started at {elapsed / 3_600_000.0:F1} h of uptime{(c.Overdue ? " (deadline already expired: overdue handling applies)" : "")}{(pending ? "; Windows Update restart pending" : "")}."));
+                $"Warning phase started at {Hours(elapsed)} h of uptime{(c.Overdue ? " (deadline already expired: overdue handling applies)" : "")}{(pending ? "; Windows Update restart pending" : "")}."));
         }
 
         if (c.FirstNotificationElapsedMs is null && c.CountdownEndsElapsedMs is null && c.ScheduledRestartElapsedMs is null && c.RestartRequestId is null)
@@ -505,7 +508,7 @@ public sealed class RebootEngine(DeviceState state)
         if (absoluteDue && !c.DeadlineLogged)
         {
             c.DeadlineLogged = true;
-            ev.Add(new EngineEvent(EventIds.DeadlineReached, EventLevel.Warning, $"Deadline reached at {elapsed / 3_600_000.0:F1} h of uptime (mode {mode})."));
+            ev.Add(new EngineEvent(EventIds.DeadlineReached, EventLevel.Warning, $"Deadline reached at {Hours(elapsed)} h of uptime (mode {mode})."));
         }
 
         if (c.CountdownEndsElapsedMs is not null && !c.CountdownUserScheduled && !canAuto)
@@ -526,7 +529,12 @@ public sealed class RebootEngine(DeviceState state)
             }
             else if (ctx.SystemShuttingDown)
             {
-                ev.Add(new EngineEvent(EventIds.RestartSkippedShutdownInProgress, EventLevel.Information, "Countdown ended while Windows is already shutting down; no additional restart is requested."));
+                if (!_shutdownReported)
+                {
+                    _shutdownReported = true;
+                    ev.Add(new EngineEvent(EventIds.RestartSkippedShutdownInProgress, EventLevel.Information, "Countdown ended while Windows is already shutting down; no additional restart is requested."));
+                }
+
                 st = EngineState.FinalWarning;
             }
             else if (c.CountdownUserScheduled)
@@ -783,9 +791,12 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         _actionEvents.Add(new EngineEvent(EventIds.RestartRequested, EventLevel.Warning,
-            $"Restart requested: {reason}. Id {request.Id}; force applications: {force}; install updates: {request.InstallUpdates}; attempt {c.RestartAttempts}."));
+            $"Restart requested: {reason}. Id {request.Id}; force applications: {force}; install updates: {request.InstallUpdates}{(userInitiated ? "" : $"; attempt {c.RestartAttempts}")}."));
         return request;
     }
+
+    /// <summary>For the log, whose text does not depend on the language of the computer.</summary>
+    private static string Hours(long ms) => (ms / 3_600_000.0).ToString("F1", CultureInfo.InvariantCulture);
 
     private static long ConfirmationTimeout(CycleState c) => c.RestartRequestUserInitiated ? UserRestartConfirmationTimeoutMs : RestartConfirmationTimeoutMs;
 
