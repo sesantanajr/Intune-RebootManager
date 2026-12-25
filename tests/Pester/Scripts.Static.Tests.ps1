@@ -7,6 +7,30 @@ BeforeDiscovery {
         ForEach-Object { @{ Path = $_.FullName; Name = $_.Name } })
 }
 
+Describe 'Values that exist in more than one place' {
+    BeforeAll { $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..') }
+
+    It 'installer and service protect the data folder in the same way' {
+        $module = [IO.File]::ReadAllText((Join-Path $repo 'scripts\Common\RebootManager.Setup.psm1'))
+        $code = [IO.File]::ReadAllText((Join-Path $repo 'src\RebootManager.Service\Platform\DataFolders.cs'))
+        foreach ($pair in @(@('Vendor', 'Vendor'), @('Data', 'Root'), @('Readable', 'Readable'), @('Private', 'Private'))) {
+            $inScript = [regex]::Match($module, ("\`$script:Rm{0}Sddl = '([^']+)'" -f $pair[0])).Groups[1].Value
+            $inScript | Should -Not -BeNullOrEmpty
+            [regex]::Match($code, ('{0}Sddl = "([^"]+)"' -f $pair[1])).Groups[1].Value | Should -Be $inScript
+        }
+    }
+
+    It 'the detection script in the repository asks for the version of the repository' {
+        $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $repo 'Directory.Build.props')), '<RmVersion>([^<]+)<').Groups[1].Value
+        [IO.File]::ReadAllText((Join-Path $repo 'scripts\Install\Detect.ps1')) | Should -Match ([regex]::Escape("`$ExpectedVersion = '$version'"))
+    }
+
+    It 'an error in a building block is never ignored: <_>' -ForEach 'RebootManager.Common.psm1', 'RebootManager.Setup.psm1' {
+        # The preference of the script that calls does not reach the functions of a module.
+        [IO.File]::ReadAllText((Join-Path $repo "scripts\Common\$_")) | Should -Match "(?m)^\`$ErrorActionPreference = 'Stop'"
+    }
+}
+
 Describe 'PowerShell file <Name>' -ForEach $Files {
     BeforeAll {
         $bytes = [IO.File]::ReadAllBytes($Path)

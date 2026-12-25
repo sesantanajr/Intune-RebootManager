@@ -1,39 +1,30 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Validates the Reboot Manager policy (registry) or a policy example file with the product's own validator.
+    Validates the Reboot Manager policy of this computer, or a policy example file, with the validator of the product.
 .DESCRIPTION
-    Runs "RebootManager.Diagnostics.exe validate-policy". An invalid policy never causes an automatic restart: the service keeps
-    the last-known-good policy and reports PolicyError. Read-only.
+    Runs "RebootManager.Diagnostics.exe validate-policy", which also tells whether the policy restarts the computer automatically. An
+    invalid policy never causes a restart: the service keeps the last valid one and reports the problem. Read-only.
 .PARAMETER File
-    Optional examples/Policies JSON file to validate instead of the registry.
+    JSON file to validate (as in examples/Policies) instead of the registry.
 .PARAMETER DiagnosticsPath
-    Optional path to RebootManager.Diagnostics.exe (for example a build output folder).
+    Path of RebootManager.Diagnostics.exe when the product is not installed, for example in the bin folder of the package.
 .EXAMPLE
     .\Test-Configuration.ps1
 .EXAMPLE
-    .\Test-Configuration.ps1 -File .\examples\Policies\Strict.json
+    .\Test-Configuration.ps1 -File .\examples\Policies\Strict.json -DiagnosticsPath .\out\bin\RebootManager.Diagnostics.exe
 .NOTES
-    Windows PowerShell 5.1. Exit codes: 0 valid, 1 invalid or error.
+    Windows PowerShell 5.1 or PowerShell 7. Exit codes: 0 valid, 1 invalid or error.
 #>
 [CmdletBinding()]
 param([string]$File, [string]$DiagnosticsPath)
 
 $ErrorActionPreference = 'Stop'
-Set-StrictMode -Version Latest
 $module = Join-Path $PSScriptRoot 'RebootManager.Common.psm1'
 if (-not (Test-Path -LiteralPath $module)) { $module = Join-Path $PSScriptRoot '..\Common\RebootManager.Common.psm1' }
 Import-Module $module -Force
-$paths = Get-RmPaths
-$exe = $paths.DiagnosticsExe
-if ($DiagnosticsPath) { $exe = $DiagnosticsPath }
-if (-not (Test-Path -LiteralPath $exe)) { Write-Error ('Diagnostics tool not found: {0}' -f $exe); exit 1 }
+if (-not $DiagnosticsPath) { $DiagnosticsPath = (Get-RmPaths).DiagnosticsExe }
+if (-not (Test-Path -LiteralPath $DiagnosticsPath)) { Write-Error ('Diagnostics tool not found: {0}' -f $DiagnosticsPath) -ErrorAction Continue; exit 1 }
 
-if ($File) {
-    $full = (Resolve-Path -LiteralPath $File).Path
-    & $exe validate-policy --file $full
-}
-else {
-    & $exe validate-policy
-}
+if ($File) { & $DiagnosticsPath validate-policy --file (Resolve-Path -LiteralPath $File).ProviderPath } else { & $DiagnosticsPath validate-policy }
 exit $LASTEXITCODE

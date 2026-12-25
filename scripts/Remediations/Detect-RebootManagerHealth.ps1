@@ -1,51 +1,74 @@
 <#
 .SYNOPSIS
-    Intune Remediations detection: is Reboot Manager installed, running and evaluating?
+    Intune Remediations, detection: is Reboot Manager installed, running and working?
 .DESCRIPTION
-    Issue (exit 1) when the service is missing, disabled or stopped, when a binary is missing, when the service has not
-    published a status for more than 2 hours while running, or when the policy is invalid. One line of output, cut at 2000 characters (Intune limit: 2048).
-    Read-only. Runs as SYSTEM in 64-bit PowerShell (set "Run script in 64-bit PowerShell" = Yes).
+    Issue (exit 1) when a program or the service is missing, when the service is disabled or stopped, when it runs but does not answer
+    or no longer evaluates the device, and when the policy is invalid. The service itself is asked, so the result does not depend on the
+    status in the registry (policy "Enable Local Compliance Reporting"). A computer that has just started or woken up and a setup in
+    progress are not issues. One line of output. Read-only.
 .NOTES
-    Windows PowerShell 5.1. Standalone file. Exit codes: 0 healthy, 1 issue found.
+    Windows PowerShell 5.1, SYSTEM. Works in 32-bit and 64-bit PowerShell. Standalone file. Exit codes: 0 healthy, 1 issue found.
 #>
 $ErrorActionPreference = 'Stop'
-try {
-    $issues = New-Object System.Collections.Generic.List[string]
-    $programFiles = $env:ProgramW6432
-    if ([string]::IsNullOrEmpty($programFiles)) { $programFiles = $env:ProgramFiles }
-    $installDir = Join-Path $programFiles 'Jornada365\RebootManager'
-    foreach ($exe in @('RebootManager.Service.exe', 'RebootManager.UI.exe')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $installDir $exe))) { $issues.Add(('missing {0}' -f $exe)) }
-    }
-    $svc = Get-Service -Name 'J365RebootManager' -ErrorAction SilentlyContinue
-    if ($null -eq $svc) {
-        $issues.Add('service not installed')
-    }
-    else {
-        if ($svc.StartType -eq 'Disabled') { $issues.Add('service disabled') }
-        if ($svc.Status -ne 'Running') { $issues.Add(('service {0}' -f $svc.Status)) }
-    }
-    $statusKey = 'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Jornada365\RebootManager\Status'
-    if (Test-Path -LiteralPath $statusKey) {
-        $st = Get-ItemProperty -LiteralPath $statusKey
-        if ($st.PSObject.Properties.Name -contains 'LastEvaluationUtc') {
-            $last = [DateTime]::Parse($st.LastEvaluationUtc, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind)
-            $age = ((Get-Date).ToUniversalTime() - $last.ToUniversalTime()).TotalHours
-            if ($svc -and $svc.Status -eq 'Running' -and $age -gt 2) { $issues.Add(('no evaluation for {0:N1} h' -f $age)) }
-        }
-        if (($st.PSObject.Properties.Name -contains 'PolicyValid') -and [int]$st.PolicyValid -ne 1) { $issues.Add('policy invalid') }
-    }
-    elseif ($svc -and $svc.Status -eq 'Running') {
-        $issues.Add('no status published (ComplianceReporting disabled or service starting)')
-    }
 
-    if ($issues.Count -gt 0) {
-        $text = 'Reboot Manager unhealthy: ' + ($issues -join '; ')
-        if ($text.Length -gt 2000) { $text = $text.Substring(0, 2000) }
-        Write-Output $text
-        exit 1
+function Get-LiveStatus {
+    # Asks the service itself. What it published in the registry can be old: the service may have stopped, or the computer slept.
+    $tool = Join-Path $env:ProgramW6432 'Jornada365\RebootManager\RebootManager.Diagnostics.exe'
+    if (-not (Test-Path -LiteralPath $tool)) { return }
+    $ErrorActionPreference = 'Continue' # what a program writes to its error output is not an error of this script
+    $answer = & $tool status --json
+    if ($LASTEXITCODE -eq 0) { return ($answer -join "`n" | ConvertFrom-Json) }
+}
+
+function Test-SetupRunning {
+    # The setup of the product keeps this file open until it ends.
+    $lock = Join-Path $env:ProgramW6432 'Jornada365\RebootManager.setup'
+    if (-not (Test-Path -LiteralPath $lock)) { return $false }
+    try { [IO.File]::Open($lock, 'Open', 'Read', 'ReadWrite').Dispose(); return $false } catch { return $true }
+}
+
+function Test-JustStarted {
+    # Windows starts the service some minutes after the computer.
+    return ((Get-Date) - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime).TotalMinutes -lt 15
+}
+
+function Get-HoursSinceEvaluation($Status) {
+    # 0 when the service does not say: before its first evaluation, or version 1.0.
+    if (-not $Status.LastEvaluationUtc) { return 0 }
+    return ([datetime]::UtcNow - [datetime]::Parse($Status.LastEvaluationUtc, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind')).TotalHours
+}
+
+function Get-HealthProblem {
+    foreach ($name in 'RebootManager.Service.exe', 'RebootManager.UI.exe', 'RebootManager.Diagnostics.exe') {
+        if (-not (Test-Path -LiteralPath (Join-Path $env:ProgramW6432 ('Jornada365\RebootManager\' + $name)))) { 'missing {0}' -f $name }
     }
-    Write-Output 'Reboot Manager healthy.'
+    $service = Get-Service -Name 'J365RebootManager' -ErrorAction SilentlyContinue
+    if ($null -eq $service) { return 'service not installed' }
+    if ($service.StartType -eq 'Disabled') { return 'service disabled' }
+    if ($service.Status -ne 'Running') {
+        if (Test-JustStarted) { return }
+        return 'service {0}' -f $service.Status
+    }
+    # The longest interval between two evaluations that the policy allows is 4 hours.
+    $status = Get-LiveStatus
+    if ($null -eq $status -or (Get-HoursSinceEvaluation $status) -gt 5) {
+        # The service may be starting, or the computer has just woken up: then it evaluates again at once.
+        Start-Sleep -Seconds 60
+        $status = Get-LiveStatus
+    }
+    if ($null -eq $status) { return 'the service runs but does not answer' }
+    $script:version = $status.ServiceVersion
+    $hours = Get-HoursSinceEvaluation $status
+    if ($hours -gt 5) { 'no evaluation for {0:N0} hours' -f $hours }
+    if ($status.PolicyValid -eq $false) { 'policy invalid (the last valid one stays in use; correct the profile in Intune)' }
+}
+
+try {
+    $version = ''
+    if (Test-SetupRunning) { Write-Output 'A setup of Reboot Manager is running; checked again next time.'; exit 0 }
+    $problems = @(Get-HealthProblem)
+    if ($problems) { Write-Output ('Reboot Manager has a problem: {0}' -f ($problems -join '; ')); exit 1 }
+    Write-Output ('Reboot Manager is healthy. {0}' -f $version).Trim()
     exit 0
 }
 catch {

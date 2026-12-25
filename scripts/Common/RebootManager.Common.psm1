@@ -1,15 +1,22 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Shared functions for the Jornada 365 Reboot Manager scripts (install, uninstall, repair, status, diagnostics).
+    Shared functions of the Jornada 365 Reboot Manager scripts: locations, log, status and anonymization.
 .NOTES
-    Windows PowerShell 5.1. ASCII only. No external modules. Remediation and compliance scripts are standalone and do not use this module.
+    Windows PowerShell 5.1. ASCII only. No external modules. Detection, remediation and compliance scripts are standalone files and do
+    not use this module.
 #>
 
 Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
 
 $script:RmLogFile = $null
 $script:RmComponent = 'RebootManager'
+$script:RmEcho = $true
+$script:RmPending = ''
+
+# SYSTEM, Administrators, TrustedInstaller
+$script:RmTrustedOwners = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
 
 function Get-RmPaths {
     [CmdletBinding()]
@@ -20,6 +27,7 @@ function Get-RmPaths {
     $install = Join-Path $programFiles 'Jornada365\RebootManager'
     return [pscustomobject]@{
         InstallDir      = $install
+        SetupLock       = $install + '.setup'
         ScriptsDir      = Join-Path $install 'Scripts'
         ServiceExe      = Join-Path $install 'RebootManager.Service.exe'
         AgentExe        = Join-Path $install 'RebootManager.UI.exe'
@@ -37,26 +45,29 @@ function Get-RmPaths {
         ProductKey      = 'HKLM:\SOFTWARE\Jornada365\RebootManager'
         StatusKey       = 'HKLM:\SOFTWARE\Jornada365\RebootManager\Status'
         PolicyKey       = 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
+        UninstallKey    = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Jornada365.RebootManager'
     }
 }
 
 function Initialize-RmLog {
-    <# Log in CMTrace format: IME logs folder when present, otherwise the product Logs folder. #>
+    <# Log in CMTrace format: in the folder of the Intune Management Extension when it exists (Intune collects it from there), otherwise in
+       the Logs folder of the product. With -Echo every line is also written to the console. #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name)
+    param([Parameter(Mandatory)][string]$Name, [switch]$Echo)
+    $script:RmEcho = [bool]$Echo
     $paths = Get-RmPaths
     $dir = $paths.LogsDir
     if (Test-Path -LiteralPath $paths.ImeLogsDir) { $dir = $paths.ImeLogsDir }
-    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    elseif (-not (Test-RmTrustedFolder -Path $paths.DataDir)) { return } # not installed, or a folder made by a user: no log file
     $script:RmLogFile = Join-Path $dir ('J365-RebootManager-{0}.log' -f $Name)
     $script:RmComponent = $Name
     if ((Test-Path -LiteralPath $script:RmLogFile) -and ((Get-Item -LiteralPath $script:RmLogFile).Length -gt 2MB)) {
-        $archive = $script:RmLogFile -replace '\.log$', ('-{0}.lo_' -f (Get-Date -Format 'yyyyMMddHHmmss'))
-        Move-Item -LiteralPath $script:RmLogFile -Destination $archive -Force
-        Get-ChildItem -LiteralPath $dir -Filter ('J365-RebootManager-{0}-*.lo_' -f $Name) |
-            Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 | Remove-Item -Force -ErrorAction SilentlyContinue
+        try {
+            Move-Item -LiteralPath $script:RmLogFile -Destination ($script:RmLogFile -replace '\.log$', ('-{0}.lo_' -f (Get-Date -Format 'yyyyMMddHHmmss')))
+            Get-ChildItem -LiteralPath $dir -Filter ('J365-RebootManager-{0}-*.lo_' -f $Name) | Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 | Remove-Item -Force
+        }
+        catch { $null = $_ } # open in another program: the log goes on growing until the next time
     }
-    return $script:RmLogFile
 }
 
 function Write-RmLog {
@@ -76,11 +87,28 @@ function Write-RmLog {
     $line = '<![LOG[{0}]LOG]!><time="{1}{2}{3:000}" date="{4}" component="{5}" context="" type="{6}" thread="{7}" file="">' -f `
         $clean, $now.ToString('HH:mm:ss.fff', [Globalization.CultureInfo]::InvariantCulture), $sign, [Math]::Abs($bias),
         $now.ToString('MM-dd-yyyy', [Globalization.CultureInfo]::InvariantCulture), $script:RmComponent, $type, $PID
+    # Logging must never break the caller. Lines from before Initialize-RmLog, or while another program holds the file, are written with a later one.
+    $script:RmPending += $line + "`r`n"
     if ($script:RmLogFile) {
-        # Logging must never break the caller (file locked by CMTrace or rotation in progress): the line is dropped.
-        try { [IO.File]::AppendAllText($script:RmLogFile, $line + "`r`n", [Text.UTF8Encoding]::new($false)) } catch { $null = $_ }
+        try {
+            [IO.File]::AppendAllText($script:RmLogFile, $script:RmPending, (New-Object Text.UTF8Encoding $false))
+            $script:RmPending = ''
+        }
+        catch { if ($script:RmPending.Length -gt 100KB) { $script:RmPending = '' } }
     }
-    Write-Verbose ('[{0}] {1}' -f $Level, $Message)
+    if ($script:RmEcho) { Write-Host $Message } else { Write-Verbose ('[{0}] {1}' -f $Level, $Message) }
+}
+
+function Test-RmTrustedFolder {
+    <# True when the folder is a real folder (not a link) that belongs to SYSTEM or the administrators. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        return $script:RmTrustedOwners -contains $item.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
+    }
+    catch { return $false } # not even its owner can be read: somebody closed it to SYSTEM
 }
 
 function Test-RmAdministrator {
@@ -91,206 +119,109 @@ function Test-RmAdministrator {
     return ($identity.IsSystem -or $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
 }
 
-function Invoke-RmSysNativeRelaunch {
-    <# Returns $true when the caller must exit because the script was relaunched in 64-bit PowerShell. #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$ScriptPath, [hashtable]$Parameters = @{})
-    if ($env:PROCESSOR_ARCHITEW6432 -eq 'AMD64' -and -not [Environment]::Is64BitProcess) {
-        $ps64 = Join-Path $env:WINDIR 'SysNative\WindowsPowerShell\v1.0\powershell.exe'
-        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ScriptPath)
-        foreach ($key in $Parameters.Keys) {
-            $value = $Parameters[$key]
-            if ($value -is [switch] -or $value -is [bool]) {
-                if ($value) { $argList += ('-{0}' -f $key) }
-            }
-            else {
-                $argList += ('-{0}' -f $key)
-                $argList += [string]$value
-            }
-        }
-        & $ps64 @argList
-        $global:LASTEXITCODE = $LASTEXITCODE
-        return $true
-    }
-    return $false
+function Test-RmOtherPowerShellNeeded([bool]$WindowsPowerShell) {
+    if (-not [Environment]::Is64BitProcess) { return [Environment]::Is64BitOperatingSystem }
+    return $WindowsPowerShell -and $PSVersionTable.PSEdition -eq 'Core'
 }
 
-function Invoke-RmIcacls {
-    <# Runs icacls.exe with /C /Q and throws on a non-zero exit code. #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string[]]$Arguments)
-    $out = & icacls.exe @Arguments /C /Q 2>&1
-    if ($LASTEXITCODE -ne 0) { throw ('icacls {0} failed ({1}): {2}' -f ($Arguments -join ' '), $LASTEXITCODE, ($out -join ' ')) }
-}
-
-function Set-RmDataAcl {
+function Get-RmRelaunchCommand {
     <#
-    ProgramData\Jornada365\RebootManager: inheritance removed; SYSTEM and Administrators full control.
-    Users get read access to Assets and Cache only (the agent reads the validated branding images).
-    State, Logs and Diagnostics are not readable by standard users.
+    Program and arguments that run a script again in the 64-bit Windows PowerShell; nothing when the current one will do. A 32-bit
+    PowerShell, which Intune starts by default (on ARM64 too), sees other registry keys and folders. With -WindowsPowerShell the script
+    does not run in PowerShell 7 either. Use:
+        $exe, $arguments = Get-RmRelaunchCommand -ScriptPath $PSCommandPath -Parameters $PSBoundParameters
+        if ($exe) { & $exe @arguments; exit $LASTEXITCODE }
     #>
-    [CmdletBinding(SupportsShouldProcess)]
-    param()
-    $paths = Get-RmPaths
-    foreach ($dir in @($paths.DataDir, $paths.AssetsDir, $paths.StateDir, $paths.CacheDir, $paths.LogsDir, $paths.DiagnosticsDir)) {
-        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$ScriptPath, [Collections.IDictionary]$Parameters = @{}, [switch]$WindowsPowerShell)
+    if (-not (Test-RmOtherPowerShellNeeded $WindowsPowerShell)) { return }
+    $folder = 'System32'
+    if (-not [Environment]::Is64BitProcess) { $folder = 'SysNative' }
+    Join-Path $env:SystemRoot ($folder + '\WindowsPowerShell\v1.0\powershell.exe')
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ScriptPath
+    foreach ($name in $Parameters.Keys) {
+        $value = $Parameters[$name]
+        if ($value -is [switch] -or $value -is [bool]) { if ($value) { '-' + $name } }
+        # Between quotes, a backslash at the end would escape the quote.
+        elseif ("$value" -match '\s') { ('-' + $name), ("$value" -replace '\\+$') }
+        else { ('-' + $name), "$value" }
     }
-    if (-not $PSCmdlet.ShouldProcess($paths.DataDir, 'Set ACL')) { return }
-    $system = '*S-1-5-18'
-    $admins = '*S-1-5-32-544'
-    $users = '*S-1-5-32-545'
-    $subDirs = @($paths.AssetsDir, $paths.StateDir, $paths.CacheDir, $paths.LogsDir, $paths.DiagnosticsDir)
-    # 1. Root only (no /T): /inheritance:r and (OI)(CI) are folder settings; applied to files with /T they leave an empty DACL.
-    Invoke-RmIcacls @($paths.DataDir, '/inheritance:r', '/grant:r', ('{0}:(OI)(CI)F' -f $system), ('{0}:(OI)(CI)F' -f $admins))
-    # 2. Subfolders and everything below them go back to inherited ACEs only.
-    foreach ($dir in $subDirs) { Invoke-RmIcacls @($dir, '/reset', '/T') }
-    # 3. Users: read on the root folder itself (this folder only) and inheritable read on Assets and Cache.
-    Invoke-RmIcacls @($paths.DataDir, '/grant', ('{0}:(RX)' -f $users))
-    foreach ($dir in @($paths.AssetsDir, $paths.CacheDir)) {
-        Invoke-RmIcacls @($dir, '/grant', ('{0}:(OI)(CI)RX' -f $users))
-        if (@(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue).Count -gt 0) {
-            Invoke-RmIcacls @((Join-Path $dir '*'), '/reset', '/T')
+}
+
+function Invoke-RmDiagnostics {
+    <# Runs the diagnostics tool and returns its exit code (-1 when it does not end in time) and everything it wrote. In Windows PowerShell
+       "tool.exe 2>&1" turns error output into exceptions; this does not. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Arguments, [string]$Path, [int]$TimeoutSeconds = 30)
+    if (-not $Path) { $Path = (Get-RmPaths).DiagnosticsExe }
+    $start = New-Object Diagnostics.ProcessStartInfo $Path
+    $start.Arguments = $Arguments -join ' '
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $out = $process.StandardOutput.ReadToEndAsync()
+        $problems = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            $process.Kill()
+            return [pscustomobject]@{ ExitCode = -1; Output = ('No answer within {0} seconds.' -f $TimeoutSeconds) }
         }
+        return [pscustomobject]@{ ExitCode = $process.ExitCode; Output = ($out.Result + $problems.Result).Trim() }
     }
-    Write-RmLog ('ACL applied to {0} (SYSTEM/Administrators full; Users read on Assets and Cache).' -f $paths.DataDir)
+    finally { $process.Dispose() }
 }
 
 function Get-RmFileHash256 {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path)
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-}
-
-function Test-RmPackageManifest {
-    <# Verifies every file listed in manifest.json (relative path + SHA-256). Throws on any mismatch. #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$PackageRoot)
-    $manifestPath = Join-Path $PackageRoot 'manifest.json'
-    if (-not (Test-Path -LiteralPath $manifestPath)) { throw 'manifest.json not found in the package.' }
-    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $count = 0
-    foreach ($entry in $manifest.files) {
-        if ($entry.path -match '\.\.|^[\\/]|:') { throw ('Invalid path in manifest: {0}' -f $entry.path) }
-        $file = Join-Path $PackageRoot $entry.path
-        if (-not (Test-Path -LiteralPath $file)) { throw ('Missing package file: {0}' -f $entry.path) }
-        $hash = Get-RmFileHash256 -Path $file
-        if ($hash -ne $entry.sha256) { throw ('Checksum mismatch: {0}' -f $entry.path) }
-        $count++
-    }
-    Write-RmLog ('Package manifest verified: version {0}, {1} files.' -f $manifest.version, $count)
-    return $manifest
-}
-
-function Wait-RmServiceStatus {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Status, [int]$TimeoutSeconds = 60)
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    while ((Get-Date) -lt $deadline) {
-        $svc = Get-Service -Name $Name -ErrorAction SilentlyContinue
-        if ($null -eq $svc) { return ($Status -eq 'Missing') }
-        if ($svc.Status.ToString() -eq $Status) { return $true }
-        Start-Sleep -Milliseconds 500
-    }
-    return $false
-}
-
-function Stop-RmAgents {
-    [CmdletBinding(SupportsShouldProcess)]
-    param()
-    $paths = Get-RmPaths
-    $agents = Get-Process -Name 'RebootManager.UI' -ErrorAction SilentlyContinue
-    foreach ($p in @($agents)) {
-        if ($null -eq $p) { continue }
-        $exe = $null
-        # The path of a process in another session can be unreadable; the process name check above still applies.
-        try { $exe = $p.Path } catch { $null = $_ }
-        if ($exe -and -not $exe.StartsWith($paths.InstallDir, [StringComparison]::OrdinalIgnoreCase)) { continue }
-        if ($PSCmdlet.ShouldProcess(('RebootManager.UI pid {0}' -f $p.Id), 'Stop')) {
-            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-        }
-    }
-}
-
-function Register-RmService {
-    <# Creates or updates the service: LocalSystem, automatic (delayed) start, restart on failure. Idempotent. #>
-    [CmdletBinding(SupportsShouldProcess)]
-    param()
-    $paths = Get-RmPaths
-    $binPath = '"{0}"' -f $paths.ServiceExe
-    $svc = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
-    if (-not $PSCmdlet.ShouldProcess($paths.ServiceName, 'Register service')) { return }
-    if ($null -eq $svc) {
-        New-Service -Name $paths.ServiceName -BinaryPathName $binPath -DisplayName $paths.ServiceDisplay -StartupType Automatic `
-            -Description 'Monitors uptime and manages restart reminders and enforcement according to the Reboot Manager policy.' | Out-Null
-        Write-RmLog ('Service {0} created.' -f $paths.ServiceName)
-    }
-    else {
-        & sc.exe config $paths.ServiceName binPath= $binPath start= delayed-auto obj= LocalSystem DisplayName= $paths.ServiceDisplay | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw ('sc.exe config failed with {0}.' -f $LASTEXITCODE) }
-        Write-RmLog ('Service {0} updated.' -f $paths.ServiceName)
-    }
-    & sc.exe config $paths.ServiceName start= delayed-auto | Out-Null
-    & sc.exe failure $paths.ServiceName reset= 86400 actions= restart/60000/restart/60000/restart/300000 | Out-Null
-    & sc.exe failureflag $paths.ServiceName 1 | Out-Null
-    & sc.exe sidtype $paths.ServiceName unrestricted | Out-Null
-}
-
-function Register-RmEventSource {
-    [CmdletBinding(SupportsShouldProcess)]
-    param()
-    $paths = Get-RmPaths
-    if ([Diagnostics.EventLog]::SourceExists($paths.EventSource)) { return }
-    if ($PSCmdlet.ShouldProcess($paths.EventSource, 'Register event source')) {
-        New-EventLog -LogName Application -Source $paths.EventSource
-        Write-RmLog ('Event source {0} registered in the Application log.' -f $paths.EventSource)
-    }
+    # Not Get-FileHash: with -WhatIf it only says what it would do.
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $sha.Dispose() }
 }
 
 function Get-RmStatus {
-    <# Status published by the service (HKLM\SOFTWARE\Jornada365\RebootManager\Status) plus service and install facts. #>
+    <# Installation, service and cycle of this computer. The cycle comes from the service or, when it does not answer, from the registry,
+       where it publishes its status (HKLM\SOFTWARE\Jornada365\RebootManager\Status); Source says which one. #>
     [CmdletBinding()]
     param()
     $paths = Get-RmPaths
-    $svc = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
-    $status = $null
-    if (Test-Path -LiteralPath $paths.StatusKey) { $status = Get-ItemProperty -LiteralPath $paths.StatusKey }
-    $product = $null
-    if (Test-Path -LiteralPath $paths.ProductKey) { $product = Get-ItemProperty -LiteralPath $paths.ProductKey }
-    $os = Get-CimInstance -ClassName Win32_OperatingSystem
     $result = [ordered]@{
-        Installed          = (Test-Path -LiteralPath $paths.ServiceExe)
-        InstalledVersion   = $null
-        ServiceStatus      = 'Missing'
-        ServiceStartType   = $null
-        State              = $null
-        Mode               = $null
-        Stage              = $null
-        Compliance         = $null
-        CycleUptimeHours   = $null
-        OsUptimeHours      = [Math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 2)
-        LastValidBootUtc   = $null
-        DeadlineUtc        = $null
-        SnoozesUsed        = $null
-        SnoozesRemaining   = $null
-        PendingUpdateRestart = $null
-        PolicyValid        = $null
-        LastEvaluationUtc  = $null
-        Version            = $null
+        Installed = Test-Path -LiteralPath $paths.ServiceExe; InstalledVersion = $null; ServiceStatus = 'Missing'; ServiceStartType = $null; Source = $null
+        State = $null; Mode = $null; Stage = $null; Compliance = $null; CycleUptimeHours = $null
+        OsUptimeHours = [Math]::Round(((Get-Date) - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime).TotalHours, 2)
+        LastValidBootUtc = $null; DeadlineUtc = $null; SnoozesUsed = $null; SnoozesRemaining = $null; PendingUpdateRestart = $null
+        PolicyValid = $null; LastEvaluationUtc = $null; Version = $null
     }
-    if ($product -and ($product.PSObject.Properties.Name -contains 'Version')) { $result.InstalledVersion = $product.Version }
+    $svc = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
     if ($svc) {
         $result.ServiceStatus = $svc.Status.ToString()
         $result.ServiceStartType = $svc.StartType.ToString()
     }
-    if ($status) {
-        foreach ($name in @('State', 'Mode', 'Stage', 'Compliance', 'LastValidBootUtc', 'DeadlineUtc', 'SnoozesUsed', 'SnoozesRemaining', 'LastEvaluationUtc', 'Version')) {
-            if ($status.PSObject.Properties.Name -contains $name) { $result[$name] = $status.$name }
+    if (Test-Path -LiteralPath $paths.ProductKey) {
+        $product = Get-ItemProperty -LiteralPath $paths.ProductKey
+        if ($product.PSObject.Properties.Name -contains 'Version') { $result.InstalledVersion = $product.Version }
+    }
+
+    $cycle = $null
+    if (Test-Path -LiteralPath $paths.DiagnosticsExe) {
+        $answer = Invoke-RmDiagnostics -Arguments 'status', '--json'
+        if ($answer.ExitCode -eq 0) { $cycle = $answer.Output | ConvertFrom-Json; $result.Source = 'service' }
+    }
+    if (-not $cycle -and (Test-Path -LiteralPath $paths.StatusKey)) { $cycle = Get-ItemProperty -LiteralPath $paths.StatusKey; $result.Source = 'registry' }
+    if ($cycle) {
+        $names = $cycle.PSObject.Properties.Name
+        foreach ($name in 'State', 'Mode', 'Stage', 'Compliance', 'LastValidBootUtc', 'DeadlineUtc', 'SnoozesUsed', 'SnoozesRemaining', 'LastEvaluationUtc', 'Version') {
+            if ($names -contains $name) { $result[$name] = $cycle.$name }
         }
-        if ($status.PSObject.Properties.Name -contains 'UptimeHours') {
-            $result.CycleUptimeHours = [double]::Parse([string]$status.UptimeHours, [Globalization.CultureInfo]::InvariantCulture)
-        }
-        if ($status.PSObject.Properties.Name -contains 'PendingUpdateRestart') { $result.PendingUpdateRestart = ([int]$status.PendingUpdateRestart -eq 1) }
-        if ($status.PSObject.Properties.Name -contains 'PolicyValid') { $result.PolicyValid = ([int]$status.PolicyValid -eq 1) }
+        foreach ($name in 'PendingUpdateRestart', 'PolicyValid') { if ($names -contains $name) { $result[$name] = [bool]$cycle.$name } }
+        if ($names -contains 'LastBootUtc') { $result.LastValidBootUtc = $cycle.LastBootUtc }
+        if ($names -contains 'ServiceVersion') { $result.Version = $cycle.ServiceVersion }
+        if ($names -contains 'UptimeMs') { $result.CycleUptimeHours = [Math]::Round($cycle.UptimeMs / 3600000, 2) }
+        elseif ($names -contains 'UptimeHours') { $result.CycleUptimeHours = [double]::Parse([string]$cycle.UptimeHours, [Globalization.CultureInfo]::InvariantCulture) }
     }
     return [pscustomobject]$result
 }
@@ -302,18 +233,30 @@ function ConvertTo-RmAnonymizedText {
     $result = $Text
     $result = [regex]::Replace($result, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '<email>')
     $result = [regex]::Replace($result, '\b(?:\d{1,3}\.){3}\d{1,3}\b', '<ipv4>')
-    $result = [regex]::Replace($result, 'S-1-5-21-\d+-\d+-\d+-\d+', '<user-sid>')
-    $names = @($env:COMPUTERNAME, $env:USERDOMAIN) + $UserNames
-    foreach ($n in ($names | Where-Object { $_ -and $_.Length -ge 3 } | Sort-Object Length -Descending -Unique)) {
-        $token = '<name>'
-        if ($n -eq $env:COMPUTERNAME) { $token = '<computer>' }
-        elseif ($n -eq $env:USERDOMAIN) { $token = '<domain>' }
-        else { $token = '<user>' }
-        $result = [regex]::Replace($result, [regex]::Escape($n), $token, [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    $result = [regex]::Replace($result, 'S-1-(?:5-21|12-1)-\d+-\d+-\d+-\d+', '<user-sid>')
+    $tokens = @{}
+    foreach ($n in $UserNames) { if ($n) { $tokens[$n] = '<user>' } }
+    foreach ($n in @($env:USERDOMAIN, $env:USERDNSDOMAIN)) { if ($n) { $tokens[$n] = '<domain>' } }
+    $tokens[$env:COMPUTERNAME] = '<computer>'
+    # Longest first: a name can be part of another one.
+    foreach ($n in @($tokens.Keys | Where-Object { $_.Length -ge 3 } | Sort-Object Length -Descending)) {
+        $result = [regex]::Replace($result, [regex]::Escape($n), $tokens[$n], [Text.RegularExpressions.RegexOptions]::IgnoreCase)
     }
     return $result
 }
 
-Export-ModuleMember -Function Get-RmPaths, Initialize-RmLog, Write-RmLog, Test-RmAdministrator, Invoke-RmSysNativeRelaunch, Set-RmDataAcl,
-    Get-RmFileHash256, Test-RmPackageManifest, Wait-RmServiceStatus, Stop-RmAgents, Register-RmService, Register-RmEventSource,
-    Get-RmStatus, ConvertTo-RmAnonymizedText
+function Get-RmUserNames {
+    <# Names under which the users of this computer can appear in a log: their profile folders and their accounts. #>
+    [CmdletBinding()]
+    param()
+    foreach ($entry in @(Get-ChildItem -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList')) {
+        if ($entry.PSChildName -notmatch '^S-1-(5-21|12-1)-[\d-]+$') { continue }
+        $folder = [string]$entry.GetValue('ProfileImagePath')
+        if ($folder) { Split-Path $folder -Leaf }
+        try { (New-Object Security.Principal.SecurityIdentifier $entry.PSChildName).Translate([Security.Principal.NTAccount]).Value.Split('\')[-1] }
+        catch { $null = $_ } # deleted account
+    }
+}
+
+Export-ModuleMember -Function Get-RmPaths, Initialize-RmLog, Write-RmLog, Test-RmTrustedFolder, Test-RmAdministrator, Get-RmRelaunchCommand, Invoke-RmDiagnostics,
+    Get-RmFileHash256, Get-RmStatus, ConvertTo-RmAnonymizedText, Get-RmUserNames

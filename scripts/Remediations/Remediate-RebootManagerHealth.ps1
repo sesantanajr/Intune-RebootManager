@@ -1,47 +1,26 @@
 <#
 .SYNOPSIS
-    Intune Remediations remediation: restores the Reboot Manager service without reinstalling and without restarting the computer.
+    Intune Remediations, remediation: repairs Reboot Manager with what is installed, without restarting the computer.
 .DESCRIPTION
-    Sets the service to delayed automatic start when it was disabled, restores the recovery actions and starts it. If the product
-    files are missing, it reports that the Win32 app must be redeployed (it never downloads or installs anything). It does not
-    change policies. It never restarts the computer.
+    Runs Scripts\Repair.ps1 of the installed product: it checks the installed files, restores permissions, service and recovery actions,
+    and starts the service, or restarts it when it does not answer. Missing or damaged files need the Win32 app: this script never
+    downloads or installs anything and does not change policies.
 .NOTES
-    Windows PowerShell 5.1, SYSTEM, 64-bit. Standalone file. Exit codes: 0 remediated, 1 could not remediate.
+    Windows PowerShell 5.1, SYSTEM. Works in 32-bit and 64-bit PowerShell. Standalone file. Exit codes: 0 repaired, 1 not repaired.
 #>
 $ErrorActionPreference = 'Stop'
 try {
-    $programFiles = $env:ProgramW6432
-    if ([string]::IsNullOrEmpty($programFiles)) { $programFiles = $env:ProgramFiles }
-    $installDir = Join-Path $programFiles 'Jornada365\RebootManager'
-    if (-not (Test-Path -LiteralPath (Join-Path $installDir 'RebootManager.Service.exe'))) {
-        Write-Output 'Reboot Manager files are missing: redeploy the Win32 app (no action taken).'
-        exit 1
-    }
-    $svc = Get-Service -Name 'J365RebootManager' -ErrorAction SilentlyContinue
-    if ($null -eq $svc) {
-        $repair = Join-Path $installDir 'Scripts\Repair.ps1'
-        if (Test-Path -LiteralPath $repair) {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $repair | Out-Null
-            $svc = Get-Service -Name 'J365RebootManager' -ErrorAction SilentlyContinue
-        }
-        if ($null -eq $svc) { Write-Output 'Service not registered and Repair.ps1 failed: redeploy the Win32 app.'; exit 1 }
-    }
-    $done = New-Object System.Collections.Generic.List[string]
-    if ($svc.StartType -eq 'Disabled') {
-        & sc.exe config J365RebootManager start= delayed-auto | Out-Null
-        $done.Add('start type restored')
-    }
-    & sc.exe failure J365RebootManager reset= 86400 actions= restart/60000/restart/60000/restart/300000 | Out-Null
-    if ((Get-Service -Name 'J365RebootManager').Status -ne 'Running') {
-        Start-Service -Name 'J365RebootManager'
-        (Get-Service -Name 'J365RebootManager').WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
-        $done.Add('service started')
-    }
-    if ($done.Count -eq 0) { $done.Add('no change needed') }
-    Write-Output ('Reboot Manager remediation: ' + ($done -join '; '))
+    $repair = Join-Path $env:ProgramW6432 'Jornada365\RebootManager\Scripts\Repair.ps1'
+    if (-not (Test-Path -LiteralPath $repair)) { Write-Output 'Reboot Manager is not installed or incomplete: deploy the Win32 app again.'; exit 1 }
+    $ErrorActionPreference = 'Continue' # what a program writes to its error output is not an error of this script
+    $lines = @(& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $repair)
+    $code = $LASTEXITCODE
+    $last = $lines | Where-Object { $_ -and $_ -notlike 'Exit code *' } | Select-Object -Last 1
+    Write-Output ('Repair of Reboot Manager ended with code {0}: {1}' -f $code, $last)
+    if ($code -ne 0) { exit 1 }
     exit 0
 }
 catch {
-    Write-Output ('Reboot Manager remediation failed: {0}' -f $_.Exception.Message)
+    Write-Output ('Repair of Reboot Manager failed: {0}' -f $_.Exception.Message)
     exit 1
 }

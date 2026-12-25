@@ -1,114 +1,125 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Collects Reboot Manager diagnostics into a ZIP file, anonymized by default.
+    Collects what support needs to analyze Reboot Manager in one ZIP file, anonymized by default.
 .DESCRIPTION
-    Collects the J365-RebootManager-*.log files (IME logs folder and product Logs folder), the status and policy registry values,
-    the service configuration, the product events of the last 14 days, the boot-related system events (6005, 6006, 6008, 1074,
-    Kernel-Boot 27, Kernel-Power 41) of the last 30 days, the cycle state file and the live status. Computer name, domain, user names, e-mail
-    addresses, IPv4 addresses and user SIDs are replaced with tokens unless -NoAnonymize is used. No content of documents,
-    meetings or windows is collected. The ZIP is written to C:\ProgramData\Jornada365\RebootManager\Diagnostics.
+    Collects the logs of the product (from the folder of the Intune Management Extension and from its own), status, policy, installation
+    and service, the events of the product of the last 14 days, the events of the last 30 days that tell how Windows started and stopped
+    (12, 27, 41, 109, 1074, 6005, 6006, 6008), and the cycle. The names of the computer, of its domain and of its users, e-mail addresses,
+    IPv4 addresses and user SIDs are replaced by tokens unless -NoAnonymize is used. Read the files before you send them: a custom text of
+    your policy, for example, is not recognized as a name. No documents, meetings or window titles are collected.
 .PARAMETER NoAnonymize
-    Keeps names and addresses (use only when your support process requires it).
+    Keeps names and addresses. Use it only when the support process requires them.
 .PARAMETER OutputDirectory
-    Folder for the ZIP file.
+    Folder of the ZIP file. Default: C:\ProgramData\Jornada365\RebootManager\Diagnostics.
 .EXAMPLE
     .\Export-Diagnostics.ps1
 .NOTES
-    Windows PowerShell 5.1, administrator or SYSTEM. Exit codes: 0 success, 1 failure.
+    Windows PowerShell 5.1, administrator or SYSTEM. Returns the path of the ZIP file. Exit codes: 0 success, 1 failure.
 #>
 [CmdletBinding()]
 param([switch]$NoAnonymize, [string]$OutputDirectory)
 
 $ErrorActionPreference = 'Stop'
+$modules = $PSScriptRoot
+if (-not (Test-Path -LiteralPath (Join-Path $modules 'RebootManager.Common.psm1'))) { $modules = Join-Path $PSScriptRoot '..\Common' }
+Import-Module (Join-Path $modules 'RebootManager.Common.psm1') -Force
+$exe, $arguments = Get-RmRelaunchCommand -ScriptPath $PSCommandPath -Parameters $PSBoundParameters -WindowsPowerShell
+if ($exe) { & $exe @arguments; exit $LASTEXITCODE }
+Import-Module (Join-Path $modules 'RebootManager.Setup.psm1') -Force
 Set-StrictMode -Version Latest
-$module = Join-Path $PSScriptRoot 'RebootManager.Common.psm1'
-if (-not (Test-Path -LiteralPath $module)) { $module = Join-Path $PSScriptRoot '..\Common\RebootManager.Common.psm1' }
-Import-Module $module -Force
-$paths = Get-RmPaths
-Initialize-RmLog -Name 'Diagnostics' | Out-Null
-if (-not $OutputDirectory) { $OutputDirectory = $paths.DiagnosticsDir }
 
+$paths = Get-RmPaths
 $exitCode = 0
-$work = Join-Path $env:TEMP ('J365RM-Diag-{0}' -f [guid]::NewGuid().ToString('N'))
+$work = Join-Path $env:TEMP ('J365RM-{0}' -f [guid]::NewGuid().ToString('N'))
+
+function Save-Text([string]$Name, [string]$Text) {
+    if (-not $NoAnonymize) { $Text = ConvertTo-RmAnonymizedText -Text $Text -UserNames $userNames }
+    [IO.File]::WriteAllText((Join-Path $work $Name), $Text, (New-Object Text.UTF8Encoding $false))
+}
+
+# One part that cannot be read must not cost the others.
+function Save-Part([string]$Name, [scriptblock]$Content) {
+    try { Save-Text $Name (& $Content | Out-String -Width 4096) }
+    catch { Save-Text $Name ('Could not be collected: {0}' -f $_.Exception.Message) }
+}
+
+function Get-KeyText([string]$Key) {
+    if (-not (Test-Path -LiteralPath $Key)) { return '{0}: not present' -f $Key }
+    $Key
+    $item = Get-Item -LiteralPath $Key
+    foreach ($name in ($item.GetValueNames() | Sort-Object)) { '  {0} ({1}) = {2}' -f $name, $item.GetValueKind($name), ($item.GetValue($name) -join ' ') }
+}
+
 try {
     if (-not (Test-RmAdministrator)) { throw 'Administrator or SYSTEM rights are required.' }
-    New-Item -ItemType Directory -Path $work -Force | Out-Null
-    $userNames = @()
-    if (Test-Path -LiteralPath (Join-Path $env:SystemDrive 'Users')) {
-        $userNames = @(Get-ChildItem -LiteralPath (Join-Path $env:SystemDrive 'Users') -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -notin @('Public', 'Default', 'Default User', 'All Users') } | ForEach-Object { $_.Name })
-    }
+    [void][IO.Directory]::CreateDirectory($work)
+    $userNames = @(Get-RmUserNames)
 
-    function Save-Text {
-        param([string]$Name, [AllowEmptyString()][string]$Text)
-        if (-not $NoAnonymize) { $Text = ConvertTo-RmAnonymizedText -Text $Text -UserNames $userNames }
-        [IO.File]::WriteAllText((Join-Path $work $Name), $Text, [Text.UTF8Encoding]::new($false))
-    }
-
-    # Logs
-    $logDirs = @($paths.ImeLogsDir, $paths.LogsDir) | Where-Object { Test-Path -LiteralPath $_ }
-    foreach ($dir in $logDirs) {
-        Get-ChildItem -LiteralPath $dir -File -Filter 'J365-RebootManager-*' -ErrorAction SilentlyContinue | ForEach-Object {
-            if ($_.Length -le 20MB) { Save-Text -Name ('log-{0}' -f $_.Name) -Text ([IO.File]::ReadAllText($_.FullName)) }
+    foreach ($folder in @($paths.ImeLogsDir, $paths.LogsDir) | Where-Object { Test-Path -LiteralPath $_ }) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $folder -File -Filter 'J365-RebootManager-*' | Where-Object { $_.Length -le 20MB })) {
+            Save-Part ('log-{0}' -f $file.Name) { [IO.File]::ReadAllText($file.FullName) }.GetNewClosure()
         }
     }
-
-    # Status, policy, product registry
-    Save-Text -Name 'status.json' -Text ((Get-RmStatus) | ConvertTo-Json)
-    foreach ($pair in @(@('policy.txt', $paths.PolicyKey), @('product.txt', $paths.ProductKey))) {
-        $text = 'Key not present.'
-        if (Test-Path -LiteralPath $pair[1]) {
-            $text = (Get-ItemProperty -LiteralPath $pair[1] | Select-Object * -ExcludeProperty PS* | Format-List | Out-String -Width 4096)
-        }
-        Save-Text -Name $pair[0] -Text $text
+    foreach ($name in 'state.json', 'state.json.bak') {
+        $file = Join-Path $paths.StateDir $name
+        if (Test-Path -LiteralPath $file) { Save-Part $name { [IO.File]::ReadAllText($file) }.GetNewClosure() }
     }
+    $file = Join-Path $paths.DiagnosticsDir 'last-decision.json'
+    if (Test-Path -LiteralPath $file) { Save-Part 'last-decision.json' { [IO.File]::ReadAllText($file) } }
 
-    # Service configuration
-    $sc = (& sc.exe qc $paths.ServiceName 2>&1 | Out-String) + (& sc.exe qfailure $paths.ServiceName 2>&1 | Out-String)
-    Save-Text -Name 'service.txt' -Text $sc
-
-    # Product events and boot events
-    $since = (Get-Date).AddDays(-14)
-    $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = $paths.EventSource; StartTime = $since } -ErrorAction SilentlyContinue |
-        Select-Object TimeCreated, Id, LevelDisplayName, Message)
-    Save-Text -Name 'events-product.txt' -Text ($events | Format-List | Out-String -Width 4096)
-    $bootSince = (Get-Date).AddDays(-30)
-    $boot = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = @(6005, 6006, 6008, 1074, 27, 41); StartTime = $bootSince } -ErrorAction SilentlyContinue |
-        Where-Object { $_.ProviderName -in @('EventLog', 'User32', 'Microsoft-Windows-Kernel-Boot', 'Microsoft-Windows-Kernel-Power') } |
-        Select-Object TimeCreated, Id, ProviderName, Message)
-    Save-Text -Name 'events-boot.txt' -Text ($boot | Format-List | Out-String -Width 4096)
-
-    # Cycle state (no personal data besides the user name of the last action, which is anonymized)
-    $state = Join-Path $paths.StateDir 'state.json'
-    if (Test-Path -LiteralPath $state) { Save-Text -Name 'state.json' -Text ([IO.File]::ReadAllText($state)) }
-    $decision = Join-Path $paths.DiagnosticsDir 'last-decision.json'
-    if (Test-Path -LiteralPath $decision) { Save-Text -Name 'last-decision.json' -Text ([IO.File]::ReadAllText($decision)) }
-
-    # Live status and policy validation from the product
+    Save-Part 'status.json' { Get-RmStatus | ConvertTo-Json }
     if (Test-Path -LiteralPath $paths.DiagnosticsExe) {
-        Save-Text -Name 'diagnostics-status.txt' -Text ((& $paths.DiagnosticsExe status 2>&1) | Out-String)
-        Save-Text -Name 'diagnostics-validate.txt' -Text ((& $paths.DiagnosticsExe validate-policy 2>&1) | Out-String)
+        foreach ($command in 'status', 'validate-policy', 'effective-policy') {
+            Save-Part ('diagnostics-{0}.txt' -f $command) { $r = Invoke-RmDiagnostics -Arguments $command; $r.Output; 'Exit code {0}' -f $r.ExitCode }.GetNewClosure()
+        }
+    }
+    Save-Part 'policy.txt' { Get-KeyText $paths.PolicyKey }
+    Save-Part 'installation.txt' {
+        foreach ($key in $paths.ProductKey, $paths.StatusKey, $paths.UninstallKey, "HKLM:\SYSTEM\CurrentControlSet\Services\$($paths.ServiceName)") { Get-KeyText $key; '' }
+        & sc.exe queryex $paths.ServiceName
+        & sc.exe qfailure $paths.ServiceName
+        if (Test-Path -LiteralPath $paths.InstallDir) {
+            'Damaged or missing files: {0}' -f ((@(Test-RmInstalledFiles -InstallDir $paths.InstallDir) -join ', ') -replace '^$', 'none')
+            Get-ChildItem -LiteralPath $paths.InstallDir -Recurse -File | ForEach-Object { '{0,10} {1:yyyy-MM-dd HH:mm} {2,-12} {3}' -f $_.Length, $_.LastWriteTime, $_.VersionInfo.FileVersion, $_.FullName }
+        }
+        foreach ($folder in (Split-Path $paths.DataDir -Parent), $paths.DataDir, $paths.AssetsDir, $paths.CacheDir, $paths.StateDir, $paths.LogsDir, $paths.DiagnosticsDir) {
+            if (Test-Path -LiteralPath $folder) { '{0} {1}' -f $folder, (Get-Acl -LiteralPath $folder).Sddl }
+        }
+    }
+    Save-Part 'system.txt' {
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem
+        $facts = Get-RmSystemFacts
+        'Windows: {0} {1}, {2}' -f $os.Caption, $os.Version, $facts.Architecture
+        '.NET Framework release: {0}' -f $facts.NetRelease
+        'Started: {0:o}' -f $os.LastBootUpTime
+        'Collected: {0:o}' -f (Get-Date)
+        'Anonymized: {0}' -f (-not $NoAnonymize)
+    }
+    Save-Part 'events-product.txt' {
+        # XPath, because a hashtable with a provider that is not registered is an error.
+        Get-WinEvent -LogName Application -FilterXPath ("*[System[Provider[@Name='{0}'] and TimeCreated[timediff(@SystemTime) <= 1209600000]]]" -f $paths.EventSource) -ErrorAction SilentlyContinue |
+            Format-List TimeCreated, Id, LevelDisplayName, Message
+    }
+    Save-Part 'events-boot.txt' {
+        Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 12, 27, 41, 109, 1074, 6005, 6006, 6008; StartTime = (Get-Date).AddDays(-30) } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -in 'Microsoft-Windows-Kernel-General', 'Microsoft-Windows-Kernel-Boot', 'Microsoft-Windows-Kernel-Power', 'User32', 'EventLog' } |
+            Format-List TimeCreated, Id, ProviderName, Message
     }
 
-    $os = Get-CimInstance -ClassName Win32_OperatingSystem
-    Save-Text -Name 'system.txt' -Text (('OS: {0} {1} build {2}' -f $os.Caption, $os.OSArchitecture, $os.BuildNumber) + "`r`n" +
-        ('Last boot: {0:o}' -f $os.LastBootUpTime) + "`r`n" + ('Anonymized: {0}' -f (-not $NoAnonymize)) + "`r`n" +
-        ('Collected (UTC): {0:o}' -f (Get-Date).ToUniversalTime()))
-
-    if (-not (Test-Path -LiteralPath $OutputDirectory)) { New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null }
-    $zip = Join-Path $OutputDirectory ('J365-RebootManager-Diagnostics-{0}.zip' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    if (-not $OutputDirectory) {
+        $OutputDirectory = $env:TEMP
+        if (Test-RmTrustedFolder -Path $paths.DataDir) { $OutputDirectory = $paths.DiagnosticsDir }
+    }
+    [void][IO.Directory]::CreateDirectory($OutputDirectory)
+    $zip = Join-Path (Resolve-Path -LiteralPath $OutputDirectory).ProviderPath ('J365-RebootManager-Diagnostics-{0}.zip' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($work, $zip)
-    Write-RmLog ('Diagnostics exported to {0} (anonymized: {1}).' -f $zip, (-not $NoAnonymize))
     Write-Output $zip
 }
 catch {
-    Write-RmLog ('Export failed: {0}' -f $_.Exception.Message) 'Error'
-    Write-Error $_.Exception.Message -ErrorAction Continue
+    Write-Error ('Export failed: {0}' -f $_.Exception.Message) -ErrorAction Continue
     $exitCode = 1
 }
-finally {
-    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
-}
+finally { if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue } }
 exit $exitCode

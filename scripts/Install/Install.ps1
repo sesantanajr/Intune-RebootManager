@@ -1,128 +1,149 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Installs or upgrades Jornada 365 Reboot Manager (Intune Win32 app install command).
+    Installs or upgrades Jornada 365 Reboot Manager (install command of the Intune Win32 app).
 .DESCRIPTION
-    Verifies the package checksums, stops the service and user agents, copies the binaries to
-    C:\Program Files\Jornada365\RebootManager, creates the data folders with restricted ACLs, registers the event source and the
-    LocalSystem service, records the version and starts the service. The cycle state is preserved on upgrade.
-    It never restarts the computer, never changes policies, Defender, UAC, the execution policy or Windows Update.
+    The package and the computer are checked and the new files are prepared while the installed version keeps running. Only then the
+    service stops, the files are replaced and the new version starts. The installation is complete when the new service answers; if
+    anything fails before that, the previous version is put back and started again. The cycle (time since the last restart, snoozes)
+    is kept. One package serves x64 and ARM64.
+    It never restarts the computer and does not change policies, Defender, UAC, the execution policy or Windows Update.
 .PARAMETER NoStart
     Installs without starting the service (lab use).
+.PARAMETER AllowDowngrade
+    Replaces a newer installed version by this one.
 .EXAMPLE
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1
+.EXAMPLE
+    .\Install.ps1 -WhatIf
+    Checks the package and this computer, says what would be done and changes nothing.
 .NOTES
-    Windows PowerShell 5.1, runs as SYSTEM. Exit codes: 0 success, 1 failure, 1603 package verification failed.
+    Windows PowerShell 5.1, SYSTEM or administrator.
+    Exit codes: 0 installed; 1 failed, the previous version is back; 1603 damaged package; 1618 another setup is running or files are in
+    use, try again later (Intune does); 1633 Windows version, architecture, .NET Framework or disk space not supported; 1638 a newer
+    version is installed. Log: J365-RebootManager-Install.log in the log folder of the Intune Management Extension.
 #>
 [CmdletBinding(SupportsShouldProcess)]
-param([switch]$NoStart)
+param([switch]$NoStart, [switch]$AllowDowngrade)
 
 $ErrorActionPreference = 'Stop'
-$packageRoot = $PSScriptRoot
-Import-Module (Join-Path $packageRoot 'Scripts\RebootManager.Common.psm1') -Force
-if (Invoke-RmSysNativeRelaunch -ScriptPath $PSCommandPath -Parameters $PSBoundParameters) { exit $LASTEXITCODE }
+Import-Module (Join-Path $PSScriptRoot 'Scripts\RebootManager.Common.psm1') -Force
+$exe, $arguments = Get-RmRelaunchCommand -ScriptPath $PSCommandPath -Parameters $PSBoundParameters -WindowsPowerShell
+if ($exe) { & $exe @arguments; exit $LASTEXITCODE }
+Import-Module (Join-Path $PSScriptRoot 'Scripts\RebootManager.Setup.psm1') -Force
 Set-StrictMode -Version Latest
 
 $paths = Get-RmPaths
-Initialize-RmLog -Name 'Install' | Out-Null
+$new = $paths.InstallDir + '.new'
+$old = $paths.InstallDir + '.old'
+$productValues = 'Version', 'InstallPath', 'InstalledUtc'
+$appValues = @((Get-RmUninstallEntry -Version '0' -Bytes 0).Keys)
+$lock = $null
+$changing = $false
+$switched = $false
 $exitCode = 0
+
+function Restore-PreviousVersion {
+    Stop-RmProduct
+    if ($switched) { Switch-RmFolder -New $old -Target $paths.InstallDir -Old $new }
+    Restore-RmValues -Key $paths.ProductKey -Name $productValues -Values $productBefore
+    Restore-RmValues -Key $paths.UninstallKey -Name $appValues -Values $appBefore
+    if ($hadService) {
+        Register-RmService
+        if ($wasRunning) {
+            Start-RmService
+            if (-not (Wait-RmServiceStatus -Status 'Running')) { throw 'the service of the previous version did not start' }
+        }
+    }
+    else {
+        Unregister-RmService
+        [void](Remove-RmFolder -Path $paths.InstallDir)
+    }
+}
+
 try {
-    Write-RmLog ('Install started from {0} (PowerShell {1}, 64-bit {2}).' -f $packageRoot, $PSVersionTable.PSVersion, [Environment]::Is64BitProcess)
-    if (-not (Test-RmAdministrator)) { throw 'Administrator or SYSTEM rights are required.' }
-
-    try {
-        $manifest = Test-RmPackageManifest -PackageRoot $packageRoot
-    }
-    catch {
-        Write-RmLog ('Package verification failed: {0}' -f $_.Exception.Message) 'Error'
-        $exitCode = 1603
-        throw
+    if (-not $WhatIfPreference) {
+        if (-not (Test-RmAdministrator)) { throw 'Administrator or SYSTEM rights are required.' }
+        $lock = Enter-RmSetup
+        if (-not $lock) { throw (New-RmError 'Another installation, repair or removal is still running.' TryAgain) }
+        Protect-RmDataFolder
+        Initialize-RmLog -Name 'Install' -Echo
+        Write-RmLog ('Setup started from {0} (PowerShell {1}).' -f $PSScriptRoot, $PSVersionTable.PSVersion)
     }
 
-    $previous = $null
-    if (Test-Path -LiteralPath $paths.ProductKey) {
-        $previous = (Get-ItemProperty -LiteralPath $paths.ProductKey -ErrorAction SilentlyContinue).Version
-    }
-    Write-RmLog ('Installing version {0} (previous: {1}).' -f $manifest.version, $(if ($previous) { $previous } else { 'none' }))
+    $manifest = Test-RmPackageManifest -PackageRoot $PSScriptRoot
+    $version = [version]$manifest.version
+    $facts = Get-RmSystemFacts
+    $problems = @(Get-RmPrerequisiteProblem -Facts $facts)
+    if ($problems) { throw (New-RmError ($problems -join ' ') NotSupported) }
+    Write-RmLog ('This computer meets the requirements: Windows build {0}, {1}, .NET Framework release {2}.' -f $facts.Build, $facts.Architecture, $facts.NetRelease)
 
-    # 1. Stop the service and the user agents so the files can be replaced.
-    $svc = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
-    if ($svc -and $svc.Status -ne 'Stopped' -and $PSCmdlet.ShouldProcess($paths.ServiceName, 'Stop service')) {
-        Stop-Service -Name $paths.ServiceName -Force -ErrorAction SilentlyContinue
-        if (-not (Wait-RmServiceStatus -Name $paths.ServiceName -Status 'Stopped' -TimeoutSeconds 60)) {
-            throw 'The service did not stop within 60 seconds.'
+    $productBefore = Get-RmValues -Key $paths.ProductKey -Name $productValues
+    $installed = $null
+    if ($productBefore) { [void][version]::TryParse([string]$productBefore['Version'], [ref]$installed) }
+    if ($installed -and $installed -gt $version -and -not $AllowDowngrade) {
+        throw (New-RmError ('Version {0} is installed and is newer than this package ({1}). Use -AllowDowngrade to replace it.' -f $installed, $version) NewerInstalled)
+    }
+    $what = 'Install version {0}' -f $version
+    if ($installed) { $what = 'Replace version {0} by version {1}' -f $installed, $version }
+
+    if ($PSCmdlet.ShouldProcess($paths.InstallDir, $what)) {
+        Write-RmLog ('{0}.' -f $what)
+        foreach ($folder in @($new, $old, ($paths.InstallDir + '.staging'))) { # left by an interrupted setup, or by version 1.0
+            if (-not (Remove-RmFolder -Path $folder)) { throw (New-RmError ('{0} is in use by another program.' -f $folder) TryAgain) }
         }
-        Write-RmLog 'Service stopped.'
-    }
-    Stop-RmAgents
+        $bytes = Copy-RmPackage -PackageRoot $PSScriptRoot -Manifest $manifest -Destination $new
+        Write-RmLog ('New files ready ({0:N1} MB). The installed version was not touched so far.' -f ($bytes / 1MB))
 
-    # 2. Copy binaries: staging folder first, then replace, so a failed copy never leaves a half-updated install.
-    $source = Join-Path $packageRoot 'bin'
-    $staging = '{0}.staging' -f $paths.InstallDir
-    if ($PSCmdlet.ShouldProcess($paths.InstallDir, 'Copy binaries')) {
-        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
-        New-Item -ItemType Directory -Path $staging -Force | Out-Null
-        Copy-Item -Path (Join-Path $source '*') -Destination $staging -Recurse -Force
-        $scriptsTarget = Join-Path $staging 'Scripts'
-        New-Item -ItemType Directory -Path $scriptsTarget -Force | Out-Null
-        Copy-Item -Path (Join-Path $packageRoot 'Scripts\*') -Destination $scriptsTarget -Recurse -Force
-        foreach ($name in @('Uninstall.ps1', 'Repair.ps1', 'manifest.json')) {
-            $file = Join-Path $packageRoot $name
-            if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $scriptsTarget -Force }
-        }
-        if (Test-Path -LiteralPath $paths.InstallDir) {
-            $old = '{0}.old' -f $paths.InstallDir
-            if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
-            Rename-Item -LiteralPath $paths.InstallDir -NewName (Split-Path $old -Leaf)
-            Rename-Item -LiteralPath $staging -NewName (Split-Path $paths.InstallDir -Leaf)
-            Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
-        }
+        $appBefore = Get-RmValues -Key $paths.UninstallKey -Name $appValues
+        $service = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
+        $hadService = $null -ne $service
+        $wasRunning = $hadService -and $service.Status -ne 'Stopped'
+        $changing = $true
+        Stop-RmProduct
+        Switch-RmFolder -New $new -Target $paths.InstallDir -Old $old
+        $switched = $true
+        Write-RmLog ('Files replaced in {0}.' -f $paths.InstallDir)
+        Register-RmEventSource
+        Register-RmService
+        Set-RmValues -Key $paths.ProductKey -Values @{ Version = [string]$version; InstallPath = $paths.InstallDir; InstalledUtc = (Get-Date).ToUniversalTime().ToString('o') }
+        Set-RmValues -Key $paths.UninstallKey -Values (Get-RmUninstallEntry -Version $version -Bytes $bytes)
+        if ($NoStart) { Write-RmLog 'The service was not started (-NoStart).' }
         else {
-            $parent = Split-Path $paths.InstallDir -Parent
-            if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-            Rename-Item -LiteralPath $staging -NewName (Split-Path $paths.InstallDir -Leaf)
+            Start-RmService
+            Wait-RmServiceReady -Version $version
+            Write-RmLog 'The service is running and answers.'
         }
-        Write-RmLog ('Binaries copied to {0}.' -f $paths.InstallDir)
-    }
+        $changing = $false
 
-    # 3. Data folders and ACLs. Existing state, cache and logs are kept.
-    Set-RmDataAcl
-    $assets = Join-Path $packageRoot 'Assets'
-    if ((Test-Path -LiteralPath $assets) -and $PSCmdlet.ShouldProcess($paths.AssetsDir, 'Copy branding assets')) {
-        Get-ChildItem -LiteralPath $assets -File | Where-Object { $_.Extension -match '^\.(png|jpg|jpeg|ico)$' -and $_.Length -le 2MB } |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $paths.AssetsDir -Force; Write-RmLog ('Branding asset copied: {0}' -f $_.Name) }
-    }
-
-    # 4. Event source, service, product registration.
-    Register-RmEventSource
-    Register-RmService
-    if ($PSCmdlet.ShouldProcess($paths.ProductKey, 'Write product registration')) {
-        if (-not (Test-Path -LiteralPath $paths.ProductKey)) { New-Item -Path $paths.ProductKey -Force | Out-Null }
-        Set-ItemProperty -LiteralPath $paths.ProductKey -Name 'Version' -Value ([string]$manifest.version)
-        Set-ItemProperty -LiteralPath $paths.ProductKey -Name 'InstallPath' -Value $paths.InstallDir
-        Set-ItemProperty -LiteralPath $paths.ProductKey -Name 'InstalledUtc' -Value ((Get-Date).ToUniversalTime().ToString('o'))
-    }
-
-    # 5. Start.
-    if (-not $NoStart -and $PSCmdlet.ShouldProcess($paths.ServiceName, 'Start service')) {
-        Start-Service -Name $paths.ServiceName
-        if (-not (Wait-RmServiceStatus -Name $paths.ServiceName -Status 'Running' -TimeoutSeconds 60)) {
-            throw 'The service did not reach the Running state within 60 seconds.'
+        foreach ($folder in @($new, $old)) {
+            if (-not (Remove-RmFolder -Path $folder)) { Write-RmLog ('{0} is still in use and will be removed by the next setup.' -f $folder) 'Warning' }
         }
-        Write-RmLog 'Service started.'
+        $assets = Join-Path $PSScriptRoot 'Assets'
+        if (Test-Path -LiteralPath $assets) {
+            foreach ($file in @(Get-ChildItem -LiteralPath $assets -File | Where-Object { $_.Extension -match '^\.(png|jpg|jpeg|ico)$' -and $_.Length -le 2MB })) {
+                try { Copy-Item -LiteralPath $file.FullName -Destination $paths.AssetsDir -Force; Write-RmLog ('Branding image copied: {0}' -f $file.Name) }
+                catch { Write-RmLog ('Branding image {0} could not be copied: {1}' -f $file.Name, $_.Exception.Message) 'Warning' }
+            }
+        }
+        if (-not (Test-Path -LiteralPath $paths.PolicyKey)) { Write-RmLog 'There is no policy yet: the product only observes, without reminders and without restarts.' }
+        Write-RmLog ('Version {0} installed.' -f $version)
     }
-
-    $policy = 'not configured'
-    if (Test-Path -LiteralPath $paths.PolicyKey) { $policy = 'present' }
-    Write-RmLog ('Install completed. Policy key {0}. Without policy the product runs in audit mode (no notifications, no restarts).' -f $policy)
 }
 catch {
-    Write-RmLog ('Install failed: {0} (line {1})' -f $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber) 'Error'
-    if ($exitCode -eq 0) { $exitCode = 1 }
+    $exitCode = Get-RmExitCode -ErrorRecord $_
+    Write-RmLog ('Setup failed: {0} (line {1})' -f $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber) 'Error'
+    if ($changing) {
+        try {
+            Restore-PreviousVersion
+            if ($hadService) { Write-RmLog 'The previous version is back.' 'Warning' } else { Write-RmLog 'Everything this setup had installed was removed.' 'Warning' }
+        }
+        catch { Write-RmLog ('The previous version could not be put back: {0}. Run the setup again.' -f $_.Exception.Message) 'Error' }
+        [void](Remove-RmFolder -Path $new)
+    }
 }
 finally {
-    $staging = '{0}.staging' -f $paths.InstallDir
-    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
-    Write-RmLog ('Install finished with exit code {0}.' -f $exitCode)
+    if ($lock) { $lock.Dispose() }
+    Write-RmLog ('Exit code {0}.' -f $exitCode)
 }
 exit $exitCode
