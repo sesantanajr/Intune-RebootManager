@@ -75,7 +75,8 @@ Ele grava os arquivos ADMX e ADML, o catálogo em C#, a [referência de polític
 ## Publicar uma release
 
 1. Defina a `RmVersion` no `Directory.Build.props` e acrescente uma seção ao `CHANGELOG.md`.
-2. Envie uma tag como `v2.0.0`.
+2. Faça o merge em `main` e espere o CI ficar verde.
+3. Envie uma tag como `v2.0.0` nesse commit. O GitHub não deixa o fluxo publicar um commit cujos arquivos de workflow sejam diferentes dos de `main`.
 
 O GitHub confere então se as três versões coincidem, gera o pacote uma única vez, executa [todos os testes](Testes-e-Simulacao) com ele e publica exatamente os arquivos que foram testados, com somas de verificação e uma prova de origem (atestado). Se o fluxo for iniciado à mão, ele cria um rascunho.
 

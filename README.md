@@ -22,7 +22,7 @@ deadline after a visible countdown. Everything is managed with Microsoft Intune 
 
 ## Download
 
-**Version 2.0.0** · [all releases](https://github.com/sesantanajr/Intune-RebootManager/releases) · [what is new](CHANGELOG.md)
+**Version 2.0.0** · [all releases](https://github.com/sesantanajr/Intune-RebootManager/releases) · [what is new](https://github.com/sesantanajr/Intune-RebootManager/wiki/What-Is-New) · [changelog](CHANGELOG.md)
 
 | File | What it is |
 |---|---|
@@ -150,7 +150,8 @@ What was tested on which system, and what was not, is in [VALIDATION.md](VALIDAT
   own, so you can import them next to the old ones whenever you want the new setting.
 
 Version 1.0 could not restart a computer while a user was signed in, unless apps were forced to close: Windows refused its request
-(error 1191). Read the [changelog](CHANGELOG.md) before you upgrade computers with automatic restarts, because now they do happen.
+(error 1191). Read [what is new](https://github.com/sesantanajr/Intune-RebootManager/wiki/What-Is-New#read-before-you-upgrade)
+before you upgrade computers with automatic restarts, because now they do happen.
 
 ## Verify the download
 

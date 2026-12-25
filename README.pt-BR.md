@@ -23,7 +23,7 @@ Group Policy.
 
 ## Download
 
-**Versão 2.0.0** · [todas as versões](https://github.com/sesantanajr/Intune-RebootManager/releases) · [o que mudou](CHANGELOG.md)
+**Versão 2.0.0** · [todas as versões](https://github.com/sesantanajr/Intune-RebootManager/releases) · [novidades](https://github.com/sesantanajr/Intune-RebootManager/wiki/Novidades) · [changelog](CHANGELOG.md) (em inglês)
 
 | Arquivo | O que é |
 |---|---|
@@ -154,8 +154,8 @@ O que foi testado em cada sistema, e o que não foi, está em [VALIDATION.md](VA
   importados ao lado dos antigos quando você quiser a configuração nova.
 
 A versão 1.0 não conseguia reiniciar um computador com usuário conectado, a menos que os aplicativos fossem fechados à força: o
-Windows recusava o pedido (erro 1191). Leia o [changelog](CHANGELOG.md) antes de atualizar computadores com reinicialização
-automática, porque agora ela acontece.
+Windows recusava o pedido (erro 1191). Leia as [novidades](https://github.com/sesantanajr/Intune-RebootManager/wiki/Novidades#leia-antes-de-atualizar)
+antes de atualizar computadores com reinicialização automática, porque agora ela acontece.
 
 ## Conferir o download
 

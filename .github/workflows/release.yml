@@ -1,6 +1,7 @@
 name: Release
 
 # Pushing a tag such as v2.0.0 builds, tests and publishes the release. Started by hand, the workflow creates a draft instead.
+# Merge into the default branch first: GitHub refuses a release of a commit whose workflow files differ from those of that branch.
 # To ask for an approval before anything is published, add required reviewers to the "release" environment (Settings > Environments).
 on:
   push:
@@ -23,10 +24,13 @@ jobs:
         name: The tag, Directory.Build.props and CHANGELOG.md have the same version
         env:
           GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           number=$(sed -n 's/.*<RmVersion>\(.*\)<\/RmVersion>.*/\1/p' Directory.Build.props)
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$number" ]; then echo "::error::The tag is $GITHUB_REF_NAME, Directory.Build.props has $number."; exit 1; fi
           if ! grep -q "^## \[$number\]" CHANGELOG.md; then echo "::error::CHANGELOG.md has no section for $number."; exit 1; fi
+          git fetch --quiet --depth=1 origin "$DEFAULT_BRANCH"
+          if ! git diff --quiet FETCH_HEAD HEAD -- .github/workflows; then echo "::error::The workflow files differ from those of $DEFAULT_BRANCH. Merge first, then push the tag."; exit 1; fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
           # Publishing a draft creates the tag, and the tag starts this workflow again: then everything is done.
           published=$(gh release view "v$number" --json isDraft --jq '.isDraft | not' 2>/dev/null || echo false)
@@ -57,7 +61,7 @@ jobs:
       - name: Files are complete
         run: cd out/release && sha256sum --check --strict SHA256SUMS.txt && test "$(ls | wc -l)" -eq 4
       - name: Attest that these files were built here from this source code
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest@v4
         with:
           subject-path: out/release/Intune-RebootManager-*
       - name: Create the release
@@ -65,6 +69,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ needs.version.outputs.number }}
         run: |
-          draft=--draft
-          if [ "$GITHUB_REF_TYPE" = tag ]; then draft=; fi
-          gh release create "v$NUMBER" out/release/* $draft --title "Intune Reboot Manager $NUMBER" --notes-file .github/release-notes.md --target "$GITHUB_SHA"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then options=(--verify-tag); else options=(--draft --target "$GITHUB_SHA"); fi
+          gh release create "v$NUMBER" out/release/* "${options[@]}" --title "Intune Reboot Manager $NUMBER" --notes-file .github/release-notes.md

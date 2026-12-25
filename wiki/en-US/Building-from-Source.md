@@ -75,7 +75,8 @@ It writes the ADMX and ADML files, the catalog in C#, the [policy reference](Pol
 ## Publish a release
 
 1. Set `RmVersion` in `Directory.Build.props` and add a section to `CHANGELOG.md`.
-2. Push a tag such as `v2.0.0`.
+2. Merge into `main` and wait until its CI is green.
+3. Push a tag such as `v2.0.0` on that commit. GitHub does not let the workflow release a commit whose workflow files differ from those of `main`.
 
 GitHub then checks that the three versions agree, builds the package once, runs [all tests](Testing-and-Simulation) with it and publishes exactly the files that were tested, with checksums and a proof of origin (attestation). If the workflow is started by hand, it creates a draft instead.
 
