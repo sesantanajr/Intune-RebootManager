@@ -50,8 +50,8 @@ try {
     }
     if ($PSCmdlet.ShouldProcess($paths.InstallDir, 'Remove Jornada 365 Reboot Manager')) {
         Write-RmLog ('Removal started (all data: {0}).' -f [bool]$RemoveAllData)
-        Stop-RmProduct
         Remove-RmUndo # an interrupted setup is not undone any more
+        Stop-RmProduct
         # What another program has loaded can be moved, but not deleted. The scripts are moved last: if a file cannot even be moved, the entry
         # in Settings > Apps still works.
         Switch-RmFolder -Target $paths.InstallDir -Old (Join-Path ($paths.InstallDir + '.old') ([guid]::NewGuid().ToString('N')))

@@ -167,20 +167,31 @@ Describe 'Replacing the files of an installation' {
     }
 
     It 'can be undone from every point at which it was interrupted, and so can the undoing' {
+        # The scripts that undo it are in the new version, and may be in the old one too.
+        New-Tree $app @{ 'Scripts\RebootManager.Common.psm1' = 'c1'; 'Scripts\RebootManager.Setup.psm1' = 'm1'; 'Scripts\Repair.ps1' = 'r1' }
+        New-Tree $new @{ 'Scripts\RebootManager.Common.psm1' = 'c2'; 'Scripts\RebootManager.Setup.psm1' = 'm2'; 'Scripts\Repair.ps1' = 'r2' }
+        $before = Get-Tree $app
+        $after = Get-Tree $new
         $files = @(Get-RmFileName -Path $app)
-        $moves = @(foreach ($name in $files) { @{ From = $app; To = $old; Name = $name } }) + @(foreach ($name in Get-RmFileName -Path $new) { @{ From = $new; To = $app; Name = $name } })
-        foreach ($done in 0..$moves.Count) {
-            foreach ($move in $moves | Select-Object -First $done) {
-                [void][IO.Directory]::CreateDirectory((Split-Path (Join-Path $move.To $move.Name) -Parent))
-                [IO.File]::Move((Join-Path $move.From $move.Name), (Join-Path $move.To $move.Name))
+        $points = @($files | ForEach-Object { Join-Path $app $_ }) + @(Get-RmFileName -Path $new | ForEach-Object { Join-Path $new $_ })
+
+        function Step-UntilHeld([string]$Held, [scriptblock]$Step) {
+            # A file that somebody else has open stops the work at a definite point, as an interruption does.
+            $handle = $null
+            if (Test-Path -LiteralPath $Held) { $handle = [IO.File]::Open($Held, 'Open', 'Read', 'Read') }
+            try { & $Step } catch { $_.Exception.Data['ExitCode'] | Should -Be 1618 -Because $_.Exception.Message }
+            finally { if ($handle) { $handle.Dispose() } }
+            foreach ($name in 'RebootManager.Common.psm1', 'RebootManager.Setup.psm1', 'Repair.ps1') { [IO.File]::Exists("$new\Scripts\$name") | Should -BeTrue -Because "$name undoes it ($Held)" }
+        }
+
+        foreach ($first in $points) {
+            foreach ($second in @(Get-RmFileName -Path $new) + $files | Select-Object -Unique) {
+                Step-UntilHeld $first { Switch-RmFolder -New $new -Target $app -Old $old -TimeoutSeconds 0 }
+                foreach ($folder in $app, $old) { Step-UntilHeld (Join-Path $folder $second) { Restore-RmFolder -File $files -New $new -Target $app -Old $old -TimeoutSeconds 0 } }
+                Restore-RmFolder -File $files -New $new -Target $app -Old $old
+                Get-Tree $app | Should -Be $before -Because "it stopped at $first and at $second"
+                Get-Tree $new | Should -Be $after -Because "it stopped at $first and at $second"
             }
-            $held = @(Get-ChildItem -LiteralPath $old, $app -Recurse -File -ErrorAction SilentlyContinue)[-1].FullName
-            $handle = [IO.File]::Open($held, 'Open', 'Read', 'Read')
-            try { Restore-RmFolder -File $files -New $new -Target $app -Old $old -TimeoutSeconds 0 } catch { $_.Exception.Data['ExitCode'] | Should -Be 1618 }
-            finally { $handle.Dispose() }
-            Restore-RmFolder -File $files -New $new -Target $app -Old $old
-            Get-Tree $app | Should -Be $before -Because "it was interrupted after $done moves"
-            Get-Tree $new | Should -Be $after -Because "it was interrupted after $done moves"
         }
     }
 
@@ -220,10 +231,12 @@ Describe 'A setup that failed or was interrupted' {
             InstallDir = $app; SetupUndo = "$app.undo"; ScriptsDir = "$app\Scripts"; AgentExe = "$app\RebootManager.UI.exe"; ServiceName = 'J365RebootManager'
             ServiceDisplay = 'Jornada 365 Reboot Manager'; ProductKey = "$key\Product"; UninstallKey = "$key\App"
         }
-        $service = [pscustomobject]@{ Status = 'Running' }
+        $service = [pscustomobject]@{ Status = 'Running'; StartType = 'Automatic' }
         Mock Get-RmPaths -ModuleName RebootManager.Setup { $paths }
         Mock Get-Service -ModuleName RebootManager.Setup { $service }
-        foreach ($name in 'Stop-RmProduct', 'Register-RmService', 'Unregister-RmService', 'Start-RmService', 'Unregister-RmNotification') { Mock $name -ModuleName RebootManager.Setup { } }
+        foreach ($name in 'Stop-RmProduct', 'Register-RmService', 'Unregister-RmService', 'Start-RmService', 'Set-Service', 'Unregister-RmNotification') { Mock $name -ModuleName RebootManager.Setup { } }
+        # The account that runs the test may not be elevated: it gets access too.
+        InModuleScope RebootManager.Setup -Parameters @{ Entry = "(A;;FA;;;$me)" } { param($Entry) $script:RmNoteSddl = $script:RmNoteSddl.Replace($Entry, '') + $Entry }
 
         # Version 1.5.0 is installed, version 2.0.0 is prepared next to it.
         New-Tree $app @{ 'a.txt' = 'a1'; 'only-in-old.txt' = 'x1'; 'Scripts\s.txt' = 's1' }
@@ -253,6 +266,39 @@ Describe 'A setup that failed or was interrupted' {
         Should -Invoke Register-RmService -ModuleName RebootManager.Setup -Exactly 1
         Should -Invoke Start-RmService -ModuleName RebootManager.Setup -Exactly 1
         Should -Invoke Unregister-RmService -ModuleName RebootManager.Setup -Exactly 0
+        Should -Invoke Set-Service -ModuleName RebootManager.Setup -Exactly 0
+        Test-Path $paths.SetupUndo | Should -BeFalse
+    }
+
+    It 'gives a service its start type back when an administrator had changed it' {
+        $service.StartType = 'Disabled'
+        Save-RmUndo
+        Step-Setup
+        Undo-RmSetup
+        Should -Invoke Set-Service -ModuleName RebootManager.Setup -Exactly 1 -ParameterFilter { $StartupType -eq 'Disabled' }
+    }
+
+    It 'writes a note that only SYSTEM and the administrators can open' {
+        Save-RmUndo
+        $security = [IO.File]::GetAccessControl($paths.SetupUndo)
+        $security.AreAccessRulesProtected | Should -BeTrue
+        $security.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object | Should -Be (@('S-1-5-18', 'S-1-5-32-544', $me) | Sort-Object)
+    }
+
+    It 'has the previous version running again even while the note cannot be deleted' {
+        Save-RmUndo
+        Step-Setup
+        $handle = [IO.File]::Open($paths.SetupUndo, 'Open', 'Read', 'Read')
+        try {
+            $failure = $null
+            try { Undo-RmSetup -TimeoutSeconds 1 } catch { $failure = $_ }
+            $failure.Exception.Data['ExitCode'] | Should -Be 1618
+        }
+        finally { $handle.Dispose() }
+        Get-Tree $app | Should -Be $before
+        Should -Invoke Start-RmService -ModuleName RebootManager.Setup -Exactly 1
+        Undo-RmSetup
+        Get-Tree $app | Should -Be $before
         Test-Path $paths.SetupUndo | Should -BeFalse
     }
 

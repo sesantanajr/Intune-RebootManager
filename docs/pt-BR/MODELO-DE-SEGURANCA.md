@@ -63,6 +63,9 @@ Para relatar uma vulnerabilidade, use o [formulário privado](../../SECURITY.md#
 * **Administradores locais podem desligá-lo.** Eles podem parar ou remover o serviço e mudar seus valores. O produto não finge impedir
   isso. A correção de saúde e a conformidade personalizada mostram.
 * Quem controla o seu tenant do Intune ou a sua Política de Grupo controla as reinicializações.
+* **Quem pode executar um programa também pode manter o arquivo dele aberto**, e então o Windows não deixa ninguém substituí-lo. Quem faz
+  isso de propósito pode atrasar uma atualização e, no momento em que os arquivos são trocados, manter o produto parado até o programa
+  dele terminar. O log diz qual é o arquivo. A próxima tentativa do Intune, ou a correção de saúde, coloca tudo em ordem.
 * Acesso físico e ataques ao kernel do Windows não estão cobertos.
 
 ## Arquivos de uma versão

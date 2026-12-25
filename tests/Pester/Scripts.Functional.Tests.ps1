@@ -155,6 +155,28 @@ Describe 'Scripts for Intune, in the <Bits>-bit PowerShell, <Mode>' -ForEach @(
             $r.Code | Should -Be 0
         }
 
+        It 'Remediate-RebootManagerHealth.ps1 runs the repair of <Which>' -ForEach @(
+            @{ Which = 'the installed version'; Folder = @(''); Note = $false; Expected = 'RebootManager' }
+            @{ Which = 'the installed version, although files of another setup are left'; Folder = @('', '.new'); Note = $false; Expected = 'RebootManager' }
+            @{ Which = 'the version whose setup was interrupted'; Folder = @('', '.new'); Note = $true; Expected = 'RebootManager.new' }
+            @{ Which = 'the version whose first setup was interrupted'; Folder = @('.new'); Note = $true; Expected = 'RebootManager.new' }
+            @{ Which = 'the installed version when nothing else is left'; Folder = @(''); Note = $true; Expected = 'RebootManager' }) {
+            foreach ($suffix in $Folder) {
+                [void](New-Item -ItemType Directory "$program$suffix\Scripts")
+                Set-Content "$program$suffix\Scripts\Repair.ps1" '"Repaired by $(Split-Path (Split-Path $PSScriptRoot) -Leaf)"'
+            }
+            if ($Note) { Set-Content "$program.undo" 'x' }
+            $r = Invoke-Script 'scripts\Remediations\Remediate-RebootManagerHealth.ps1'
+            $r.Lines | Should -Be "Repair of Reboot Manager ended with code 0: Repaired by $Expected"
+            $r.Code | Should -Be 0
+        }
+
+        It 'Remediate-RebootManagerHealth.ps1 asks for the Win32 app when there is no repair' {
+            $r = Invoke-Script 'scripts\Remediations\Remediate-RebootManagerHealth.ps1'
+            $r.Lines | Should -Be 'Reboot Manager is not installed or incomplete: deploy the Win32 app again.'
+            $r.Code | Should -Be 1
+        }
+
         It 'Detect-RebootManagerHealth.ps1 reports a setup that was interrupted, but not one that is running' {
             Set-Content "$program.undo" 'x'
             $r = Invoke-Script 'scripts\Remediations\Detect-RebootManagerHealth.ps1'

@@ -33,7 +33,8 @@ Option A, with the rules of a transaction:
 6. **Never stay half way.** Before the first change, a note next to the product (`RebootManager.undo`) says which files, registry values
    and service were there. It is on the disk before anything moves and is deleted in the last step. A setup that is interrupted, by a
    power failure or because Intune ended it, leaves the note behind: the next setup goes back first and then starts again, the health
-   remediation goes back too, and until then Intune does not detect the product.
+   remediation goes back too, and until then Intune does not detect the product. The scripts that go back are next to the product until
+   that last step, and only SYSTEM and administrators can open the note, because a file that somebody has open cannot be deleted.
 
 The exit codes say what to do next: `1618` asks Intune to try again (a file or the service is in use, or the way back was blocked),
 `1603` is a damaged package, `1633` a device that is not supported, `1638` a newer version that is already installed.
@@ -60,6 +61,8 @@ Bad, and accepted:
 * **The attack surface reduction rule that blocks rare, new executables** (`01443614-cd74-433a-b99e-2ecdc07bfc25`) can block the
   unsigned programs of the product. Sign them, or add an exclusion for the installation folder.
 * Without a signature, the origin of the files is proven by the attestation of the build and by `SHA256SUMS.txt`, not by Windows.
+* **A file that another program keeps open cannot be replaced**, neither forwards nor back. The setup waits for a minute and then asks
+  Intune to try again. If this happens on the way back, the product stays stopped until the next try.
 
 ## When to look at this again
 
@@ -71,8 +74,8 @@ Bad, and accepted:
 O instalador continua em PowerShell, mas agora trabalha como uma transação: verifica tudo antes de mudar qualquer coisa, prepara a
 versão nova ao lado da antiga, troca os arquivos, exige que o serviço inicie e responda, e volta para a versão anterior se algo
 falhar. Antes da primeira mudança ele anota o caminho de volta: se a instalação for interrompida, por exemplo por falta de energia, a
-próxima instalação ou a correção de saúde desfaz a anterior primeiro. Um MSI precisaria de ações personalizadas justamente nas partes mais delicadas, e um `setup.exe` repetiria a mesma lógica
-em outro programa sem assinatura.
+próxima instalação ou a correção de saúde desfaz a anterior primeiro. Um MSI precisaria de ações personalizadas justamente nas partes
+mais delicadas, e um `setup.exe` repetiria a mesma lógica em outro programa sem assinatura.
 
 Limites aceitos: com a política `AllSigned`, com o App Control for Business (WDAC) ou com o AppLocker, assine o pacote com o
 certificado da sua organização (`Build-IntunePackage.ps1 -SigningCertificateThumbprint`). A regra de redução de superfície de

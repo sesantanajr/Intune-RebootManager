@@ -29,6 +29,12 @@ $script:RmDataSddl = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)'
 $script:RmReadableSddl = 'D:AI(A;OICI;0x1200a9;;;BU)'
 $script:RmPrivateSddl = 'D:AI'
 
+# Permissions of the note about the way back. Whoever can read a file can keep it open, and then nobody can delete it.
+$script:RmNoteSddl = 'D:PAI(A;;FA;;;SY)(A;;FA;;;BA)'
+
+# What undoes a setup that was interrupted.
+$script:RmUndoFiles = 'Scripts\RebootManager.Common.psm1', 'Scripts\RebootManager.Setup.psm1', 'Scripts\Repair.ps1'
+
 function New-RmError {
     <# An error with the exit code that the setup has to return. #>
     [CmdletBinding()]
@@ -146,9 +152,14 @@ function Copy-RmPackage {
 function Save-RmFile {
     <# Writes a file that is on the disk when the function returns. What is only in the memory of Windows is lost in a power failure. #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowEmptyCollection()][byte[]]$Content)
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowEmptyCollection()][byte[]]$Content, [string]$Sddl)
     [void][IO.Directory]::CreateDirectory((Split-Path $Path -Parent))
-    $stream = [IO.File]::Create($Path)
+    if ($Sddl) {
+        $security = New-Object Security.AccessControl.FileSecurity
+        $security.SetSecurityDescriptorSddlForm($Sddl, 'Access')
+        $stream = [IO.File]::Create($Path, 4096, [IO.FileOptions]::None, $security)
+    }
+    else { $stream = [IO.File]::Create($Path) }
     try { $stream.Write($Content, 0, $Content.Length); $stream.Flush($true) }
     finally { $stream.Dispose() }
 }
@@ -177,15 +188,20 @@ function Get-RmFileName {
 }
 
 function Move-RmFile {
-    <# Moves files, given by their relative path, from one folder to the same place below another. Waits for a file that another program holds. #>
+    <# Moves files, given by their relative path, from one folder to the same place below another, or copies them. Waits for a file that
+       another program holds. #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [string[]]$Name, [int]$TimeoutSeconds = 60)
+    param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [string[]]$Name, [int]$TimeoutSeconds = 60, [switch]$Copy)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     foreach ($file in $Name) {
         $target = Join-Path $To $file
         [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
         while ($true) {
-            try { [IO.File]::Move((Join-Path $From $file), $target); break }
+            try {
+                if ($Copy) { Save-RmFile -Path $target -Content ([IO.File]::ReadAllBytes((Join-Path $From $file))) }
+                else { [IO.File]::Move((Join-Path $From $file), $target) }
+                break
+            }
             catch {
                 if ((Get-Date) -ge $deadline) {
                     throw (New-RmError ('{0} is still in use by another program: {1}' -f $file, $_.Exception.GetBaseException().Message) TryAgain)
@@ -209,24 +225,32 @@ function Switch-RmFolder {
     <#
     Replaces the files of Target by the files of New and keeps the old ones in Old. Without New, the files only go away.
     It moves file by file. Renaming the folder would fail while any program or console uses it, and a program that is running can be
-    renamed but not overwritten or deleted. Where it stops half way, Restore-RmFolder goes back.
+    renamed but not overwritten or deleted. Where it stops half way, Restore-RmFolder goes back. The scripts that do this are copied, so
+    that all of them are in New at any time.
     #>
     [CmdletBinding()]
     param([string]$New, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Old, [int]$TimeoutSeconds = 60)
     Move-RmFile -From $Target -To $Old -Name (Get-RmFileName -Path $Target) -TimeoutSeconds $TimeoutSeconds
-    if ($New) { Move-RmFile -From $New -To $Target -Name (Get-RmFileName -Path $New) -TimeoutSeconds $TimeoutSeconds }
+    if ($New) {
+        $name = @(Get-RmFileName -Path $New)
+        Move-RmFile -From $New -To $Target -Name @($name | Where-Object { $_ -notin $script:RmUndoFiles }) -TimeoutSeconds $TimeoutSeconds
+        Move-RmFile -From $New -To $Target -Name @($name | Where-Object { $_ -in $script:RmUndoFiles }) -TimeoutSeconds $TimeoutSeconds -Copy
+    }
     Remove-RmEmptyFolder -Path $Target
 }
 
 function Restore-RmFolder {
     <#
-    Undoes Switch-RmFolder, wherever it stopped, and can be repeated. File lists what Target had before. A file is always in one place
-    only: what is in Target and is not on the list, or is also in Old, belongs to the new version.
+    Undoes Switch-RmFolder, wherever it stopped, and can be repeated. File lists what Target had before. What is in Target and is not on
+    the list, or is also in Old, belongs to the new version.
     #>
     [CmdletBinding()]
     param([string[]]$File, [Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Old, [int]$TimeoutSeconds = 60)
     $added = @(Get-RmFileName -Path $Target | Where-Object { $File -notcontains $_ -or (Test-Path -LiteralPath (Join-Path $Old $_)) })
-    Move-RmFile -From $Target -To $New -Name $added -TimeoutSeconds $TimeoutSeconds
+    foreach ($copy in @($added | Where-Object { Test-Path -LiteralPath (Join-Path $New $_) })) {
+        if (-not (Remove-RmFolder -Path (Join-Path $Target $copy) -TimeoutSeconds $TimeoutSeconds)) { throw (New-RmError ('{0} is still in use by another program.' -f $copy) TryAgain) }
+    }
+    Move-RmFile -From $Target -To $New -Name @($added | Where-Object { Test-Path -LiteralPath (Join-Path $Target $_) }) -TimeoutSeconds $TimeoutSeconds
     Move-RmFile -From $Old -To $Target -Name (Get-RmFileName -Path $Old) -TimeoutSeconds $TimeoutSeconds
     Remove-RmEmptyFolder -Path $Target
 }
@@ -254,14 +278,17 @@ function Save-RmUndo {
     param()
     $paths = Get-RmPaths
     $service = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
+    $startType = $null
+    if ($service) { $startType = [string]$service.StartType }
     $note = @{
-        File    = @(Get-RmFileName -Path $paths.InstallDir)
-        Service = $null -ne $service
-        Running = $null -ne $service -and $service.Status -ne 'Stopped'
-        Product = Get-RmValues -Key $paths.ProductKey -Name $script:RmProductValues
-        App     = Get-RmValues -Key $paths.UninstallKey -Name @((Get-RmUninstallEntry -Version '0' -Bytes 0).Keys)
+        File      = @(Get-RmFileName -Path $paths.InstallDir)
+        Service   = $null -ne $service
+        Running   = $null -ne $service -and $service.Status -ne 'Stopped'
+        StartType = $startType
+        Product   = Get-RmValues -Key $paths.ProductKey -Name $script:RmProductValues
+        App       = Get-RmValues -Key $paths.UninstallKey -Name @((Get-RmUninstallEntry -Version '0' -Bytes 0).Keys)
     }
-    Save-RmFile -Path $paths.SetupUndo -Content ([Text.Encoding]::UTF8.GetBytes([Management.Automation.PSSerializer]::Serialize($note, 3)))
+    Save-RmFile -Path $paths.SetupUndo -Content ([Text.Encoding]::UTF8.GetBytes([Management.Automation.PSSerializer]::Serialize($note, 3))) -Sddl $script:RmNoteSddl
 }
 
 function Undo-RmSetup {
@@ -285,25 +312,28 @@ function Undo-RmSetup {
     Restore-RmValues -Key $paths.ProductKey -Name $script:RmProductValues -Values $note.Product
     Restore-RmValues -Key $paths.UninstallKey -Name @((Get-RmUninstallEntry -Version '0' -Bytes 0).Keys) -Values $note.App
     Restore-RmFolder -File $note.File -New ($paths.InstallDir + '.new') -Target $paths.InstallDir -Old ($paths.InstallDir + '.old') -TimeoutSeconds $TimeoutSeconds
-    if ($note.Service) { Register-RmService }
-    Remove-RmUndo
+    $result = 'Everything that the setup had installed was removed.' # but not the event source: its events say why the service did not start
+    if ($note.Service) {
+        $result = 'The previous version is back.'
+        Register-RmService
+        if ($note.Running) {
+            try { Start-RmService }
+            catch { $result = 'The previous version is back, but its service does not start: {0}' -f $_.Exception.Message }
+        }
+        if ($note.StartType -in 'Manual', 'Disabled') { Set-Service -Name $paths.ServiceName -StartupType $note.StartType }
+    }
+    Remove-RmUndo -TimeoutSeconds $TimeoutSeconds # not before the service runs: whoever keeps the note open must not keep the product stopped
     foreach ($folder in ($paths.InstallDir + '.new'), ($paths.InstallDir + '.old')) { [void](Remove-RmFolder -Path $folder) }
     if (-not $note.File) { [void](Remove-RmFolder -Path $paths.InstallDir) }
-
-    if (-not $note.Service) { Write-RmLog 'Everything that the setup had installed was removed.' 'Warning'; return }
-    if ($note.Running) {
-        try { Start-RmService }
-        catch { Write-RmLog ('The previous version is back, but its service does not start: {0}' -f $_.Exception.Message) 'Error'; return }
-    }
-    Write-RmLog 'The previous version is back.' 'Warning'
+    Write-RmLog $result 'Warning'
 }
 
 function Remove-RmUndo {
     <# From here on there is nothing to undo: the new version has proved itself, or everything is as it was before. #>
     [CmdletBinding()]
-    param()
+    param([int]$TimeoutSeconds = 60)
     $file = (Get-RmPaths).SetupUndo
-    if (-not (Remove-RmFolder -Path $file)) { throw (New-RmError ('{0} is in use by another program.' -f $file) TryAgain) }
+    if (-not (Remove-RmFolder -Path $file -TimeoutSeconds $TimeoutSeconds)) { throw (New-RmError ('{0} is in use by another program.' -f $file) TryAgain) }
 }
 
 # ---------------------------------------------------------------- data folder

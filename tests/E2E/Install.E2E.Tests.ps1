@@ -104,7 +104,8 @@ BeforeAll {
             $setup.WaitForExit()
         }
         finally { if ($held.File) { $held.File.Dispose() } }
-        Test-Path "$app.undo" | Should -BeTrue
+        [IO.File]::GetAccessControl("$app.undo").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value |
+            Should -Be 'S-1-5-18', 'S-1-5-32-544' -Because 'whoever can read the note can also keep it open'
     }
 
     function Get-Folder { (Get-ChildItem 'C:\Program Files\Jornada365').Name }
@@ -538,6 +539,27 @@ Describe 'A setup that cannot go back at once' {
         $r.Exit | Should -Be 0 -Because $r.Output
         (Get-Live).CycleId | Should -Be $cycle
         Get-Folder | Should -Be 'RebootManager'
+    }
+
+    It 'has the installed version running again even while its note is in use, and an uninstall then changes nothing' {
+        $before = Get-Live
+        $setup = Start-Process $ps64 -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$package\Install.ps1`"" -WindowStyle Hidden -PassThru
+        $null = $setup.Handle # keeps the exit code
+        $held = @{}
+        try {
+            Wait-Until -Every 50 -Seconds 90 { try { $held.File = [IO.File]::Open("$app.undo", 'Open', 'Read', 'Read') } catch { $null = $_ }; $held.File } | Should -Not -BeNullOrEmpty
+            $setup.WaitForExit(600000) | Should -BeTrue
+            $setup.ExitCode | Should -Be 1618
+            (Get-Live).CycleId | Should -Be $before.CycleId
+            $id = (Get-Service64).ProcessId
+            (Invoke-Script "$app\Scripts\Uninstall.ps1").Exit | Should -Be 1618
+            (Get-Service64).ProcessId | Should -Be $id
+        }
+        finally { if ($held.File) { $held.File.Dispose() } }
+        $r = Invoke-Script "$app\Scripts\Repair.ps1"
+        $r.Exit | Should -Be 0 -Because $r.Output
+        Get-Folder | Should -Be 'RebootManager'
+        (Get-Live).ServiceVersion | Should -Be $version
     }
 }
 

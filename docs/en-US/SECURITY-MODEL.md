@@ -63,6 +63,9 @@ To report a vulnerability, use the [private form](../../SECURITY.md#reporting-a-
 * **Local administrators can switch it off.** They can stop or remove the service and change its values. The product does not pretend
   to prevent this. The health remediation and custom compliance show it.
 * Whoever controls your Intune tenant or your Group Policy controls the restarts.
+* **Whoever may run a program can also keep its file open**, and then Windows lets nobody replace it. Somebody who does this on purpose
+  can delay an upgrade and, in the moment in which files are replaced, keep the product stopped until their program ends. The log names
+  the file. The next try of Intune, or the health remediation, puts everything in order.
 * Physical access and attacks on the kernel of Windows are not covered.
 
 ## Files of a release

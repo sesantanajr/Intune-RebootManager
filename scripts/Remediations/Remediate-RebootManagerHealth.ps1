@@ -12,9 +12,8 @@ $ErrorActionPreference = 'Stop'
 try {
     $program = Join-Path $env:ProgramW6432 'Jornada365\RebootManager'
     $repair = "$program\Scripts\Repair.ps1"
-    # The scripts of an interrupted setup know how to undo it. They may still be next to the program. Files are put in place in the order
-    # of their names, so when this one is there, the others are too.
-    if ((Test-Path -LiteralPath "$program.undo") -and (Test-Path -LiteralPath "$program.new\Scripts\RebootManager.Common.psm1")) { $repair = "$program.new\Scripts\Repair.ps1" }
+    # The scripts of an interrupted setup know how to undo it. Until a setup is complete, they are next to the program.
+    if ((Test-Path -LiteralPath "$program.undo") -and (Test-Path -LiteralPath "$program.new\Scripts\Repair.ps1")) { $repair = "$program.new\Scripts\Repair.ps1" }
     if (-not (Test-Path -LiteralPath $repair)) { Write-Output 'Reboot Manager is not installed or incomplete: deploy the Win32 app again.'; exit 1 }
     $ErrorActionPreference = 'Continue' # what a program writes to its error output is not an error of this script
     $lines = @(& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $repair)
