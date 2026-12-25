@@ -25,7 +25,8 @@ In short:
 | Area | Check | Environment | Status |
 |---|---|---|---|
 | Build | All projects, warnings are errors; one package for x64 and ARM64; the same files are tested and published | CI | PASSED |
-| Rules | 407 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
+| Rules | 521 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
+| Rules | 400 simulated computers with random policies, users and accidents live through 3 to 22 days each. Every step is compared with what the documentation promises | CI, developer PC; 50,000 computers on the developer PC before the release | PASSED |
 | Policies | ADMX and ADML: structure, equal in both languages, value names and types of version 1.0 unchanged, limits of Intune, every value is used by the code | CI | PASSED |
 | Policies | Import of the new ADMX in Intune, next to the old one | – | NOT TESTED. The ADMX of version 1.0.0, with the same structure, was imported and used in a profile ([pictures 01 to 11](docs/images/intune)) |
 | Policies | Group Policy editor, in English and in Portuguese: no message, 13 categories, 102 policies ([run](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51712829425)) | Temporary run on all three systems | PASSED |
@@ -104,6 +105,9 @@ the reminder program was started again in sessions that Windows was closing.
 python tools/generate.py --check                    # generated files
 python -m unittest discover -s tests/ADMX -v        # ADMX, ADML, links, wiki
 python tools/check_links.py
+
+$env:RM_RANDOM_COMPUTERS = 50000                    # more simulated computers, about ten minutes
+dotnet test tests/RebootManager.Core.Tests -c Release --filter RandomDaysTests
 ```
 
 `-Suite E2E` installs, breaks and removes the real product. Use it only on a disposable computer. It refuses to run elsewhere unless

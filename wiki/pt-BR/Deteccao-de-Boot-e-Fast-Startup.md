@@ -77,5 +77,5 @@ O `Export-Diagnostics.ps1` reúne os eventos de boot dos últimos 30 dias em `ev
 
 * [Como funciona o ciclo](Como-Funciona-o-Ciclo)
 * [IDs de evento](IDs-de-Evento) (1010 a 1014 e 1900)
-* [Limitações conhecidas](Limitacoes-Conhecidas) (itens 4 e 5)
+* [Limitações conhecidas](Limitacoes-Conhecidas)
 * [Solução de problemas](Solucao-de-Problemas)

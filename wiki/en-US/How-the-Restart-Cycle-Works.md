@@ -21,11 +21,11 @@ The thresholds shown are the defaults. The deadline defaults to 168 hours (`Maxi
 
 | Phase | What happens | Visible to the user |
 |---|---|---|
-| 1. Boot | The service recognizes a new kernel session (or an accepted Fast Startup boot) and starts a new cycle. Snooze counters, exception budget and grace extensions are cleared. See [Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup). | No |
+| 1. Boot | The service recognizes a new kernel session (or an accepted Fast Startup boot) and starts a new cycle. Snooze counters, exception budget and grace extensions are cleared; what is left of the first-installation grace goes on. See [Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup). | No |
 | 2. Monitoring | Uptime is measured below `WarningThresholdHours` (default 120). Status is published; no agent is started. | No |
-| 3. Warning phase | The warning threshold is reached. The first reminder is due immediately, and snoozes become available. Reminders repeat every `NotificationRepeatMinutes` (default 30) while no snooze runs. | Toast or reminder window |
+| 3. Warning phase | The warning threshold is reached. The first reminder is due immediately (on Monday, if weekends are without reminders), and snoozes become available. Reminders repeat every `NotificationRepeatMinutes` (default 30) while no snooze runs. | Toast or reminder window |
 | 4. Snoozes | The user postpones. The next reminder is due when the snooze ends. See [Snooze strategies](Snooze-Strategies). | Reminder at snooze end |
-| 5. Final countdown | Starts at the deadline minus `FinalCountdownMinutes` (default 15), or earlier when the snoozes are used up and the last one has ended. No snooze is possible any more. | Reminder window with the countdown |
+| 5. Final countdown | Starts `FinalCountdownMinutes` (default 15) before the deadline: at the maximum uptime minus the countdown, or earlier when the snoozes are used up and the last one has ended. No snooze is possible any more. | Reminder window with the countdown |
 | 6. Restart | Only in Enforce mode, and only if the policy still allows it: the service requests the restart. | Windows restart |
 | 7. Confirmation | A new kernel boot confirms the restart. Without one after 10 minutes (3 minutes when the user asked for the restart) the attempt counts as failed, the user is told, and the retry rules apply. | No |
 
@@ -41,7 +41,7 @@ The Balanced profile uses a deadline of 168 h, a warning threshold of 120 h, the
 | 128 h | Reminder; snooze 4 h |
 | 132 h | Reminder; snooze 2 h |
 | 134 h | Reminder; snooze 1 h |
-| 135 h | Reminder; snooze 30 min (the fifth and last) |
+| 135 h | Reminder; snooze 30 min (the fifth and last). The deadline in the reminder is now 135.75 h instead of 168 h |
 | 135.5 h | All five snoozes are used and the last one has ended: the final countdown starts |
 | 135.75 h | Countdown ends and the restart is requested |
 
@@ -59,7 +59,7 @@ The service publishes the state in the `State` status value ([Status and reporti
 | `Snoozed` | A snooze is running. |
 | `DeferredByException` | The countdown or restart is held by a gate: maintenance calendar, an exception, reboot-loop protection, Windows shutting down, or waiting for a user to sign in. The reason is shown to the user in automatic modes. See [Exceptions and deferrals](Exceptions-and-Deferrals). |
 | `FinalWarning` | The final countdown is running. |
-| `RestartPending` | A restart is due but not requested right now, for example during the cooldown after a failed attempt or after automatic restarts were suspended for the cycle. Critical reminders continue. |
+| `RestartPending` | A restart is due but not requested right now, for example during the cooldown after a failed attempt, after automatic restarts were suspended for the cycle, or in the last minutes before the deadline when nobody is signed in. Critical reminders continue. |
 | `RestartInitiated` | A restart was requested; waiting for the new kernel boot. |
 | `RestartCompleted` | The new kernel boot after a requested restart was confirmed. |
 | `PolicyError` | The policy is invalid; no automatic restart happens. See [Troubleshooting](Troubleshooting). |
@@ -96,8 +96,9 @@ If an evaluation fails because of an unexpected error, it is repeated after a gr
 * Closing the reminder window does not grant or consume a snooze (unless you set `IgnoredNotificationBehavior = ConsumeSnooze` for ignored reminders).
 * Sleep, hibernation, sign-out and user switching never reset the cycle.
 * Changing the clock or time zone never moves a deadline.
-* A countdown that nobody could see, because the device was asleep or nobody was signed in, does not end in a restart: it is shown again for at least five minutes.
+* A countdown that nobody could see, because the device was asleep or nobody was signed in, does not end in a restart: it is shown again first ([for how long](Deadlines-and-Final-Countdown#countdown-window)).
 * With an invalid policy, an unreadable boot record, or reboot-loop protection active, no automatic restart is requested.
 * A policy that is only half written causes no restart: until it is complete, the previous one applies.
+* The restart does not come before the time that the reminder shows. That time can only come closer with the last snooze, with a new policy or with a Windows update that waits for a restart (`PendingRestartNotification = 1`), and the reminder shows the new one at once.
 
 For the rules behind each step, continue with [Deadlines and final countdown](Deadlines-and-Final-Countdown).

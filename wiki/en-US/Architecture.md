@@ -145,21 +145,28 @@ stateDiagram-v2
 
 ### Deadline rules
 
-* The **deadline** is the moment of the automatic restart: last valid boot + `MaximumUptimeHours` (cycle time).
-* The **final countdown** (`FinalCountdownMinutes`) starts at *deadline - countdown* or when the snoozes are exhausted and the
-  last snooze ended.
-* Floors protect users who just met the product: the first notification must precede the restart by at least
-  `max(MinimumNoticeHours, FinalCountdownMinutes)`; after installation or state recovery `FirstInstallGraceHours` applies; after
-  resume or sign-in, `PostResumeGraceMinutes` / `PostLogonGraceMinutes` push the countdown (at most three extensions per cycle).
+* The **deadline** is the moment of the automatic restart and the only time that the user sees. The *absolute* deadline is the last
+  valid boot + `MaximumUptimeHours` (cycle time). With the last snooze the deadline becomes the end of that snooze + the final
+  countdown, if that is earlier.
+* The **final countdown** (`FinalCountdownMinutes`) ends at the deadline. When nobody is signed in there is none, and the restart
+  comes at the deadline.
+* Floors hold in both cases and protect users who just met the product: the restart comes at least
+  `max(MinimumNoticeHours, FinalCountdownMinutes)` after the first reminder that was really shown; after installation or state
+  recovery `FirstInstallGraceHours` applies, also across boots; after a resume or a sign-in, `PostResumeGraceMinutes` /
+  `PostLogonGraceMinutes` put the restart off (at most three times per cycle; a resume and the sign-in right after it are one).
+* The reminders of a cycle start over, with the whole notice and all snoozes, when the policy begins to restart the device by
+  itself, when the uptime is below the warning threshold again, and after an update of the product that follows failed restarts.
 * Snoozes never go beyond the deadline; the last snooze is shortened when needed. No snooze is infinite.
 * Exceptions (presentation, full screen, meeting, RDP, battery, critical process, locked session, Windows Installer busy,
   several users) hold the countdown within a per-cycle budget (`MaximumExceptionMinutes`). With `DeadlinePrecedence =
   DeadlineWins` the absolute deadline is not postponed by exceptions; with `WindowsAndExceptionsFirst` it waits.
 * The maintenance calendar (window, active hours, weekend) can move an automatic restart to the next allowed slot.
-* A countdown that nobody could see (the device was asleep, nobody was signed in) is shown again for at least five minutes.
+* A countdown that nobody could see (the device was asleep, nobody was signed in) is shown again for at least five minutes. After
+  an hour of such interruptions one minute has to do, so that the restart comes in the end.
 * A running countdown ends when the restart is not due any more, for example because the policy now gives more time (event 1502). A
   restart that the user scheduled stays.
-* A user can schedule the restart for a time before the deadline, and cancel that schedule until the restart begins.
+* A user can schedule the restart for a time up to the deadline, and cancel that schedule until the restart begins. Until its
+  countdown there are no reminders. The service cancels the schedule when the deadline moves before the chosen time.
 
 ## Restart execution
 
@@ -178,9 +185,11 @@ stateDiagram-v2
 
    Options: `SHUTDOWN_INSTALL_UPDATES` when `CoordinateRestartRequests` is on and updates are pending; `SHUTDOWN_RESTARTAPPS`
    when `ReopenAppsAfterRestart` is on and a user is signed in. Error 1115 means that Windows is already shutting down: that is left
-   alone. Error 1190 means that another program has scheduled a shutdown, and Windows refuses every request until then: a new
-   countdown follows after `RestartRetryCooldownMinutes`, and it does not count as an attempt. Every call and its answer is in the
-   log (events 1600 and 1602).
+   alone. Error 1190 means that somebody has scheduled another shutdown. Windows answers this to the service, not to the only
+   signed-in user. A new countdown follows after `RestartRetryCooldownMinutes`, and it does not count as an attempt. 24 hours after
+   the first refusal, and at once when a user asked for the restart, the call is repeated with `SHUTDOWN_GRACE_OVERRIDE` and takes
+   the place of that shutdown. `InitiateSystemShutdownExW` has no such option: with several users and no forced applications these
+   refusals then count as attempts. Every call and its answer is in the log (events 1600 and 1602).
 5. The restart is **confirmed** only by a new kernel boot. Without it after 10 minutes (3 minutes when the user asked) the
    attempt counts as failed; retries follow `RestartRetryLimit` and `RestartRetryCooldownMinutes`. Failed attempts are forgotten when
    the policy changes the effective mode and after an update of the product.
@@ -198,7 +207,8 @@ Windows Update is never disabled.
   an audit, disabled or invalid policy no agent runs.
 * There is one agent per session. When it ends while it is needed, the service starts it again, at most every two minutes.
 * When no agent answers in a session during a final countdown, for example because other software blocks it, Windows itself tells the
-  user after one minute when the computer restarts (`WTSSendMessage`, event 2101).
+  user after one minute when the computer restarts (`WTSSendMessage`, event 2101). When Windows does not name the sessions, the
+  message goes to the console.
 
 ## IPC
 
@@ -246,6 +256,11 @@ are: the cycle survives the upgrade.
 
 * An unexpected error in an evaluation is logged (event 1002) and the evaluation is repeated after a growing pause. After five in
   a row the process ends, and the recovery settings of the service start it again (after 1, 1 and 5 minutes).
+* Windows can take long to say whether an update waits for a restart. The question runs in the background, an evaluation waits at
+  most five seconds for the answer, and until it comes the previous one counts.
+* A click of the user waits at most ten seconds for its turn. Then the answer is that the service is busy, and nothing happens
+  later.
+* Pauses and time limits of the service count from the start of Windows, so a corrected clock neither blocks nor repeats anything.
 * The agent is started again when it ends. When the service does not answer, the agent waits longer and longer and never gives up.
 * A window or notification that is no longer true is withdrawn: when the countdown starts, when the reminder was answered
   somewhere else, or when the agent starts again.

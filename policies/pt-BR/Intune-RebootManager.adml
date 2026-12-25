@@ -144,7 +144,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
       <string id="BootValidationMode_RestartOrFullShutdown">Reinicialização ou desligamento completo (igual a Somente boot completo)</string>
       <string id="BootValidationMode_RestartOrShutdown">Reinicialização ou qualquer desligamento, inclusive Fast Startup</string>
       <string id="MaximumUptime">Configurar o Uptime Máximo</string>
-      <string id="MaximumUptime_Help">Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário.
+      <string id="MaximumUptime_Help">Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando o usuário já usou todos os adiamentos, a contagem vem depois do último, também antes deste limite. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -235,7 +235,7 @@ Impacto operacional: Mantenha desabilitada quando o objetivo é aplicar atualiza
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="FirstInstallationGracePeriod">Configurar a Carência da Primeira Instalação</string>
-      <string id="FirstInstallationGracePeriod_Help">Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada.
+      <string id="FirstInstallationGracePeriod_Help">Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada. Uma reinicialização do dispositivo nesse meio-tempo não encerra a carência.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -271,7 +271,7 @@ Impacto operacional: Usuários podem perder trabalho não salvo se Forçar Aplic
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="RestartDeadline">Configurar o Prazo da Reinicialização</string>
-      <string id="RestartDeadline_Help">Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso.
+      <string id="RestartDeadline_Help">Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -288,7 +288,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="FinalCountdown">Configurar a Contagem Regressiva Final</string>
-      <string id="FinalCountdown_Help">Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo por pelo menos 5 minutos antes da reinicialização.
+      <string id="FinalCountdown_Help">Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo antes da reinicialização, normalmente por pelo menos 5 minutos.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -344,7 +344,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 2.0 ou posterior</string>
       <string id="NoUserLoggedOnBehavior">Configurar o Comportamento Sem Usuário Conectado</string>
-      <string id="NoUserLoggedOnBehavior_Help">O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
+      <string id="NoUserLoggedOnBehavior_Help">O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia no prazo, sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -363,7 +363,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
       <string id="NoUserBehavior_RestartAtDeadline">Reiniciar no prazo</string>
       <string id="NoUserBehavior_WaitForUser">Aguardar uma sessão de usuário</string>
       <string id="OverdueDeviceBehavior">Configurar o Comportamento de Dispositivo Vencido</string>
-      <string id="OverdueDeviceBehavior_Help">Aplica-se quando o primeiro lembrete de um ciclo ocorre depois do prazo, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
+      <string id="OverdueDeviceBehavior_Help">Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -382,7 +382,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
       <string id="OverdueBehavior_GraceThenCountdown">Aviso mínimo com adiamentos restantes</string>
       <string id="OverdueBehavior_FinalCountdownAfterGrace">Contagem final após a carência</string>
       <string id="PostResumeGracePeriod">Configurar a Carência Pós-Retorno</string>
-      <string id="PostResumeGracePeriod_Help">Tempo mínimo após o retorno de suspensão ou hibernação antes que uma contagem possa terminar em reinicialização.
+      <string id="PostResumeGracePeriod_Help">Tempo mínimo entre o retorno do dispositivo de suspensão ou hibernação e uma reinicialização automática. Junto com Configurar a Carência Pós-Logon, pode adiar a reinicialização até três vezes por ciclo.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -399,7 +399,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="PostLogonGracePeriod">Configurar a Carência Pós-Logon</string>
-      <string id="PostLogonGracePeriod_Help">Tempo mínimo após o logon de um usuário antes que uma contagem possa terminar em reinicialização. O dispositivo nunca é reiniciado logo após o primeiro logon sem aviso.
+      <string id="PostLogonGracePeriod_Help">Tempo mínimo entre o logon de um usuário e uma reinicialização automática, para que o dispositivo não reinicie logo após um logon sem aviso. Junto com Configurar a Carência Pós-Retorno, pode adiar a reinicialização até três vezes por ciclo.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -509,7 +509,7 @@ Dependências: Habilitar Adiamento precisa estar habilitada.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="MaximumSnoozes">Configurar o Máximo de Adiamentos</string>
-      <string id="MaximumSnoozes_Help">Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem.
+      <string id="MaximumSnoozes_Help">Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Quando o último termina, a contagem final começa, também antes do uptime máximo. Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -1293,7 +1293,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="AllowUserScheduledRestart">Permitir Reinicialização Agendada pelo Usuário</string>
-      <string id="AllowUserScheduledRestart_Help">Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Agendar não consome adiamento e nunca move o prazo.
+      <string id="AllowUserScheduledRestart_Help">Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Antes dessa contagem não há lembretes. Agendar não consome adiamento e nunca move o prazo; se o prazo passar a vir antes do horário escolhido, o agendamento é cancelado.
 
 Se você habilitar esta política: O botão Agendar reinicialização é exibido.
 
@@ -1329,7 +1329,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
       <string id="DeadlinePrecedence_DeadlineWins">O prazo prevalece</string>
       <string id="DeadlinePrecedence_WindowsAndExceptionsFirst">Janelas e exceções primeiro</string>
       <string id="WeekendBehavior">Configurar o Comportamento no Fim de Semana</string>
-      <string id="WeekendBehavior_Help">Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Uma contagem final é sempre exibida.
+      <string id="WeekendBehavior_Help">Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Quando o primeiro lembrete de um ciclo cairia no fim de semana, ele vem na segunda-feira, e o aviso mínimo começa ali. Uma contagem final é sempre exibida.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 

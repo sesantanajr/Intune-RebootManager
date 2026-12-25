@@ -144,7 +144,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
       <string id="BootValidationMode_RestartOrFullShutdown">Restart or full shutdown (same as Full boot only)</string>
       <string id="BootValidationMode_RestartOrShutdown">Restart or any shutdown, including Fast Startup</string>
       <string id="MaximumUptime">Configure Maximum Uptime</string>
-      <string id="MaximumUptime_Help">Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.
+      <string id="MaximumUptime_Help">Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When the user has used all snoozes, the countdown follows the last one, also before this limit. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -235,7 +235,7 @@ Operational impact: Leave disabled when the goal is to apply updates and reset t
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="FirstInstallationGracePeriod">Configure First Installation Grace Period</string>
-      <string id="FirstInstallationGracePeriod_Help">Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed.
+      <string id="FirstInstallationGracePeriod_Help">Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed. A restart of the device in the meantime does not end it.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -271,7 +271,7 @@ Operational impact: Users can lose unsaved work if Force Apps After Countdown is
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="RestartDeadline">Configure Restart Deadline</string>
-      <string id="RestartDeadline_Help">Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice.
+      <string id="RestartDeadline_Help">Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -288,7 +288,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="FinalCountdown">Configure Final Countdown</string>
-      <string id="FinalCountdown_Help">Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again for at least 5 minutes before the restart.
+      <string id="FinalCountdown_Help">Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again before the restart, normally for at least 5 minutes.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -344,7 +344,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 2.0 or later</string>
       <string id="NoUserLoggedOnBehavior">Configure Behavior When No User Is Logged On</string>
-      <string id="NoUserLoggedOnBehavior_Help">What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.
+      <string id="NoUserLoggedOnBehavior_Help">What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts at the deadline without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -363,7 +363,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
       <string id="NoUserBehavior_RestartAtDeadline">Restart at the deadline</string>
       <string id="NoUserBehavior_WaitForUser">Wait for a user session</string>
       <string id="OverdueDeviceBehavior">Configure Overdue Device Behavior</string>
-      <string id="OverdueDeviceBehavior_Help">Applies when the first reminder of a cycle comes after the deadline, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
+      <string id="OverdueDeviceBehavior_Help">Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -382,7 +382,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
       <string id="OverdueBehavior_GraceThenCountdown">Minimum notice with remaining snoozes</string>
       <string id="OverdueBehavior_FinalCountdownAfterGrace">Final countdown after grace period</string>
       <string id="PostResumeGracePeriod">Configure Post-Resume Grace Period</string>
-      <string id="PostResumeGracePeriod_Help">Minimum time after the device resumes from sleep or hibernation before a countdown can end in a restart.
+      <string id="PostResumeGracePeriod_Help">Minimum time between a resume of the device from sleep or hibernation and an automatic restart. Together with Configure Post-Logon Grace Period it can put the restart off up to three times per cycle.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -399,7 +399,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="PostLogonGracePeriod">Configure Post-Logon Grace Period</string>
-      <string id="PostLogonGracePeriod_Help">Minimum time after a user signs in before a countdown can end in a restart. The device is never restarted right after the first logon without warning.
+      <string id="PostLogonGracePeriod_Help">Minimum time between a logon and an automatic restart, so that the device is not restarted right after a logon without warning. Together with Configure Post-Resume Grace Period it can put the restart off up to three times per cycle.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -509,7 +509,7 @@ Dependencies: Enable Snooze must be enabled.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="MaximumSnoozes">Configure Maximum Snoozes</string>
-      <string id="MaximumSnoozes_Help">Number of snoozes a cycle allows (ignored by DeadlineOnly). Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.
+      <string id="MaximumSnoozes_Help">Number of snoozes a cycle allows (ignored by DeadlineOnly). When the last one ends, the final countdown starts, also before the maximum uptime. Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -1293,7 +1293,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="AllowUserScheduledRestart">Allow User Scheduled Restart</string>
-      <string id="AllowUserScheduledRestart_Help">Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. Scheduling does not consume a snooze and never moves the deadline.
+      <string id="AllowUserScheduledRestart_Help">Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. No reminders come before that countdown. Scheduling does not consume a snooze and never moves the deadline; if the deadline moves before the chosen time, the schedule is cancelled.
 
 If you enable this policy setting: The Schedule restart button is shown.
 
@@ -1329,7 +1329,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
       <string id="DeadlinePrecedence_DeadlineWins">The deadline wins</string>
       <string id="DeadlinePrecedence_WindowsAndExceptionsFirst">Windows and exceptions first</string>
       <string id="WeekendBehavior">Configure Weekend Behavior</string>
-      <string id="WeekendBehavior_Help">Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). A final countdown is always shown.
+      <string id="WeekendBehavior_Help">Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). When the first reminder of a cycle is due on a weekend it comes on Monday, and the minimum notice begins then. A final countdown is always shown.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 

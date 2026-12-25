@@ -10,7 +10,7 @@ A restart ends the session of everybody. This page explains what the product doe
 |---|---|
 | Cycle | One for each computer. Uptime, deadline, postponements and the exception budget belong to the computer, not to a person |
 | Reminders | Everybody who is signed in gets them in their own session and in the language of their Windows |
-| Postpone, schedule | Everybody who gets reminders can do it, and it counts for all |
+| Postpone, schedule | Everybody who gets reminders can do it, and it counts for all. Closing or ignoring a reminder changes nothing for the others |
 | Restart now | Restarts the computer for all. When other people are signed in, the window always asks first and says that their sessions end too, even if `ConfirmRestartNow` is off |
 | Final countdown | Visible in every session at the same time |
 | Logs and events | Each notification and each action is recorded with the name of the person ([Event IDs](Event-IDs)) |
@@ -65,5 +65,7 @@ Use a group of **devices** for shared computers and give it a policy of its own 
 ## What Windows does with several people
 
 Windows refuses the usual restart request while more than one person is signed in (error 1191). The service then uses an older function of Windows without that check. This was tested with two people signed in at the same time on Windows Server 2022 and 2025; Windows 10 and 11 with fast user switching were not tested ([Validation](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
+
+That function cannot take the place of a shutdown that somebody else has scheduled, for example with `shutdown.exe` (error 1190). With several people signed in, only a restart that closes the apps by force (`RestartBehavior = 2`) can do that ([Known limitations](Known-Limitations)).
 
 The product does not sign people out and does not save their work. Windows asks the apps to close, as in any other restart ([Restart modes](Restart-Modes)).

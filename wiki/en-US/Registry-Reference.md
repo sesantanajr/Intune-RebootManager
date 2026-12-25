@@ -54,7 +54,7 @@ The service writes these values at every evaluation. With `ComplianceReporting` 
 | `UptimeHours` | REG_SZ | Hours since the last restart that counts, for example `42.35` |
 | `LastValidBootUtc` | REG_SZ | Time of that restart |
 | `LastValidBootKind` | REG_SZ | How that start was classified, for example `ColdBootAfterRestart` |
-| `DeadlineUtc` | REG_SZ | Deadline, or empty |
+| `DeadlineUtc` | REG_SZ | Moment of the automatic restart, or empty |
 | `SnoozesUsed` | REG_DWORD | Postponements used |
 | `SnoozesRemaining` | REG_SZ | Postponements left, or `unlimited` |
 | `PendingUpdateRestart` | REG_DWORD | 1 when Windows waits for a restart |

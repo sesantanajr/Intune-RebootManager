@@ -42,7 +42,8 @@ GitHub runs them for every change, and a release publishes exactly the package t
 
 | Tests | What they prove |
 |---|---|
-| Unit tests (more than 400) | The decisions: deadlines, postponements, exceptions, retries, protection against restart loops, policy, state, recognition of restarts from real event logs, the messages between service and agent, the window |
+| Unit tests (more than 500) | The decisions: deadlines, postponements, exceptions, retries, protection against restart loops, policy, state, recognition of restarts from real event logs, the messages between service and agent, the window |
+| Random days | 400 computers with random policies live through 3 to 22 days on a virtual clock, with sleep, power failures, sign-ins, clicks, updates, new policies, wrong clocks and refusals of Windows. After every step the decision is compared with what this documentation promises, for example enough notice, a countdown that can be seen, and no restart before the time on the screen |
 | ADMX and repository | Both languages have the same texts, names and ranges are right, the values of version 1.0 keep their meaning, every policy is used by the code, generated files and links are up to date |
 | Scripts (Windows PowerShell 5.1) | Behavior in the 32-bit and the 64-bit PowerShell, no forbidden commands, a changed package is refused, PSScriptAnalyzer without findings |
 | End to end | The real product on Windows Server 2022 and 2025 (x64) and Windows 11 (ARM64): installation as Intune does it, policy, Intune scripts, reminder in a user session, a killed and a hanging service, damaged files, update, return to the previous version after an error or an interruption, a signed package, upgrade from the real version 1.0.0, removal |

@@ -36,11 +36,12 @@ A sequência é uma lista de 1 a 20 números inteiros, em minutos, entre 1 e 100
 
 1. **Nunca passa do prazo.** Um adiamento termina, no máximo, no início da contagem final (*prazo menos contagem*). O último adiamento é **encurtado** quando necessário.
 2. **Duração mínima.** Se um adiamento encurtado ficaria menor que `MinimumSnoozeMinutes`, nenhum adiamento é oferecido e a fase final começa.
-3. **Esgotamento.** Quando o número de adiamentos acaba e o último termina, a contagem final começa, mesmo antes do prazo.
+3. **Esgotamento.** Quando o número de adiamentos acaba e o último termina, a contagem final começa, mesmo antes do prazo absoluto. Por isso, nos modos de reinicialização automática, o prazo do lembrete muda com o último adiamento: passa a ser o fim dele mais a contagem final. Os pisos continuam valendo ([Prazos e contagem final](Prazos-e-Contagem-Final#pisos-de-proteção)): o aviso mínimo ou o tempo após um logon podem levar a reinicialização para mais tarde, e os lembretes preenchem esse intervalo.
 4. **Por dispositivo.** Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem à reinicialização do serviço, à atualização e à reinstalação (o estado é preservado). Um novo boot válido abre um ciclo novo e zera a contagem.
 5. **Sem adiamento na contagem final.** Durante a contagem final o pedido é recusado (`CountdownActive`).
-6. **Dispositivo vencido.** Com `OverdueBehavior = 1` (FinalCountdownAfterGrace), um dispositivo que já nasce vencido não recebe adiamentos: espera a carência pós-logon ou pós-retorno e vai direto à contagem final. Veja [Prazos e contagem final](Prazos-e-Contagem-Final).
+6. **Dispositivo vencido.** Com `OverdueBehavior = 1` (FinalCountdownAfterGrace), um dispositivo que já está vencido no primeiro lembrete não recebe adiamentos: espera a carência pós-logon e vai direto à contagem final. Veja [Prazos e contagem final](Prazos-e-Contagem-Final).
 7. **Um por vez.** Enquanto um adiamento está em curso, outro não é aceito (`AlreadySnoozed`).
+8. **Reinicialização agendada.** Enquanto o usuário tem uma reinicialização agendada, não há o que adiar: nenhum adiamento é oferecido, e um que esteja em curso espera. Ele continua se o usuário cancelar o agendamento.
 
 ## Adiamento escolhido pelo usuário
 
@@ -51,7 +52,7 @@ Com `AllowUserSelectedSnooze = 1`, o botão de adiamento oferece uma lista de du
 | Situação | Comportamento |
 |---|---|
 | A janela fica aberta sem interação por `IgnoredNotificationTimeoutMinutes` | `RemindAgain`: mostra de novo após o intervalo de repetição, sem consumir adiamento. `ConsumeSnooze`: conta como um adiamento. |
-| O usuário fecha a janela | Nunca concede nem consome adiamento; o lembrete volta após `NotificationRepeatMinutes`. |
+| O usuário fecha a janela | Nunca concede nem consome adiamento; o lembrete volta após `NotificationRepeatMinutes`, ou no fim de um adiamento que outra pessoa pediu. |
 | Contagem final | O tempo limite de notificação ignorada não se aplica. |
 
 ## Exemplos da sequência progressiva

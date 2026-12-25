@@ -33,7 +33,7 @@ Written by the service while `ComplianceReporting = 1` (default). With `Complian
 | `UptimeHours` | Cycle uptime in hours with two decimals (a string; the dot is the decimal separator) |
 | `LastValidBootUtc` | Start of the current cycle (UTC, ISO 8601) |
 | `LastValidBootKind` | `FirstObservation`, `StateRecovery`, `ColdBootAfterRestart`, `ColdBootAfterShutdown`, `ColdBootUnexpected`, `ColdBootUnknownCause` or `HybridBoot` ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)) |
-| `DeadlineUtc` | Restart deadline (UTC), or empty |
+| `DeadlineUtc` | Moment of the automatic restart (UTC), as the reminders show it ([definition](Deadlines-and-Final-Countdown#definitions)); empty when there is none |
 | `SnoozesUsed`, `SnoozesRemaining` | Snooze counters; `SnoozesRemaining` is `unlimited` when there is no limit |
 | `PendingUpdateRestart` | 1 when Windows reports a pending restart ([Windows Update integration](Windows-Update-Integration)) |
 | `PolicyValid` | 1 when the policy is valid; 0 means an invalid policy and no automatic restart |

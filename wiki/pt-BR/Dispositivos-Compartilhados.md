@@ -10,7 +10,7 @@ Uma reinicialização encerra a sessão de todos. Esta página explica o que o p
 |---|---|
 | Ciclo | Um por computador. Tempo ligado, prazo, adiamentos e limite de exceções pertencem ao computador, não a uma pessoa |
 | Lembretes | Todos os que estão conectados recebem, na própria sessão e no idioma do próprio Windows |
-| Adiar, agendar | Quem recebe lembretes pode fazer, e vale para todos |
+| Adiar, agendar | Quem recebe lembretes pode fazer, e vale para todos. Fechar ou ignorar um lembrete não muda nada para os outros |
 | Reiniciar agora | Reinicia o computador para todos. Quando outras pessoas estão conectadas, a janela sempre pergunta antes e avisa que as sessões delas também terminam, mesmo com `ConfirmRestartNow` desligada |
 | Contagem final | Visível em todas as sessões ao mesmo tempo |
 | Logs e eventos | Cada notificação e cada ação é registrada com o nome da pessoa ([IDs de eventos](IDs-de-Evento)) |
@@ -65,5 +65,7 @@ Use um grupo de **dispositivos** para os computadores compartilhados e dê a ele
 ## O que o Windows faz com várias pessoas
 
 O Windows recusa o pedido normal de reinicialização enquanto houver mais de uma pessoa conectada (erro 1191). O serviço usa então uma função mais antiga do Windows, sem essa verificação. Isso foi testado com duas pessoas conectadas ao mesmo tempo no Windows Server 2022 e 2025; o Windows 10 e o 11 com troca rápida de usuário não foram testados ([Validação](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
+
+Essa função não consegue tomar o lugar de um desligamento que outra pessoa agendou, por exemplo com `shutdown.exe` (erro 1190). Com várias pessoas conectadas, só uma reinicialização que fecha os aplicativos à força (`RestartBehavior = 2`) consegue ([Limitações conhecidas](Limitacoes-Conhecidas)).
 
 O produto não desconecta as pessoas nem salva o trabalho delas. O Windows pede aos aplicativos que se fechem, como em qualquer outra reinicialização ([Modos de reinicialização](Modos-de-Reinicializacao)).

@@ -70,6 +70,9 @@ Não. Por padrão, podem adiar cinco vezes, por 8 h, 4 h, 2 h, 1 h e 30 min, e n
 **Como é um ciclo normal?**
 Com os valores padrão: primeiro lembrete após 120 horas, prazo após 168 horas, contagem de 15 minutos. Quem adia todas as vezes chega à contagem após cerca de 135,5 horas ([Como funciona o ciclo](Como-Funciona-o-Ciclo)).
 
+**Por que o horário no lembrete muda?**
+O lembrete mostra o momento da reinicialização. O último adiamento o deixa mais próximo, porque a reinicialização vem logo depois dele. Um logon, um retorno da suspensão pouco antes dele ou uma política com mais tempo o levam para mais tarde ([Prazos e contagem final](Prazos-e-Contagem-Final)).
+
 **E se ninguém estiver conectado no prazo?**
 Por padrão, o computador reinicia sem contagem. `NoUserBehavior = 1` espera um usuário ([Prazos e contagem final](Prazos-e-Contagem-Final)).
 
@@ -87,6 +90,9 @@ Sim, com uma janela de manutenção. Por padrão, o prazo é mais forte que a ja
 
 **Ele cancela reinicializações do Windows Update?**
 Não. Nunca cancela uma reinicialização do Windows Update, do Intune ou do Configuration Manager ([Integração com o Windows Update](Integracao-com-Windows-Update)).
+
+**Alguém pode fugir da reinicialização agendando um desligamento para o ano que vem?**
+Não por muito tempo. Enquanto há outro desligamento agendado, o Windows pode recusar o serviço (erro 1190). O serviço espera até 24 horas por esse desligamento e depois toma o lugar dele. Só um computador com várias pessoas conectadas é exceção ([Limitações conhecidas](Limitacoes-Conhecidas)).
 
 **O que acontece quando a política é inválida?**
 A última política válida continua em uso para exibição, `PolicyValid` fica em 0 e nada reinicia automaticamente até a correção ([Solução de problemas](Solucao-de-Problemas)).

@@ -34,7 +34,7 @@ A política *Habilitar o Relatório Local de Conformidade* (`ComplianceReporting
 | `Compliance` | `Compliant`, `WarningPeriod`, `Overdue` ou `NotEvaluated` (veja abaixo). |
 | `UptimeHours` | Horas do ciclo atual (desde o último boot válido), com duas casas decimais. |
 | `LastValidBootUtc`, `LastValidBootKind` | Início do ciclo e como o boot foi classificado. |
-| `DeadlineUtc` | Prazo da reinicialização automática (vazio quando não há). |
+| `DeadlineUtc` | Momento da reinicialização automática (UTC), como os lembretes mostram ([definição](Prazos-e-Contagem-Final#definições)); vazio quando não há. |
 | `SnoozesUsed`, `SnoozesRemaining` | Adiamentos usados e restantes (`unlimited` quando não há limite). |
 | `PendingUpdateRestart` | 1 se há reinicialização pendente do Windows Update. |
 | `PolicyValid`, `PolicyHash` | Validade da política e um hash dos valores efetivos. |

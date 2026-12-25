@@ -69,6 +69,8 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | Event 2101 | The agent could not be started in the session, or it does not answer | *Repair:* `Repair.ps1`. The service tries again every two minutes. Look also whether other security software blocks `RebootManager.UI.exe` |
 | A plain message of Windows with an OK button says when the computer restarts | No agent answered during the final countdown, so Windows told the user instead (event 2101) | The same as for event 2101 |
 | Only one of several users sees reminders | `SharedDeviceBehavior = 1`: only the person at the screen | [Shared and multi-user devices](Shared-and-Multi-User-Devices) |
+| The window says *The service is busy and did nothing* | The click had to wait for more than ten seconds, for example because the computer is very busy. Nothing happens later either | Try again in a minute. If it stays, *repair:* `Repair.ps1` |
+| The restart that the user had scheduled is gone, event 1304 | The deadline comes before that time now, for example because of a new policy or of an update that waits for a restart | Expected. The reminders are back, and an earlier time can be chosen |
 | The window closes by itself | Nobody answered for 10 minutes (`IgnoredNotificationTimeoutMinutes`) | Expected; it comes back. The final countdown stays |
 
 ## The computer did not restart
@@ -87,7 +89,7 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | The product must not restart this computer | `Automatic restart: no (…)` |
 | **An app holds the restart** | Event 1600 says *accepted by Windows*, but the computer stays on. Windows waits for an app with unsaved work. After 10 minutes event 1602 follows and, by default, a new countdown. `RestartBehavior = 2` closes apps by force ([Restart modes](Restart-Modes)) |
 | Windows refused the request | Event 1602 with the error code and the calls that were tried. Error 1191 in the list is normal when several people are signed in: the service then uses another call |
-| Another program has scheduled a shutdown | Event 1602 with error 1190. Windows refuses every request until then. The service tries again after the cooldown (30 minutes by default) and does not count it as an attempt. Event 1074 in the **System** log names the program and the user. If people schedule shutdowns to avoid the restart, you can take away the user right *Shut down the system*: the Start menu then offers no restart, but *Restart now* of the reminder still works |
+| Another program or user has scheduled a shutdown | Event 1602 with error 1190. The service tries again after the cooldown (30 minutes by default) and does not count it as an attempt. 24 hours after the first refusal the restart takes the place of that shutdown ([exception](Known-Limitations): several people signed in). Event 1074 in the **System** log names the program and the user. If people schedule shutdowns to avoid the restart, you can take away the user right *Shut down the system*: the Start menu then offers no restart, but *Restart now* of the reminder still works |
 | Windows is already shutting down | Event 1604 |
 | All retries are used | State `RestartPending`. Reminders go on until the next restart. Automatic restarts begin again earlier when the policy allows more attempts (`RestartRetryLimit`) or another behavior (`RestartBehavior`) |
 | The boot records cannot be read | Event 1900: automatic restarts wait until the System log can be read again |

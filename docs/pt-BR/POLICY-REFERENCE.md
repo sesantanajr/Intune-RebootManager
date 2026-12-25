@@ -184,7 +184,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Uptime Máximo
 
-`MaximumUptime` - Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário.
+`MaximumUptime` - Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando o usuário já usou todos os adiamentos, a contagem vem depois do último, também antes deste limite. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -323,7 +323,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar a Carência da Primeira Instalação
 
-`FirstInstallationGracePeriod` - Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada.
+`FirstInstallationGracePeriod` - Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada. Uma reinicialização do dispositivo nesse meio-tempo não encerra a carência.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -381,7 +381,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Prazo da Reinicialização
 
-`RestartDeadline` - Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso.
+`RestartDeadline` - Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -408,7 +408,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar a Contagem Regressiva Final
 
-`FinalCountdown` - Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo por pelo menos 5 minutos antes da reinicialização.
+`FinalCountdown` - Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo antes da reinicialização, normalmente por pelo menos 5 minutos.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -491,7 +491,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Comportamento Sem Usuário Conectado
 
-`NoUserLoggedOnBehavior` - O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
+`NoUserLoggedOnBehavior` - O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia no prazo, sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -518,7 +518,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Comportamento de Dispositivo Vencido
 
-`OverdueDeviceBehavior` - Aplica-se quando o primeiro lembrete de um ciclo ocorre depois do prazo, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
+`OverdueDeviceBehavior` - Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -545,7 +545,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar a Carência Pós-Retorno
 
-`PostResumeGracePeriod` - Tempo mínimo após o retorno de suspensão ou hibernação antes que uma contagem possa terminar em reinicialização.
+`PostResumeGracePeriod` - Tempo mínimo entre o retorno do dispositivo de suspensão ou hibernação e uma reinicialização automática. Junto com Configurar a Carência Pós-Logon, pode adiar a reinicialização até três vezes por ciclo.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -572,7 +572,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar a Carência Pós-Logon
 
-`PostLogonGracePeriod` - Tempo mínimo após o logon de um usuário antes que uma contagem possa terminar em reinicialização. O dispositivo nunca é reiniciado logo após o primeiro logon sem aviso.
+`PostLogonGracePeriod` - Tempo mínimo entre o logon de um usuário e uma reinicialização automática, para que o dispositivo não reinicie logo após um logon sem aviso. Junto com Configurar a Carência Pós-Retorno, pode adiar a reinicialização até três vezes por ciclo.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -739,7 +739,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Máximo de Adiamentos
 
-`MaximumSnoozes` - Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem.
+`MaximumSnoozes` - Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Quando o último termina, a contagem final começa, também antes do uptime máximo. Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -1952,7 +1952,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Permitir Reinicialização Agendada pelo Usuário
 
-`AllowUserScheduledRestart` - Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Agendar não consome adiamento e nunca move o prazo.
+`AllowUserScheduledRestart` - Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Antes dessa contagem não há lembretes. Agendar não consome adiamento e nunca move o prazo; se o prazo passar a vir antes do horário escolhido, o agendamento é cancelado.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2006,7 +2006,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Comportamento no Fim de Semana
 
-`WeekendBehavior` - Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Uma contagem final é sempre exibida.
+`WeekendBehavior` - Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Quando o primeiro lembrete de um ciclo cairia no fim de semana, ele vem na segunda-feira, e o aviso mínimo começa ali. Uma contagem final é sempre exibida.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|

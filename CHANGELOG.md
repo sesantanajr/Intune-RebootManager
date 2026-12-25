@@ -48,7 +48,8 @@ scripts were corrected and rewritten where necessary. The rules of the product a
 * Users can cancel a restart that they scheduled, until it begins.
 * When the reminder program does not answer during the final countdown, for example because other software blocks it, Windows itself
   shows the user a message with the time of the restart.
-* A shutdown that another program has scheduled (error 1190) is waited for and does not use up an attempt.
+* A shutdown that somebody else has scheduled (error 1190) does not use up an attempt. The service waits for it, but no longer than 24
+  hours: then the restart takes its place.
 * *Restart now* always asks first when other people are signed in to the same computer, and says that their sessions end too.
 * `status` shows the version of the service, the last evaluation, the validity of the policy, the compliance, and says in words whether
   this computer will be restarted automatically and, if not, which setting prevents it. `preview --stage Scheduled`.
@@ -56,7 +57,8 @@ scripts were corrected and rewritten where necessary. The rules of the product a
   restart, how, and what Windows answered.
 * Attestation of the release files (`gh attestation verify`), and optional code signing in `Build-IntunePackage.ps1`.
 * Tests of the installer, of the upgrade from version 1.0.0 and of the reminders in a real user session on Windows Server 2022, Windows
-  Server 2025 and Windows 11 for ARM64, for every change.
+  Server 2025 and Windows 11 for ARM64, for every change. In addition 400 simulated computers with random policies, users and accidents,
+  whose every step is compared with what the documentation promises.
 
 ### Fixed
 
@@ -68,11 +70,23 @@ Restart
   is now used when it has stayed the same for ten seconds.
 * A policy that changed while the service missed the notification was used only after the service was started again.
 * When Windows could not say who was signed in, the service took the computer for empty and could restart it without a countdown.
-* Choosing a time for the restart during the last postponement could start the countdown at once.
+* When all postponements were used up, the window showed a later time than that of the restart. The time on the screen is now always the
+  one at which the computer restarts.
+* The minimum notice and the grace period of the first installation did not hold when all postponements were used up, and that grace
+  period ended with the next restart of the computer, whoever asked for it.
+* A computer whose first reminder was due on a weekend without reminders could show the final countdown before any reminder.
+* When a policy begins to restart computers that were only reminded before, the reminders now start over, with the whole notice and all
+  postponements.
+* Choosing a time for the restart during the last postponement could start the countdown at once. A chosen time stayed on the screen when
+  the deadline had moved before it: the service now cancels it, says so (event 1304) and reminds again.
+* A slow answer of Windows Update held up the final countdown and every click. The service now asks in the background. A click that
+  cannot be served within ten seconds is refused with an explanation and not carried out later.
+* When the clock was corrected, pauses of the service lasted too long or ended too early. They now count from the start of Windows.
 * The service could stay without any evaluation after an unexpected error, for example because of a damaged Windows Update Agent. It now
   tries again, and ends after five failures so that Windows starts it again.
 * When a program ended right after it had connected to the service, the name of the pipe was free for a moment.
-* Boots were recognized twice or not at all in some cases, and a boot that does not count could be reported as "restart confirmed".
+* Boots were recognized twice or not at all in some cases, for example after the clock had been set back, and a boot that does not count
+  could be reported as "restart confirmed". An attempt that ended because the computer was shut down counted as a failed one.
 * A countdown that ran while the computer was asleep or while nobody was signed in could be too short to be seen. It is now shown again
   for at least five minutes.
 

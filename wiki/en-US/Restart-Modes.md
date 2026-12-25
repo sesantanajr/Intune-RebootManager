@@ -48,7 +48,7 @@ Common to all behaviors:
 * `ReopenAppsAfterRestart` (default 1) lets Windows open the applications again that support it, after the user signs in.
 * `SHUTDOWN_INSTALL_UPDATES` is added when `CoordinateRestartRequests` is on and Windows reports pending updates. If Windows rejects the options (error 87), the request is repeated without them. See [Windows Update integration](Windows-Update-Integration).
 * Every call and the answer of Windows is in the service log and in events 1600 and 1602.
-* If Windows is already shutting down, no additional restart is sent (event 1604). If another program has scheduled a shutdown for later, Windows refuses every request until then (error 1190): the service waits and tries again with a new countdown, without counting an attempt.
+* If Windows is already shutting down, no additional restart is sent (event 1604). If another program or user has scheduled a shutdown for later, Windows refuses the service (error 1190). The service waits up to 24 hours for that shutdown and tries again with new countdowns, without counting an attempt. Then its request takes the place of that shutdown (`SHUTDOWN_GRACE_OVERRIDE`). A restart that a user asks for does so at once. The exception: several people are signed in and applications are not closed by force ([Known limitations](Known-Limitations)).
 * The restart is confirmed only by a new kernel boot. See [Deadlines and final countdown](Deadlines-and-Final-Countdown) for failure handling and reboot-loop protection.
 * `AbortSystemShutdown` is never called. Restarts started by Windows Update, Intune or Configuration Manager are never cancelled.
 

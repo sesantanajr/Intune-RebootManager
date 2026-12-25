@@ -56,4 +56,4 @@ O Windows Update, o Intune ou o Configuration Manager podem reiniciar o disposit
 
 * [Modos de reinicialização](Modos-de-Reinicializacao)
 * [Referência de políticas](Referencia-de-Politicas)
-* [Limitações conhecidas](Limitacoes-Conhecidas) (item 10)
+* [Limitações conhecidas](Limitacoes-Conhecidas)

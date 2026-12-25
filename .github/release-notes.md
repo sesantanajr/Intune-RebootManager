@@ -21,6 +21,7 @@ For Intune you need the first two. **[Deployment guide, step by step](https://gi
 
 * 2 MB instead of 182 MB, with nothing to install besides the product; one package for x64 and ARM64.
 * Restarts work while users are signed in, and the log says who asked Windows, how, and what Windows answered.
+* The time on the screen is the time of the restart, with enough notice also after sleep, on weekends and after a new policy.
 * If other software blocks the reminder window, Windows itself tells the user when the computer restarts.
 * An installer that checks first and puts the previous version back when something fails, also after an interrupted setup.
 * Reminders that do not take the keyboard away, disappear when they are out of date, and can cancel a scheduled restart.

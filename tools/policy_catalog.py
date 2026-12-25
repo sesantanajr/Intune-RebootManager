@@ -155,8 +155,8 @@ elements("BootValidationMode", "Cat_General",
 # ---------------------------------------------------------------- Uptime Management
 elements("MaximumUptime", "Cat_Uptime",
          ("Configure Maximum Uptime", "Configurar o Uptime Máximo"),
-         ("Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.",
-          "Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário."),
+         ("Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When the user has used all snoozes, the countdown follows the last one, also before this limit. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.",
+          "Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando o usuário já usou todos os adiamentos, a contagem vem depois do último, também antes deste limite. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário."),
          [dec("MaximumUptimeHours", 168, 4, 8760, ("Maximum uptime (hours):", "Uptime máximo (horas):"))],
          impact=("168 hours = 7 days.", "168 horas = 7 dias."),
          deps=("Must be greater than Initial Warning Threshold.", "Precisa ser maior que o Limite do Aviso Inicial."),
@@ -198,8 +198,8 @@ boolean("AcceptHybridShutdown", "Cat_Uptime", "AcceptHybridShutdown", 0,
 
 elements("FirstInstallationGracePeriod", "Cat_Uptime",
          ("Configure First Installation Grace Period", "Configurar a Carência da Primeira Instalação"),
-         ("Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed.",
-          "Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada."),
+         ("Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed. A restart of the device in the meantime does not end it.",
+          "Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada. Uma reinicialização do dispositivo nesse meio-tempo não encerra a carência."),
          [dec("FirstInstallGraceHours", 24, 0, 720, ("Grace period (hours):", "Carência (horas):"))],
          consumer="PolicySettings.FirstInstallGraceHours -> DeadlineCalculator")
 
@@ -217,15 +217,15 @@ boolean("EnableMandatoryRestart", "Cat_Enforcement", "MandatoryRestart", 0,
 
 elements("RestartDeadline", "Cat_Enforcement",
          ("Configure Restart Deadline", "Configurar o Prazo da Reinicialização"),
-         ("Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice.",
-          "Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso."),
+         ("Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before.",
+          "Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado."),
          [dec("MinimumNoticeHours", 4, 0, 168, ("Minimum notice (hours):", "Aviso mínimo (horas):"))],
          consumer="PolicySettings.MinimumNoticeHours -> DeadlineCalculator")
 
 elements("FinalCountdown", "Cat_Enforcement",
          ("Configure Final Countdown", "Configurar a Contagem Regressiva Final"),
-         ("Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again for at least 5 minutes before the restart.",
-          "Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo por pelo menos 5 minutos antes da reinicialização."),
+         ("Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again before the restart, normally for at least 5 minutes.",
+          "Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo antes da reinicialização, normalmente por pelo menos 5 minutos."),
          [dec("FinalCountdownMinutes", 15, 5, 240, ("Countdown (minutes):", "Contagem (minutos):"))],
          consumer="PolicySettings.FinalCountdownMinutes -> RebootEngine")
 
@@ -250,8 +250,8 @@ boolean("ReopenAppsAfterRestart", "Cat_Enforcement", "ReopenAppsAfterRestart", 1
 
 elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
          ("Configure Behavior When No User Is Logged On", "Configurar o Comportamento Sem Usuário Conectado"),
-         ("What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.",
-          "O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem."),
+         ("What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts at the deadline without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.",
+          "O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia no prazo, sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem."),
          [enum("NoUserBehavior", 0, [("RestartAtDeadline", 0, ("Restart at the deadline", "Reiniciar no prazo")),
                                       ("WaitForUser", 1, ("Wait for a user session", "Aguardar uma sessão de usuário"))],
                ("Behavior:", "Comportamento:"))],
@@ -259,8 +259,8 @@ elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
 
 elements("OverdueDeviceBehavior", "Cat_Enforcement",
          ("Configure Overdue Device Behavior", "Configurar o Comportamento de Dispositivo Vencido"),
-         ("Applies when the first reminder of a cycle comes after the deadline, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.",
-          "Aplica-se quando o primeiro lembrete de um ciclo ocorre depois do prazo, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete."),
+         ("Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.",
+          "Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete."),
          [enum("OverdueBehavior", 0, [("GraceThenCountdown", 0, ("Minimum notice with remaining snoozes", "Aviso mínimo com adiamentos restantes")),
                                        ("FinalCountdownAfterGrace", 1, ("Final countdown after grace period", "Contagem final após a carência"))],
                ("Behavior:", "Comportamento:"))],
@@ -268,15 +268,15 @@ elements("OverdueDeviceBehavior", "Cat_Enforcement",
 
 elements("PostResumeGracePeriod", "Cat_Enforcement",
          ("Configure Post-Resume Grace Period", "Configurar a Carência Pós-Retorno"),
-         ("Minimum time after the device resumes from sleep or hibernation before a countdown can end in a restart.",
-          "Tempo mínimo após o retorno de suspensão ou hibernação antes que uma contagem possa terminar em reinicialização."),
+         ("Minimum time between a resume of the device from sleep or hibernation and an automatic restart. Together with Configure Post-Logon Grace Period it can put the restart off up to three times per cycle.",
+          "Tempo mínimo entre o retorno do dispositivo de suspensão ou hibernação e uma reinicialização automática. Junto com Configurar a Carência Pós-Logon, pode adiar a reinicialização até três vezes por ciclo."),
          [dec("PostResumeGraceMinutes", 30, 5, 1440, ("Grace (minutes):", "Carência (minutos):"))],
          consumer="PolicySettings.PostResumeGraceMinutes -> DeadlineCalculator")
 
 elements("PostLogonGracePeriod", "Cat_Enforcement",
          ("Configure Post-Logon Grace Period", "Configurar a Carência Pós-Logon"),
-         ("Minimum time after a user signs in before a countdown can end in a restart. The device is never restarted right after the first logon without warning.",
-          "Tempo mínimo após o logon de um usuário antes que uma contagem possa terminar em reinicialização. O dispositivo nunca é reiniciado logo após o primeiro logon sem aviso."),
+         ("Minimum time between a logon and an automatic restart, so that the device is not restarted right after a logon without warning. Together with Configure Post-Resume Grace Period it can put the restart off up to three times per cycle.",
+          "Tempo mínimo entre o logon de um usuário e uma reinicialização automática, para que o dispositivo não reinicie logo após um logon sem aviso. Junto com Configurar a Carência Pós-Retorno, pode adiar a reinicialização até três vezes por ciclo."),
          [dec("PostLogonGraceMinutes", 30, 5, 1440, ("Grace (minutes):", "Carência (minutos):"))],
          consumer="PolicySettings.PostLogonGraceMinutes -> DeadlineCalculator")
 
@@ -328,8 +328,8 @@ elements("SnoozeSequence", "Cat_Snooze",
 
 elements("MaximumSnoozes", "Cat_Snooze",
          ("Configure Maximum Snoozes", "Configurar o Máximo de Adiamentos"),
-         ("Number of snoozes a cycle allows (ignored by DeadlineOnly). Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.",
-          "Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem."),
+         ("Number of snoozes a cycle allows (ignored by DeadlineOnly). When the last one ends, the final countdown starts, also before the maximum uptime. Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.",
+          "Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Quando o último termina, a contagem final começa, também antes do uptime máximo. Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem."),
          [dec("MaximumSnoozes", 5, 0, 20, ("Snoozes:", "Adiamentos:"))],
          consumer="PolicySettings.MaximumSnoozes -> SnoozeCalculator")
 
@@ -627,8 +627,8 @@ elements("ActiveHours", "Cat_Scheduling", ("Configure Active Hours", "Configurar
 
 boolean("AllowUserScheduledRestart", "Cat_Scheduling", "AllowUserScheduledRestart", 1,
         ("Allow User Scheduled Restart", "Permitir Reinicialização Agendada pelo Usuário"),
-        ("Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. Scheduling does not consume a snooze and never moves the deadline.",
-         "Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Agendar não consome adiamento e nunca move o prazo."),
+        ("Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. No reminders come before that countdown. Scheduling does not consume a snooze and never moves the deadline; if the deadline moves before the chosen time, the schedule is cancelled.",
+         "Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Antes dessa contagem não há lembretes. Agendar não consome adiamento e nunca move o prazo; se o prazo passar a vir antes do horário escolhido, o agendamento é cancelado."),
         ("The Schedule restart button is shown.", "O botão Agendar reinicialização é exibido."),
         ("The button is hidden.", "O botão é ocultado."),
         consumer="PolicySettings.AllowUserScheduledRestart -> RebootEngine.ScheduleRestart")
@@ -642,8 +642,8 @@ elements("DeadlinePrecedence", "Cat_Scheduling", ("Configure Deadline Precedence
          consumer="PolicySettings.DeadlinePrecedence -> RebootEngine")
 
 elements("WeekendBehavior", "Cat_Scheduling", ("Configure Weekend Behavior", "Configurar o Comportamento no Fim de Semana"),
-         ("Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). A final countdown is always shown.",
-          "Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Uma contagem final é sempre exibida."),
+         ("Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). When the first reminder of a cycle is due on a weekend it comes on Monday, and the minimum notice begins then. A final countdown is always shown.",
+          "Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Quando o primeiro lembrete de um ciclo cairia no fim de semana, ele vem na segunda-feira, e o aviso mínimo começa ali. Uma contagem final é sempre exibida."),
          [enum("WeekendBehavior", 0, [("Normal", 0, ("Normal", "Normal")), ("PauseReminders", 1, ("Pause reminders on weekends", "Pausar lembretes no fim de semana"))],
                ("Behavior:", "Comportamento:"))],
          consumer="PolicySettings.WeekendBehavior -> RebootEngine")

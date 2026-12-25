@@ -27,9 +27,10 @@ Why C# on the .NET Framework, and not Rust or a newer .NET, is explained in [ADR
 
 * The reminders arrive: in version 1.0 the first notification of a user was never sent.
 * A reminder comes to the front without taking the keyboard away from the app in use.
+* The time on the screen is the time of the restart, also after the last postponement.
 * A restart that was scheduled can be cancelled until it begins.
 * After the restart, Windows opens the apps again that support it.
-* If a countdown could not be seen, for example because the computer was asleep, it is shown again for at least five minutes.
+* If a countdown could not be seen, for example because the computer was asleep, it is shown again, normally for at least five minutes.
 * If a restart, a postponement or a schedule is not possible, the window says why.
 * If other software blocks the reminder program, Windows itself tells the user when the computer restarts.
 

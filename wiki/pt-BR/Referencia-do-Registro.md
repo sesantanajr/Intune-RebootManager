@@ -54,7 +54,7 @@ O serviço grava estes valores a cada avaliação. Com `ComplianceReporting` = 0
 | `UptimeHours` | REG_SZ | Horas desde a última reinicialização que conta, por exemplo `42.35` |
 | `LastValidBootUtc` | REG_SZ | Momento dessa reinicialização |
 | `LastValidBootKind` | REG_SZ | Como essa partida foi classificada, por exemplo `ColdBootAfterRestart` |
-| `DeadlineUtc` | REG_SZ | Prazo, ou vazio |
+| `DeadlineUtc` | REG_SZ | Momento da reinicialização automática, ou vazio |
 | `SnoozesUsed` | REG_DWORD | Adiamentos usados |
 | `SnoozesRemaining` | REG_SZ | Adiamentos restantes, ou `unlimited` |
 | `PendingUpdateRestart` | REG_DWORD | 1 quando o Windows aguarda uma reinicialização |

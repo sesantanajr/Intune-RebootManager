@@ -137,12 +137,19 @@ stateDiagram-v2
 
 ### Regras do prazo
 
-* O **prazo final** é o momento da reinicialização automática: último boot válido + `MaximumUptimeHours` (tempo do ciclo).
-* A **contagem final** (`FinalCountdownMinutes`) começa em *prazo - contagem* ou quando os adiamentos acabaram e o último terminou.
-* Pisos protegem quem acabou de conhecer o produto: o primeiro aviso antecede a reinicialização em pelo menos
-  `max(MinimumNoticeHours, FinalCountdownMinutes)`; depois da instalação ou da recuperação do estado vale `FirstInstallGraceHours`;
-  depois de retomar ou entrar na conta, `PostResumeGraceMinutes` / `PostLogonGraceMinutes` empurram a contagem (no máximo três
-  extensões por ciclo).
+* O **prazo final** é o momento da reinicialização automática e o único horário que o usuário vê. O prazo *absoluto* é o último boot
+  válido + `MaximumUptimeHours` (tempo do ciclo). Com o último adiamento, o prazo passa a ser o fim dele + a contagem final, se isso
+  for mais cedo.
+* A **contagem final** (`FinalCountdownMinutes`) termina no prazo. Sem ninguém conectado não há contagem, e a reinicialização vem no
+  prazo.
+* Pisos valem nos dois casos e protegem quem acabou de conhecer o produto: a reinicialização vem pelo menos
+  `max(MinimumNoticeHours, FinalCountdownMinutes)` depois do primeiro lembrete que realmente apareceu; depois da instalação ou da
+  recuperação do estado vale `FirstInstallGraceHours`, também através de boots; depois de retomar ou entrar na conta,
+  `PostResumeGraceMinutes` / `PostLogonGraceMinutes` adiam a reinicialização (no máximo três vezes por ciclo; uma retomada e o logon
+  logo depois dela são uma só).
+* Os lembretes de um ciclo recomeçam, com o aviso inteiro e todos os adiamentos, quando a política passa a reiniciar o dispositivo
+  sozinha, quando o tempo ligado volta a ficar abaixo do limite do aviso e depois de uma atualização do produto que se segue a
+  reinicializações que falharam.
 * Adiamentos nunca passam do prazo; o último é encurtado quando necessário. Nenhum adiamento é infinito.
 * Exceções (apresentação, tela cheia, reunião, RDP, bateria, aplicativo crítico, sessão bloqueada, Windows Installer ocupado, vários
   usuários) seguram a contagem dentro de um limite por ciclo (`MaximumExceptionMinutes`). Com `DeadlinePrecedence = DeadlineWins` o
@@ -150,9 +157,11 @@ stateDiagram-v2
 * O calendário de manutenção (janela, horário ativo, fim de semana) pode levar a reinicialização automática para o próximo horário
   permitido.
 * Uma contagem que ninguém pôde ver (o dispositivo dormia, ninguém estava conectado) é mostrada de novo por pelo menos cinco minutos.
+  Depois de uma hora de interrupções assim, um minuto precisa bastar, para que a reinicialização venha no fim.
 * Uma contagem em andamento termina quando a reinicialização não é mais devida, por exemplo porque a política agora dá mais tempo
   (evento 1502). Uma reinicialização agendada pelo usuário continua.
-* O usuário pode agendar a reinicialização para antes do prazo e cancelar o agendamento até ela começar.
+* O usuário pode agendar a reinicialização para um horário até o prazo e cancelar o agendamento até ela começar. Até a contagem não há
+  lembretes. O serviço cancela o agendamento quando o prazo passa a vir antes do horário escolhido.
 
 ## Execução da reinicialização
 
@@ -171,8 +180,11 @@ stateDiagram-v2
 
    Opções: `SHUTDOWN_INSTALL_UPDATES` com `CoordinateRestartRequests` ligado e atualizações pendentes; `SHUTDOWN_RESTARTAPPS` com
    `ReopenAppsAfterRestart` ligado e usuário conectado. O erro 1115 significa que o Windows já está desligando: isso é respeitado. O
-   erro 1190 significa que outro programa agendou um desligamento, e até lá o Windows recusa qualquer pedido: uma nova contagem vem
-   depois de `RestartRetryCooldownMinutes`, sem contar como tentativa. Cada chamada e a resposta ficam no log (eventos 1600 e 1602).
+   erro 1190 significa que alguém agendou outro desligamento. O Windows responde isso ao serviço, não ao único usuário conectado. Uma
+   nova contagem vem depois de `RestartRetryCooldownMinutes`, sem contar como tentativa. 24 horas depois da primeira recusa, e na hora
+   quando um usuário pediu a reinicialização, a chamada é repetida com `SHUTDOWN_GRACE_OVERRIDE` e toma o lugar daquele desligamento.
+   `InitiateSystemShutdownExW` não tem essa opção: com vários usuários e sem forçar aplicativos, essas recusas passam então a contar
+   como tentativas. Cada chamada e a resposta ficam no log (eventos 1600 e 1602).
 5. A reinicialização só é **confirmada** por um novo kernel. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa
    conta como falha; novas tentativas seguem `RestartRetryLimit` e `RestartRetryCooldownMinutes`. Tentativas que falharam são
    esquecidas quando a política muda o modo efetivo e depois de uma atualização do produto.
@@ -190,7 +202,8 @@ e o Windows Update nunca é desativado.
   usuário. Em auditoria, desativado ou com política inválida, nenhum agente roda.
 * Há um agente por sessão. Quando ele termina e ainda é necessário, o serviço o inicia de novo, no máximo a cada dois minutos.
 * Quando nenhum agente responde em uma sessão durante a contagem final, por exemplo porque outro software o bloqueia, o próprio Windows
-  avisa o usuário depois de um minuto a que horas o computador reinicia (`WTSSendMessage`, evento 2101).
+  avisa o usuário depois de um minuto a que horas o computador reinicia (`WTSSendMessage`, evento 2101). Quando o Windows não informa
+  as sessões, a mensagem vai para o console.
 
 ## IPC
 
@@ -238,6 +251,11 @@ sobrevive à atualização.
 
 * Um erro inesperado em uma avaliação é registrado (evento 1002) e a avaliação é repetida depois de uma pausa crescente. Depois de
   cinco seguidos o processo termina, e as configurações de recuperação do serviço o iniciam de novo (após 1, 1 e 5 minutos).
+* O Windows pode demorar para dizer se uma atualização aguarda reinicialização. A pergunta corre em segundo plano, uma avaliação espera
+  no máximo cinco segundos pela resposta e, até ela chegar, vale a anterior.
+* Um clique do usuário espera no máximo dez segundos pela sua vez. Depois disso a resposta é que o serviço está ocupado, e nada
+  acontece mais tarde.
+* Pausas e limites de tempo do serviço contam desde o início do Windows; um relógio corrigido não bloqueia nem repete nada.
 * O agente é iniciado de novo quando termina. Quando o serviço não responde, o agente espera cada vez mais e nunca desiste.
 * Uma janela ou notificação que deixou de ser verdade é retirada: quando a contagem começa, quando o lembrete foi respondido em
   outro lugar ou quando o agente inicia de novo.

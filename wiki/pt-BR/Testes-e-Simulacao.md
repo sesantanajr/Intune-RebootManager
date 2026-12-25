@@ -42,7 +42,8 @@ O GitHub os executa a cada alteração, e uma release publica exatamente o pacot
 
 | Testes | O que provam |
 |---|---|
-| Testes unitários (mais de 400) | As decisões: prazos, adiamentos, exceções, novas tentativas, proteção contra ciclos de reinicialização, política, estado, reconhecimento de reinicializações em logs de eventos reais, as mensagens entre serviço e agente, a janela |
+| Testes unitários (mais de 500) | As decisões: prazos, adiamentos, exceções, novas tentativas, proteção contra ciclos de reinicialização, política, estado, reconhecimento de reinicializações em logs de eventos reais, as mensagens entre serviço e agente, a janela |
+| Dias aleatórios | 400 computadores com políticas aleatórias vivem de 3 a 22 dias em um relógio virtual, com suspensão, quedas de energia, logons, cliques, atualizações, políticas novas, relógio errado e recusas do Windows. Depois de cada passo, a decisão é comparada com o que esta documentação promete, por exemplo aviso suficiente, contagem que dá para ver e nenhuma reinicialização antes do horário mostrado na tela |
 | ADMX e repositório | Os dois idiomas têm os mesmos textos, nomes e faixas estão certos, os valores da versão 1.0 mantêm o significado, toda política é usada pelo código, arquivos gerados e links estão em dia |
 | Scripts (Windows PowerShell 5.1) | Comportamento no PowerShell de 32 e de 64 bits, nenhum comando proibido, pacote alterado é recusado, PSScriptAnalyzer sem apontamentos |
 | Ponta a ponta | O produto real no Windows Server 2022 e 2025 (x64) e no Windows 11 (ARM64): instalação como o Intune faz, política, scripts do Intune, lembrete na sessão de um usuário, serviço encerrado à força e serviço travado, arquivos danificados, atualização, volta à versão anterior depois de um erro ou de uma interrupção, pacote assinado, atualização a partir da versão 1.0.0 real, remoção |

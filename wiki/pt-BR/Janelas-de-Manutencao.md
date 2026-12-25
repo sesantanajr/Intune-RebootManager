@@ -33,6 +33,8 @@ Os horários são **locais** e estão em 24 horas (`HH:mm`). O calendário usa o
 
 `WeekendBehavior = 1` (`PauseReminders`) não exibe lembretes no sábado e no domingo. Um prazo que vence no fim de semana é tratado na segunda-feira, salvo se o prazo prevalecer (veja abaixo). A contagem final já em andamento continua a ser exibida.
 
+Quando o limite do aviso é atingido no fim de semana, o primeiro lembrete vem na segunda-feira às 00:00, e o aviso mínimo conta a partir daí. Assim, um dispositivo cujo usuário não recebeu nenhum lembrete antes do fim de semana não é reiniciado nesse fim de semana, nem quando o prazo prevalece.
+
 ## Como o calendário interage com o prazo
 
 Quando a contagem termina (ou o prazo chega) fora de um horário permitido, a reinicialização **espera** o próximo horário permitido e o estado fica `DeferredByException`, com o motivo `MaintenanceWindow`, `ActiveHours` ou `Weekend`. O serviço procura o próximo horário permitido em passos de 5 minutos, até 8 dias à frente, e reavalia nesse momento.

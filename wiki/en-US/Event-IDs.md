@@ -24,7 +24,7 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | 1011 | BootNotAccepted | Warning or Information | A boot did not satisfy the policy and the cycle continues. Warning: a full shutdown while `AcceptFullShutdown` is off. Information: a Fast Startup boot while hybrid shutdown is not accepted. |
 | 1012 | ClockChanged | Warning | The calculated kernel boot time moved by more than the tolerance inside the same session (clock change). Deadlines use the monotonic clock and are not affected. |
 | 1013 | ResumeDetected | Information | The device was asleep, hibernated or in Fast Startup for more than the detection threshold; the text gives the minutes. The cycle continues and the resume grace may apply. |
-| 1014 | LogonGraceApplied | Information | A grace period after resume or sign-in was applied (minutes and extension number, maximum three). |
+| 1014 | LogonGraceApplied | Information | A resume or a sign-in put the restart off by its grace period (minutes and extension number, maximum three). |
 
 ## Policy (1100-1199)
 
@@ -33,13 +33,13 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | 1100 | PolicyLoaded | Information | The policy was loaded for the first time after service start (Policy log, file only). |
 | 1101 | PolicyInvalid | Error (also Warning for individual warnings in the Policy log) | The policy is invalid, or could not be read. The service keeps the last-known-good policy and allows no automatic restart. Each issue is written to the Policy log with its severity. |
 | 1102 | PolicyChanged | Information | A changed policy is in use now, after it had stayed the same for ten seconds (Policy log, file only). |
-| 1103 | ModeChanged | Information | The effective mode changed; the text names the new mode. |
+| 1103 | ModeChanged | Information | The effective mode changed; the text names the new mode. When the policy begins to restart the device after reminders without a restart, the text adds that the reminders start over with the minimum notice of the policy. |
 
 ## Notifications (1200-1299)
 
 | ID | Name | Level | Meaning |
 |---|---|---|---|
-| 1200 | WarningThresholdReached | Information | The warning phase began. In audit mode the text starts with `[Audit]` and says that no notification is shown. |
+| 1200 | WarningThresholdReached | Information | The warning phase began with the first reminder. In audit mode the text starts with `[Audit]` and says that no notification is shown. |
 | 1201 | NotificationShown | Information | A reminder was shown to a user through a channel (toast, dialog or tray). The text has the number and the stage of the reminder. |
 | 1202 | NotificationFailed | Warning | A channel failed to show the reminder. |
 | 1203 | NotificationClosed | Information | The user closed the reminder without a choice; the next reminder follows after the repeat interval and no snooze is consumed. |
@@ -51,9 +51,9 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 |---|---|---|---|
 | 1300 | SnoozeRequested | Information | A user asked to snooze (the text shows the requested duration or "default"). |
 | 1301 | SnoozeGranted | Information | The snooze was granted with its duration and the remaining count. |
-| 1302 | SnoozeRejected | Information | The snooze was rejected, with the reason (for example no snoozes left, already running, countdown active, not a permitted duration). |
+| 1302 | SnoozeRejected | Information | The snooze was rejected, with the reason (for example no snoozes left, already running, countdown active, a restart is scheduled, not a permitted duration). |
 | 1303 | RestartScheduledByUser | Information | A user scheduled a restart for a time. |
-| 1304 | ScheduleCancelled | Information | A user cancelled the scheduled restart; the normal reminders come back. |
+| 1304 | ScheduleCancelled | Information | The scheduled restart was cancelled, and the normal reminders come back: a user did it, or the deadline comes before the chosen time now, because the policy changed or a Windows update waits for a restart. |
 
 ## Exceptions (1400-1499)
 
@@ -67,11 +67,11 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | ID | Name | Level | Meaning |
 |---|---|---|---|
 | 1500 | DeadlineReached | Warning | The deadline was reached. In audit mode the text starts with `[Audit]` and says that the device would be restarted in enforcement mode. |
-| 1501 | CountdownStarted | Warning | The final countdown started (minutes; also for a restart scheduled by the user). |
+| 1501 | CountdownStarted | Warning or Information | Warning: the final countdown started (minutes; also for a restart scheduled by the user). Information: a countdown that nobody could see is shown again for some minutes. |
 | 1502 | CountdownCancelled | Information | The final countdown ended without a restart. The text gives the reason: the restart is not due any more, the policy no longer allows it, or a gate holds it. |
 | 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the request ID and the mode). Information: Windows accepted the request. The service also writes a file-only entry with every call and its answer, for example "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." If Windows accepts none of the calls, that entry has the ID 1602 and level Error. |
 | 1601 | RestartConfirmed | Information | A new kernel session confirmed the requested restart. |
-| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or there was no new boot within 10 minutes, 3 minutes when the user asked for it); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). Error 1190 means that another program has scheduled a shutdown: the service waits for it, and that does not count as an attempt. |
+| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or there was no new boot within 10 minutes, 3 minutes when the user asked for it); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). Error 1190 means that another program or user has scheduled a shutdown. The service waits up to 24 hours for it without counting an attempt; then the restart takes its place. |
 | 1603 | RebootLoopProtection | Error | Automatic restarts are blocked for 24 hours (too many restarts, or restarts shortly after boot). |
 | 1604 | RestartSkippedShutdownInProgress | Information | Windows was already shutting down; no additional restart was sent. |
 

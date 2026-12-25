@@ -27,9 +27,10 @@ O motivo de usar C# sobre o .NET Framework, e não Rust ou um .NET mais novo, es
 
 * Os lembretes chegam: na versão 1.0, a primeira notificação de um usuário nunca era enviada.
 * O lembrete aparece na frente sem tirar o teclado do aplicativo em uso.
+* O horário na tela é o da reinicialização, também depois do último adiamento.
 * Uma reinicialização agendada pode ser cancelada até começar.
 * Depois da reinicialização, o Windows reabre os aplicativos que permitem isso.
-* Se uma contagem não pôde ser vista, por exemplo porque o computador estava suspenso, ela aparece de novo por pelo menos cinco minutos.
+* Se uma contagem não pôde ser vista, por exemplo porque o computador estava suspenso, ela aparece de novo, normalmente por pelo menos cinco minutos.
 * Se uma reinicialização, um adiamento ou um agendamento não for possível, a janela diz por quê.
 * Se outro software bloquear o programa de lembretes, o próprio Windows diz a que horas o computador reinicia.
 

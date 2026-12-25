@@ -70,6 +70,9 @@ No. By default they can postpone five times, for 8 h, 4 h, 2 h, 1 h and 30 min, 
 **What does a normal cycle look like?**
 With the default values: first reminder after 120 hours, deadline after 168 hours, countdown of 15 minutes. Somebody who postpones every time reaches the countdown after about 135.5 hours ([How the restart cycle works](How-the-Restart-Cycle-Works)).
 
+**Why does the time in the reminder change?**
+The reminder shows the moment of the restart. The last postponement brings it closer, because the restart follows it. A sign-in, a wake-up shortly before it or a policy with more time puts it later ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
+
 **What if nobody is signed in at the deadline?**
 By default the computer restarts without a countdown. `NoUserBehavior = 1` waits for a user ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
 
@@ -87,6 +90,9 @@ Yes, with a maintenance window. By default the deadline is stronger than the win
 
 **Does it cancel restarts of Windows Update?**
 No. It never cancels a restart of Windows Update, Intune or Configuration Manager ([Windows Update integration](Windows-Update-Integration)).
+
+**Can somebody avoid the restart by scheduling a shutdown for next year?**
+Not for long. While another shutdown is scheduled, Windows can refuse the service (error 1190). The service waits up to 24 hours for that shutdown and then takes its place. Only a computer with several people signed in is an exception ([Known limitations](Known-Limitations)).
 
 **What happens when the policy is invalid?**
 The last valid policy stays in use for the display, `PolicyValid` is 0, and nothing restarts automatically until the policy is corrected ([Troubleshooting](Troubleshooting)).

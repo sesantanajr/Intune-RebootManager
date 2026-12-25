@@ -184,7 +184,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Maximum Uptime
 
-`MaximumUptime` - Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.
+`MaximumUptime` - Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When the user has used all snoozes, the countdown follows the last one, also before this limit. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -323,7 +323,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure First Installation Grace Period
 
-`FirstInstallationGracePeriod` - Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed.
+`FirstInstallationGracePeriod` - Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed. A restart of the device in the meantime does not end it.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -381,7 +381,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Restart Deadline
 
-`RestartDeadline` - Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice.
+`RestartDeadline` - Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -408,7 +408,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Final Countdown
 
-`FinalCountdown` - Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again for at least 5 minutes before the restart.
+`FinalCountdown` - Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again before the restart, normally for at least 5 minutes.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -491,7 +491,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Behavior When No User Is Logged On
 
-`NoUserLoggedOnBehavior` - What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.
+`NoUserLoggedOnBehavior` - What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts at the deadline without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -518,7 +518,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Overdue Device Behavior
 
-`OverdueDeviceBehavior` - Applies when the first reminder of a cycle comes after the deadline, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
+`OverdueDeviceBehavior` - Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -545,7 +545,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Post-Resume Grace Period
 
-`PostResumeGracePeriod` - Minimum time after the device resumes from sleep or hibernation before a countdown can end in a restart.
+`PostResumeGracePeriod` - Minimum time between a resume of the device from sleep or hibernation and an automatic restart. Together with Configure Post-Logon Grace Period it can put the restart off up to three times per cycle.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -572,7 +572,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Post-Logon Grace Period
 
-`PostLogonGracePeriod` - Minimum time after a user signs in before a countdown can end in a restart. The device is never restarted right after the first logon without warning.
+`PostLogonGracePeriod` - Minimum time between a logon and an automatic restart, so that the device is not restarted right after a logon without warning. Together with Configure Post-Resume Grace Period it can put the restart off up to three times per cycle.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -739,7 +739,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Maximum Snoozes
 
-`MaximumSnoozes` - Number of snoozes a cycle allows (ignored by DeadlineOnly). Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.
+`MaximumSnoozes` - Number of snoozes a cycle allows (ignored by DeadlineOnly). When the last one ends, the final countdown starts, also before the maximum uptime. Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -1952,7 +1952,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Allow User Scheduled Restart
 
-`AllowUserScheduledRestart` - Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. Scheduling does not consume a snooze and never moves the deadline.
+`AllowUserScheduledRestart` - Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. No reminders come before that countdown. Scheduling does not consume a snooze and never moves the deadline; if the deadline moves before the chosen time, the schedule is cancelled.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2006,7 +2006,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Weekend Behavior
 
-`WeekendBehavior` - Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). A final countdown is always shown.
+`WeekendBehavior` - Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). When the first reminder of a cycle is due on a weekend it comes on Monday, and the minimum notice begins then. A final countdown is always shown.
 
 | Value | Type | Default | Range |
 |---|---|---|---|

@@ -32,10 +32,10 @@ stateDiagram-v2
 
 | Fase | O que acontece | Configuração principal |
 |---|---|---|
-| 1. Boot válido | O serviço registra o último boot válido e abre um ciclo novo. Veja [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup). | `BootValidationMode`, `AcceptFullShutdown`, `AcceptHybridShutdown` |
+| 1. Boot válido | O serviço registra o último boot válido e abre um ciclo novo; o que resta da carência da primeira instalação continua. Veja [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup). | `BootValidationMode`, `AcceptFullShutdown`, `AcceptHybridShutdown` |
 | 2. Monitoramento | O serviço avalia o ciclo, sem mostrar nada ao usuário. | `EvaluationIntervalMinutes` (padrão 15) |
-| 3. Aviso | A partir do limite de aviso, o usuário recebe lembretes e pode adiar. | `WarningThresholdHours` (padrão 120) |
-| 4. Contagem final | Começa em *prazo menos contagem*, ou quando os adiamentos se esgotam. É sempre exibida na janela. | `MaximumUptimeHours` (168), `FinalCountdownMinutes` (15) |
+| 3. Aviso | A partir do limite de aviso, o usuário recebe lembretes e pode adiar. Com fins de semana sem lembretes, o primeiro vem na segunda-feira. | `WarningThresholdHours` (padrão 120) |
+| 4. Contagem final | Começa `FinalCountdownMinutes` antes do prazo: no tempo máximo ligado menos a contagem, ou antes disso, quando os adiamentos se esgotam e o último termina. É sempre exibida na janela. | `MaximumUptimeHours` (168), `FinalCountdownMinutes` (15) |
 | 5. Reinicialização | Só em modo de reinicialização automática, e só se a política ainda permitir. O serviço envia o pedido. | `ManagementMode`, `MandatoryRestart`, `AuditMode`, `RestartBehavior` |
 | 6. Confirmação | Um novo boot de kernel confirma. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa falha e o usuário é informado. | `RestartRetryLimit` (3), `RestartRetryCooldownMinutes` (30) |
 
@@ -51,7 +51,7 @@ O tempo do ciclo é medido com relógio monotônico: mudanças de relógio, fuso
 | `Snoozed` | Um adiamento está em curso. |
 | `DeferredByException` | A reinicialização automática está em espera por uma exceção, pelo calendário de manutenção, por proteção contra loop ou por falta de usuário (quando configurado para esperar). O motivo vai para o campo de deferimento. |
 | `FinalWarning` | A contagem final está em andamento. |
-| `RestartPending` | A reinicialização automática está suspensa (limite de tentativas ou intervalo após falha) ou não pôde ser criada (proteção contra loop). Lembretes críticos continuam. |
+| `RestartPending` | A reinicialização automática está suspensa (limite de tentativas ou intervalo após falha), não pôde ser criada (proteção contra loop) ou espera os últimos minutos até o prazo sem ninguém conectado. Lembretes críticos continuam. |
 | `RestartInitiated` | O pedido foi enviado; aguarda a confirmação por novo boot. |
 | `RestartCompleted` | Primeiro estado do ciclo aberto após uma reinicialização solicitada e confirmada. |
 | `PolicyError` | A política atual é inválida; vale a última política válida e não há reinicialização automática. |
@@ -84,7 +84,8 @@ Veja [Notificações](Notificacoes) e [Variáveis de mensagem](Variaveis-de-Mens
 ## O que nunca acontece
 
 * Um adiamento não move o prazo absoluto, e nenhum adiamento é infinito.
-* Uma contagem que ninguém pôde ver, porque o dispositivo dormia ou ninguém estava conectado, não termina em reinicialização: ela é mostrada de novo por pelo menos cinco minutos.
+* Uma contagem que ninguém pôde ver, porque o dispositivo dormia ou ninguém estava conectado, não termina em reinicialização: antes ela é mostrada de novo ([por quanto tempo](Prazos-e-Contagem-Final#quando-a-contagem-começa-e-termina)).
+* A reinicialização não vem antes do horário que o lembrete mostra. Esse horário só pode ficar mais próximo com o último adiamento, com uma política nova ou com uma atualização do Windows que aguarda reinicialização (`PendingRestartNotification = 1`), e o lembrete mostra o novo horário na hora.
 * Com política inválida, evidência de boot ilegível ou proteção contra loop ativa, nenhuma reinicialização automática é pedida.
 * Uma política gravada só pela metade não causa reinicialização: uma alteração passa a valer depois de ficar dez segundos sem mudar, e até lá vale a anterior.
 * Um erro inesperado não deixa o serviço parado: a avaliação é repetida depois de uma pausa crescente (evento 1002) e, depois de cinco falhas seguidas, o serviço termina para que o Windows o inicie de novo.
