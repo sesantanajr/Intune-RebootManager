@@ -58,9 +58,20 @@ public sealed record IpcResponse
 /// <summary>Everything a user agent needs to render notifications. Texts are raw policy texts; the agent renders variables as plain text.</summary>
 public sealed record StatusDto
 {
+    /// <summary>Version of the running service. Empty when a service of version 1.0 answers.</summary>
+    public string ServiceVersion { get; init; } = "";
+
+    /// <summary>When the service evaluated the device for the last time. Missing until the first evaluation, and from version 1.0.</summary>
+    public DateTime? LastEvaluationUtc { get; init; }
+
     public string State { get; init; } = "";
     public string Mode { get; init; } = "";
     public string Stage { get; init; } = "";
+
+    /// <summary>Compliant, WarningPeriod or Overdue: the uptime against the warning threshold and the maximum of the policy.</summary>
+    public string Compliance { get; init; } = "";
+
+    public bool PolicyValid { get; init; }
     public Guid CycleId { get; init; }
     public long NotificationSeq { get; init; }
 

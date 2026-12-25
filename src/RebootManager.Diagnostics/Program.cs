@@ -109,6 +109,10 @@ internal static class Program
             return 0;
         }
 
+        Console.WriteLine($"Service version:    {s.ServiceVersion}");
+        Console.WriteLine($"Last evaluation:    {Local(s.LastEvaluationUtc)}");
+        Console.WriteLine($"Policy:             {(s.PolicyValid ? "valid" : "INVALID (see validate-policy)")}");
+        Console.WriteLine($"Compliance:         {s.Compliance}");
         Console.WriteLine($"State:              {s.State}");
         Console.WriteLine($"Mode:               {s.Mode}");
         Console.WriteLine($"Automatic restart:  {AutomaticRestart(PolicyLoader.Load(new RegistryPolicySource()).Settings)}");

@@ -28,6 +28,7 @@ public sealed class WorkerTests
             var s = (await service.AskAsync(IpcCommand.GetStatus)).Status!;
 
             Assert.Equal("Warning", s.State);
+            Assert.Equal(typeof(RebootWorker).Assembly.GetName().Version!.ToString(3), s.ServiceVersion); // the installer waits for it
             Assert.True(s.NotifyThisSession);
             Assert.True(s.CanRestartNow);
             Assert.Equal(1, pc.AgentsStarted);
@@ -38,6 +39,27 @@ public sealed class WorkerTests
         var after = (await again.AskAsync(IpcCommand.GetStatus)).Status!;
         Assert.Equal("Snoozed", after.State);
         Assert.Equal(1, after.SnoozesUsed);
+    }
+
+    [Fact]
+    public async Task Status_carries_what_the_intune_scripts_report()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+        var first = (await service.AskAsync(IpcCommand.GetStatus)).Status!;
+        Assert.Equal("WarningPeriod", first.Compliance);
+        Assert.True(first.PolicyValid);
+        Assert.Equal(pc.UtcNow, first.LastEvaluationUtc);
+
+        pc.Policy["MaximumUptimeHours"] = 1; // out of range
+        pc.Pass(TimeSpan.FromHours(50));
+        Assert.Equal(first.LastEvaluationUtc, (await service.AskAsync(IpcCommand.GetStatus)).Status!.LastEvaluationUtc); // asking is not evaluating
+        await service.EvaluateAsync();
+
+        var later = (await service.AskAsync(IpcCommand.GetStatus)).Status!;
+        Assert.Equal("Overdue", later.Compliance);
+        Assert.False(later.PolicyValid);
+        Assert.Equal(pc.UtcNow, later.LastEvaluationUtc);
     }
 
     [Fact]
@@ -232,6 +254,14 @@ public sealed class WorkerTests
             _now += time;
             Uptime += time;
             _asleepMs += asleep ? (long)time.TotalMilliseconds : 0;
+        }
+
+        public override void EnsureDataFolders()
+        {
+            foreach (var dir in new[] { ProductPaths.StateDir, ProductPaths.CacheDir, ProductPaths.AssetsDir, ProductPaths.LogsDir, ProductPaths.DiagnosticsDir })
+            {
+                Directory.CreateDirectory(dir);
+            }
         }
 
         public override string? KernelSessionId(Action<string> log) => "kernel";

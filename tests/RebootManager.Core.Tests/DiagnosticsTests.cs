@@ -60,6 +60,18 @@ public sealed class DiagnosticsTests : IDisposable
         Assert.Equal("Monitoring", online.RootElement.GetProperty("State").GetString());
     }
 
+    [Fact]
+    public async Task Status_tells_which_version_is_running_and_when_it_evaluated()
+    {
+        var evaluated = new DateTime(2026, 3, 4, 5, 6, 0, DateTimeKind.Utc);
+        Tool.Send = _ => Task.FromResult(new IpcResponse { Ok = true, Status = new StatusDto { ServiceVersion = "2.3.4", LastEvaluationUtc = evaluated } });
+
+        Assert.Equal(0, await Tool.Main(["status"]));
+
+        Assert.Matches(@"Service version:\s+2\.3\.4", _text.ToString());
+        Assert.Matches($@"Last evaluation:\s+{evaluated.ToLocalTime():yyyy-MM-dd HH:mm}", _text.ToString());
+    }
+
     [Theory]
     [InlineData("statsu")]
     [InlineData("simulate --profile Nope")]

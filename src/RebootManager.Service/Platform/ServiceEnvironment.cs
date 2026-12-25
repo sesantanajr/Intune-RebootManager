@@ -1,5 +1,6 @@
 using System.Security.Principal;
 using RebootManager.Core.Engine;
+using RebootManager.Core.Platform;
 using RebootManager.Core.Policy;
 using RebootManager.IPC;
 using RebootManager.Shared;
@@ -26,6 +27,8 @@ internal class ServiceEnvironment
     public virtual long UnbiasedMs => SystemClock.UnbiasedMs;
 
     public virtual bool ShuttingDown => SystemClock.ShuttingDown;
+
+    public virtual void EnsureDataFolders() => DataFolders.Create(DataFolders.Plan(ProductPaths.DataRoot));
 
     public virtual string? KernelSessionId(Action<string> log) => KernelSession.Id(log);
 

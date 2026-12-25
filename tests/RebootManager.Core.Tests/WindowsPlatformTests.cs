@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32;
 using RebootManager.Core.Engine;
 using RebootManager.Service.Platform;
@@ -53,6 +55,45 @@ public sealed class WindowsPlatformTests
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\RebootManager.Tests", throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void Data_folders_that_were_deleted_come_back_closed_to_users()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "rm-data-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        try
+        {
+            // The same list as in production, plus an entry for the account that runs the test, which may not be elevated.
+            var me = WindowsIdentity.GetCurrent().User!;
+            var plan = DataFolders.Plan(Path.Combine(temp, "Vendor", "Product"));
+            DataFolders.Create(plan.Select(f => (f.Path, f.Sddl + $"(A;OICI;FA;;;{me})")));
+
+            Assert.Equal(["", "Assets", "Cache", "Diagnostics", "Logs", "State"], plan.Skip(1).Select(f => f.Path.Substring(plan[1].Path.Length).TrimStart('\\')).OrderBy(x => x));
+            foreach (var (path, _) in plan)
+            {
+                var rules = Directory.GetAccessControl(path).GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Where(r => !r.IdentityReference.Equals(me)).ToList();
+                var name = Path.GetFileName(path);
+
+                foreach (var admin in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
+                {
+                    Assert.Contains(rules, r => r.IdentityReference.Equals(new SecurityIdentifier(admin, null)) && r.FileSystemRights == FileSystemRights.FullControl);
+                }
+
+                var users = rules.Where(r => r.IdentityReference.Equals(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null))).ToList();
+                Assert.Equal(name is not ("State" or "Logs" or "Diagnostics"), users.Count > 0);
+                Assert.All(users, r => Assert.Equal(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize, r.FileSystemRights));
+                Assert.Equal(rules.Count - users.Count, rules.Count(r => r.FileSystemRights == FileSystemRights.FullControl)); // nobody else
+            }
+
+            File.WriteAllText(Path.Combine(plan[1].Path, "State", "state.json"), "kept");
+            DataFolders.Create(plan); // folders that exist are not touched
+            Assert.Equal("kept", File.ReadAllText(Path.Combine(plan[1].Path, "State", "state.json")));
+        }
+        finally
+        {
+            Directory.Delete(temp, true);
         }
     }
 

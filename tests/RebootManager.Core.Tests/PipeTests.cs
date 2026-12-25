@@ -46,7 +46,7 @@ public sealed class PipeTests
     [Fact]
     public async Task Client_that_never_writes_is_disconnected_and_the_server_keeps_answering()
     {
-        await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true }, ioTimeout: TimeSpan.FromMilliseconds(300));
+        await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true }, ioTimeout: TimeSpan.FromSeconds(2)); // also has to be enough for the real request below
         using var silent = host.Connect();
 
         var closed = await ReadsEndOfStreamAsync(silent);

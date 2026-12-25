@@ -26,6 +26,9 @@ internal sealed class RebootWorker : IDisposable
     private static readonly TimeSpan AgentRelaunchDelay = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan BootSettleTime = TimeSpan.FromMinutes(5);
 
+    /// <summary>One object, because the pipe reads it while the next evaluation replaces it.</summary>
+    private sealed record Evaluation(EngineDecision Decision, DateTime Utc);
+
     /// <summary>Evaluations that may fail in a row before the process ends and the service control manager starts a new one.</summary>
     private const int MaxConsecutiveFailures = 5;
     private static readonly JsonSerializerOptions DiagnosticJson = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
@@ -54,7 +57,7 @@ internal sealed class RebootWorker : IDisposable
     private int _brandingFailures;
     private UiPolicyDto _ui = new();
     private (string? Logo, string? Banner, string? Icon) _brandingFiles;
-    private EngineDecision? _last;
+    private Evaluation? _last;
     private string _lastStatusKey = "";
     private long _statusVersion;
     private TaskCompletionSource<bool> _changed = NewSignal();
@@ -71,7 +74,7 @@ internal sealed class RebootWorker : IDisposable
     public RebootWorker(ServiceEnvironment? environment = null)
     {
         _env = environment ?? new ServiceEnvironment();
-        Directory.CreateDirectory(ProductPaths.LogsDir);
+        _env.EnsureDataFolders();
         _log = new CmTraceLog(ProductPaths.LogsDir, ProductPaths.LogFiles.Service, "RebootManager.Service");
         _uiLog = new CmTraceLog(ProductPaths.LogsDir, ProductPaths.LogFiles.UI, "RebootManager.UI");
         _policyLog = new CmTraceLog(ProductPaths.LogsDir, ProductPaths.LogFiles.Policy, "RebootManager.Policy");
@@ -227,11 +230,6 @@ internal sealed class RebootWorker : IDisposable
 
     private void Initialize()
     {
-        foreach (var dir in new[] { ProductPaths.StateDir, ProductPaths.CacheDir, ProductPaths.DiagnosticsDir })
-        {
-            Directory.CreateDirectory(dir);
-        }
-
         _store = new StateStore(ProductPaths.StateDir);
         var load = _store.Load();
         _engine = new RebootEngine(load.State ?? new DeviceState());
@@ -301,7 +299,7 @@ internal sealed class RebootWorker : IDisposable
         }
 
         SaveState();
-        _last = d;
+        _last = new Evaluation(d, ctx.UtcNow);
         PublishStatus(d);
         var key = string.Join("|", d.State, d.Mode, d.Stage, d.CycleId, d.NotificationSeq, d.DeadlineUtc, d.SnoozesUsed, d.SnoozeUntilUtc,
             d.CountdownEndsUtc, d.ScheduledRestartUtc, d.CanSnooze, d.CanSchedule, d.CanCancelSchedule, d.CanRestartNow, d.DeferralReason, d.PendingUpdateRestart,
@@ -772,20 +770,25 @@ internal sealed class RebootWorker : IDisposable
 
     private StatusDto StatusFor(ClientIdentity who)
     {
-        var d = _last;
+        var last = _last;
         var version = Interlocked.Read(ref _statusVersion);
-        if (d is null)
+        if (last is null)
         {
-            return new StatusDto { State = "Starting", StatusVersion = version, NowUtc = _env.UtcNow, AgentShouldExit = false, Ui = _ui };
+            return new StatusDto { ServiceVersion = ProductVersion, State = "Starting", StatusVersion = version, NowUtc = _env.UtcNow, AgentShouldExit = false, Ui = _ui };
         }
 
+        var d = last.Decision;
         var eligible = SessionEligible(who.SessionId);
         var needed = AgentNeeded(d);
         return new StatusDto
         {
+            ServiceVersion = ProductVersion,
+            LastEvaluationUtc = last.Utc,
             State = d.State.ToString(),
             Mode = d.Mode.ToString(),
             Stage = d.Stage.ToString(),
+            Compliance = d.Compliance.ToString(),
+            PolicyValid = _policyValid,
             CycleId = d.CycleId,
             NotificationSeq = d.NotificationSeq,
             StatusVersion = version,
