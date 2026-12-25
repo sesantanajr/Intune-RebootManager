@@ -67,8 +67,10 @@ on disposable machines: first the calls to Windows alone
 [unsaved work](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51698015198),
 [two people](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51702118357),
 [without the reminder program](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51726573426),
-[last, with all situations](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51760531692)). GitHub shows these runs as
-cancelled or failed, because a machine that restarts never reports back. The proof is what each machine had sent before.
+[with another shutdown scheduled](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51760531692),
+[once more with the program that is published](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51770231753)). GitHub
+shows these runs as cancelled or failed, because a machine that restarts never reports back. The proof is what each machine had sent before:
+[records of the last run](docs/REAL-RESTARTS.md).
 
 | Situation | Systems | What happened |
 |---|---|---|
@@ -79,21 +81,6 @@ cancelled or failed, because a machine that restarts never reports back. The pro
 | Deadline, two people signed in | Windows Server 2022, Windows Server 2025 | Both saw the notification and the countdown. The first call was refused with 1191, the second one was accepted |
 | Deadline, the reminder program is missing | Windows Server 2025, Windows 11 for ARM64 | After one minute Windows itself showed the time of the restart (event 2101). Accepted at that time |
 | Deadline, another program has scheduled a shutdown in a year, `RestartBehavior` 2 | Windows Server 2025, Windows 11 for ARM64 | Refused with 1190, not counted as an attempt, new countdown. After the 24 hours of waiting, which the test had moved forward, the restart took the place of that shutdown: accepted |
-
-The log of a computer with two people signed in, with its name removed:
-
-```text
-[1201] Notification 2 (Critical) shown to <computer>\runneradmin via toast. (02:12:15.907)
-[1201] Notification 2 (Critical) shown to <computer>\rm-second via toast. (02:12:15.941)
-[1500] Deadline reached at 23.9 h of uptime (mode MandatoryRestart). (02:12:17.098)
-[1501] Final countdown started (5 min). (02:12:17.099)
-[1201] Notification 3 (FinalCountdown) shown to <computer>\runneradmin via dialog. (02:12:18.794)
-[1201] Notification 3 (FinalCountdown) shown to <computer>\rm-second via dialog. (02:12:18.847)
-[1600] Restart requested: Maximum uptime deadline. … force applications: False; install updates: False; attempt 1. (02:17:21.998)
-[1600] Restart … sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: error 1191;
-       InitiateSystemShutdown as service: accepted. (02:17:22.051)
-[1600] Restart … accepted by Windows. (02:17:22.114)
-```
 
 The tests in real sessions also found two more defects, both corrected and tried again: the first notification of a user was never sent, and
 the reminder program was started again in sessions that Windows was closing.
