@@ -10,10 +10,10 @@ the computer at the deadline after a visible countdown. Managed by Microsoft Int
 
 | File | What it is |
 |---|---|
-| `Intune-RebootManager-2.0.0.intunewin` | The app for Intune (Win32), for x64 and ARM64 |
-| `Intune-RebootManager-2.0.0-Intune-files.zip` | ADMX/ADML templates, detection script, custom compliance, remediations |
-| `Intune-RebootManager-2.0.0-Package.zip` | The same app as plain files: Configuration Manager, Group Policy, manual setup |
-| `SHA256SUMS.txt` | Checksums |
+| [Intune-RebootManager-2.0.0.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0.intunewin) | The app for Intune (Win32), for x64 and ARM64 |
+| [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip) | ADMX/ADML templates, detection script, custom compliance, remediations |
+| [Intune-RebootManager-2.0.0-Package.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Package.zip) | The same app as plain files: Configuration Manager, Group Policy, manual setup |
+| [SHA256SUMS.txt](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/SHA256SUMS.txt) | Checksums |
 
 For Intune you need the first two. **[Deployment guide, step by step](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/en-US/DEPLOYMENT-GUIDE.md)**
 
