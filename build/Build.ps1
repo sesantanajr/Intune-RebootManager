@@ -34,9 +34,22 @@ function Invoke-Dotnet([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw ('dotnet {0} failed with exit code {1}.' -f $Arguments[0], $LASTEXITCODE) }
 }
 
+# Shown on the page of a GitHub run, also to people who are not signed in.
+function Write-TestSummary([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return } # the tests did not even start
+    $run = ([xml](Get-Content -LiteralPath $Path -Raw -Encoding UTF8)).TestRun
+    foreach ($test in @($run.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' })) {
+        $message = $test.Output.ErrorInfo.Message -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+        Write-Host ('::error title={0}::{1}' -f ($test.testName -replace '[:,]', ' '), $message)
+    }
+    Write-Host ('::notice title=Unit tests::{0} passed, {1} failed' -f $run.ResultSummary.Counters.passed, $run.ResultSummary.Counters.failed)
+}
+
 try {
     if (-not $SkipTests) {
-        Invoke-Dotnet @('test', (Join-Path $repo 'tests\RebootManager.Core.Tests'), '-c', 'Release', '--logger', 'trx;LogFileName=unit-tests.trx', '--results-directory', (Join-Path $OutputRoot 'test-results'))
+        $results = Join-Path $OutputRoot 'test-results'
+        try { Invoke-Dotnet @('test', (Join-Path $repo 'tests\RebootManager.Core.Tests'), '-c', 'Release', '--logger', 'trx;LogFileName=unit-tests.trx', '--results-directory', $results) }
+        finally { if ($env:GITHUB_ACTIONS -eq 'true') { Write-TestSummary (Join-Path $results 'unit-tests.trx') } }
     }
     $bin = Join-Path $OutputRoot 'bin'
     if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force }

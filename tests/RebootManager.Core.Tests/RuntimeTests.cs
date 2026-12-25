@@ -6,7 +6,7 @@ using RebootManager.UI;
 
 namespace RebootManager.Core.Tests;
 
-/// <summary>Tests that measure the whole process: they run alone, after the others.</summary>
+/// <summary>Tests that measure or need the whole process: they run alone, after the others.</summary>
 [CollectionDefinition(nameof(SerialTests), DisableParallelization = true)]
 public sealed class SerialTests;
 

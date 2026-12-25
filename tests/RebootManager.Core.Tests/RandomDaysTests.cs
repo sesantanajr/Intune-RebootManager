@@ -5,7 +5,8 @@ using RebootManager.Core.State;
 namespace RebootManager.Core.Tests;
 
 /// <summary>Computers with random policies, users and accidents. Whatever happens, the promises of the product hold. The random numbers
-/// come from fixed seeds, so a failure can be repeated.</summary>
+/// come from fixed seeds, so a failure can be repeated. They keep every processor busy, which would hold up tests that measure time.</summary>
+[Collection(nameof(SerialTests))]
 public sealed class RandomDaysTests
 {
     private static readonly int Computers = int.Parse(Environment.GetEnvironmentVariable("RM_RANDOM_COMPUTERS") ?? "400");
@@ -478,6 +479,11 @@ internal sealed class RandomDays
     private void Pass(long ms, bool asleep = false)
     {
         _m.Advance(TimeSpan.FromMilliseconds(ms), asleep);
+        if (asleep && _snoozeEnds > _total && _m.Policy.UptimeCalculation == UptimeCalculation.ExcludeSleep)
+        {
+            _snoozeEnds += ms; // a postponement is counted like the uptime
+        }
+
         _total += ms;
         _uptimeTotal += ms;
         if (!asleep)
