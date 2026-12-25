@@ -180,6 +180,14 @@ class RepositoryTests(unittest.TestCase):
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "generate.py"), "--check"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_wiki_lists_every_policy_in_both_languages(self) -> None:
+        for i, page in enumerate(("wiki/en-US/Policy-Reference.md", "wiki/pt-BR/Referencia-de-Politicas.md")):
+            text = (ROOT / page).read_text(encoding="utf-8")
+            missing = [p["title"][i] for p in C.POLICIES if "| %s |" % p["title"][i] not in text] + [v for v in VALUE_NAMES if "| `%s` |" % v not in text]
+            self.assertEqual(missing, [], page)
+            for number in (len(C.POLICIES), len(VALUE_NAMES)):
+                self.assertIn("**%d" % number, text, page)
+
     def test_every_registry_value_is_consumed_by_code(self) -> None:
         rows = list(csv.DictReader((ROOT / "docs" / "TRACEABILITY.csv").open(encoding="utf-8")))
         self.assertEqual(len(rows), len(VALUE_NAMES))

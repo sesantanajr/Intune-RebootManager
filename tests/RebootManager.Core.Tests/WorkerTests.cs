@@ -112,6 +112,23 @@ public sealed class WorkerTests
     }
 
     [Fact]
+    public async Task Agent_that_windows_ended_for_the_restart_is_not_started_again()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+        Assert.True((await service.AskAsync(IpcCommand.RestartNow)).Ok);
+
+        pc.AgentRunning = false;
+        pc.Pass(TimeSpan.FromMinutes(2.5)); // longer than the pause between two starts of the agent
+        await service.SettleAsync();
+        Assert.Equal(1, pc.AgentsStarted);
+
+        pc.Pass(TimeSpan.FromMinutes(5)); // the restart did not take place, so the user needs the reminder again
+        await service.SettleAsync();
+        Assert.Equal(2, pc.AgentsStarted);
+    }
+
+    [Fact]
     public async Task Restart_scheduled_by_the_user_can_be_cancelled()
     {
         using var pc = new Computer(uptimeHours: 130);
@@ -238,6 +255,7 @@ public sealed class WorkerTests
         public List<EngineEvent> Events { get; } = [];
         public List<string> ToastNames { get; } = [];
         public int AgentsStarted { get; private set; }
+        public bool AgentRunning { get; set; }
         public int BootReads { get; private set; }
         public int FailuresLeft { get; set; }
 
@@ -286,8 +304,13 @@ public sealed class WorkerTests
         public override (bool OnBattery, int? Percent) Power() => (false, null);
         public override PendingRestartInfo PendingRestart(Action<string> log) => PendingRestartInfo.None;
         public override bool WindowsInstallerBusy() => false;
-        public override bool IsAgentRunning(int sessionId, string path) => AgentsStarted > 0;
-        public override int LaunchAgent(int sessionId, string path) => ++AgentsStarted;
+        public override bool IsAgentRunning(int sessionId, string path) => AgentRunning;
+
+        public override int LaunchAgent(int sessionId, string path)
+        {
+            AgentRunning = true;
+            return ++AgentsStarted;
+        }
 
         public override RestartOutcome Restart(RestartRequest request, string message, int? sessionId)
         {
@@ -357,6 +380,13 @@ public sealed class WorkerTests
             }
 
             Assert.True(_worker.Evaluations > before || Run.IsCompleted);
+        }
+
+        /// <summary>Two passes, because the first one may have begun before the test changed the computer.</summary>
+        public async Task SettleAsync()
+        {
+            await EvaluateAsync();
+            await EvaluateAsync();
         }
 
         public Task<IpcResponse> AskAsync(IpcCommand command) => SendAsync(new IpcRequest { Command = command });

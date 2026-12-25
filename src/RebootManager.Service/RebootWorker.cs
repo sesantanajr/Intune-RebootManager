@@ -636,7 +636,8 @@ internal sealed class RebootWorker : IDisposable
 
     private void EnsureAgents(EngineDecision d)
     {
-        if (!AgentNeeded(d) || _systemShuttingDown)
+        // Once Windows has accepted a restart it ends the agents; a new one would be a program started in a session that is closing.
+        if (!AgentNeeded(d) || _systemShuttingDown || d.State == EngineState.RestartInitiated)
         {
             return;
         }
