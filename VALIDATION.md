@@ -25,7 +25,7 @@ In short:
 | Area | Check | Environment | Status |
 |---|---|---|---|
 | Build | All projects, warnings are errors; one package for x64 and ARM64; the same files are tested and published | CI | PASSED |
-| Rules | 596 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
+| Rules | 597 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
 | Rules | 400 simulated computers with random policies, users and accidents live through 3 to 22 days each. Every step is compared with what the documentation promises | CI, developer PC; more than 100,000 computers on the developer PC before the release | PASSED |
 | Policies | ADMX and ADML: structure, equal in both languages, value names and types of version 1.0 unchanged, limits of Intune, every value is used by the code | CI | PASSED |
 | Policies | Import of the new ADMX in Intune, next to the old one | – | NOT TESTED. The ADMX of version 1.0.0, with the same structure, was imported and used in a profile ([pictures 01 to 11](docs/images/intune)) |
@@ -68,7 +68,7 @@ on disposable machines: first the calls to Windows alone
 [two people](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51702118357),
 [without the reminder program](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51726573426),
 [with another shutdown scheduled](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51760531692),
-[once more with the program that is published](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51770231753)). GitHub
+[once more with the program that is published](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51797281603)). GitHub
 shows these runs as cancelled or failed, because a machine that restarts never reports back. The proof is what each machine had sent before:
 [records of the last run](docs/REAL-RESTARTS.md).
 

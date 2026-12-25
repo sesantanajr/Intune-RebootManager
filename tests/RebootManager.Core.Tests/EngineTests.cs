@@ -575,6 +575,30 @@ public class EngineTests
     }
 
     [Fact]
+    public void Night_between_two_meetings_does_not_use_up_the_budget_of_the_exceptions()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with
+        {
+            DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst,
+            MaximumExceptionMinutes = 30,
+        }), TimeSpan.FromHours(167.75));
+        m.Signals = new ExceptionSignals { MeetingLikely = true };
+        for (var minutes = 0; minutes < 15; minutes += 5)
+        {
+            Assert.Equal("Exception:Meeting", m.Eval().DeferralReason);
+            m.Advance(TimeSpan.FromMinutes(5));
+        }
+
+        m.Advance(TimeSpan.FromHours(10), asleep: true);
+        Assert.Equal(EngineState.Warning, m.Eval().State); // the time after a resume
+
+        Assert.Equal("Exception:Meeting", m.RunUntil(x => x.DeferralReason is not null, H).DeferralReason);
+        var back = m.Now;
+        m.RunUntil(x => x.State == EngineState.FinalWarning, H);
+        Assert.Equal(TimeSpan.FromMinutes(20), m.Now - back);
+    }
+
+    [Fact]
     public void Deadline_wins_over_exceptions_at_the_absolute_deadline()
     {
         var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(167.5));
