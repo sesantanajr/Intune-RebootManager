@@ -155,6 +155,33 @@ public sealed class AgentTests
         Assert.False(AgentController.WindowReplacesToast(ui, ToastOutcome.Shown));
     }
 
+    [Theory]
+    [InlineData("nothing happened", false)]
+    [InlineData("time went by", false)]
+    [InlineData("the reminder is repeated", false)]
+    [InlineData("postponed", true)]
+    [InlineData("scheduled", true)]
+    [InlineData("the final countdown started", true)]
+    [InlineData("restarted", true)]
+    [InlineData("reminders were turned off", true)]
+    public void Toast_does_not_stay_on_the_screen_when_it_is_no_longer_true(string change, bool outdated)
+    {
+        // Seen on a real desktop: "Postpone 8 hours" next to a window that counted the last four minutes.
+        var shown = PreviewMode.SampleStatus(Stage.Warning, DateTime.UtcNow) with { NotifyThisSession = true, SnoozeUntilUtc = null, ScheduledRestartUtc = null };
+        var now = change switch
+        {
+            "time went by" => shown with { UptimeMs = shown.UptimeMs + 3_600_000, StatusVersion = shown.StatusVersion + 60, NowUtc = shown.NowUtc.AddHours(1), Stage = "Critical" },
+            "the reminder is repeated" => shown with { NotificationSeq = shown.NotificationSeq + 1 },
+            "postponed" => shown with { SnoozesUsed = shown.SnoozesUsed + 1, SnoozeUntilUtc = shown.NowUtc.AddHours(8) },
+            "scheduled" => shown with { ScheduledRestartUtc = shown.NowUtc.AddHours(1) },
+            "the final countdown started" => shown with { Stage = "FinalCountdown", CountdownEndsUtc = shown.NowUtc.AddMinutes(5) },
+            "restarted" => shown with { CycleId = Guid.NewGuid(), Stage = "None" },
+            "reminders were turned off" => shown with { NotifyThisSession = false },
+            _ => shown with { },
+        };
+        Assert.Equal(outdated, AgentController.ToastIsOutdated(shown, now));
+    }
+
     [Fact]
     public void Windows_accepts_the_toast()
     {

@@ -128,15 +128,23 @@ internal sealed class ToastService(Action<string, string> log, string appId = Pr
         return true;
     }
 
+    /// <summary>Removes the toasts of this app from the screen and from the notification center.</summary>
     public void ClearAll()
     {
         try
         {
-            _current = null;
+            if (_current is { } toast)
+            {
+                _current = null;
+                _notifier?.Hide(toast);
+            }
+
             ToastNotificationManager.History.Clear(appId);
         }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or ArgumentException)
+        catch (Exception ex)
         {
+            // Nothing depends on it. Windows answers "element not found" while the user has never received a toast of this app.
+            log("Verbose", $"Toasts could not be removed: {ex.GetType().Name} {ex.Message}");
         }
     }
 

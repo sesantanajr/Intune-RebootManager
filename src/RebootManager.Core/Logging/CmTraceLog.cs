@@ -8,7 +8,12 @@ namespace RebootManager.Core.Logging;
 /// rotation (the previous file becomes .lo_, as in IME) and age-based retention of rotated files.</summary>
 public sealed class CmTraceLog
 {
+    /// <summary>Lines kept in memory while another program blocks the file; then the oldest ones are given up.</summary>
+    internal const int MaxWaitingLines = 1000;
+
     private readonly object _gate = new();
+    private readonly Queue<string> _waiting = new();
+    private Timer? _retry;
     private readonly Func<DateTime> _clock;
 
     public CmTraceLog(string directory, string fileName, string component, Func<DateTime>? utcClock = null)
@@ -65,19 +70,46 @@ public sealed class CmTraceLog
             $"<![LOG[{text}]LOG]!><time=\"{local:HH:mm:ss.fff}{(bias >= 0 ? "+" : "-")}{Math.Abs(bias):000}\" date=\"{local:MM-dd-yyyy}\" component=\"{Component}\" context=\"\" type=\"{type}\" thread=\"{Environment.CurrentManagedThreadId}\" file=\"\">\r\n");
         lock (_gate)
         {
-            try
+            _waiting.Enqueue(line);
+            if (_waiting.Count > MaxWaitingLines)
             {
-                System.IO.Directory.CreateDirectory(Directory);
-                RotateIfNeeded(line.Length);
-                File.AppendAllText(FilePath, line, Encoding.UTF8);
+                _waiting.Dequeue();
             }
-            catch (IOException)
+
+            WriteWaitingLines();
+        }
+    }
+
+    /// <summary>Logging must never break the service. While another program has the file open for itself, the lines wait.</summary>
+    private void WriteWaitingLines()
+    {
+        if (_waiting.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = string.Concat(_waiting);
+            System.IO.Directory.CreateDirectory(Directory);
+            RotateIfNeeded(text.Length);
+            using (var writer = new StreamWriter(new FileStream(FilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8))
             {
-                // Logging must never break the service.
+                writer.Write(text);
             }
-            catch (UnauthorizedAccessException)
+
+            _waiting.Clear();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _retry ??= new Timer(_ =>
             {
-            }
+                lock (_gate)
+                {
+                    WriteWaitingLines();
+                }
+            });
+            _retry.Change(TimeSpan.FromSeconds(1), Timeout.InfiniteTimeSpan);
         }
     }
 

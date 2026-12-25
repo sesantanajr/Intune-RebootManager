@@ -23,6 +23,7 @@ internal sealed class AgentController : IReminderActions, IDisposable
     private readonly DispatcherTimer _signals = new() { Interval = TimeSpan.FromSeconds(60) };
     private readonly DispatcherTimer _restore = new() { Interval = TimeSpan.FromMinutes(1) };
     private StatusDto? _status;
+    private StatusDto? _toastFor; // what the toast on the screen says
     private TimeSpan _skew;
     private ReminderWindow? _window;
     private long _lastNotifiedSeq = -1;
@@ -105,7 +106,12 @@ internal sealed class AgentController : IReminderActions, IDisposable
 
         if (first)
         {
+            _toasts.ClearAll(); // Of an agent that was ended: nobody answers its buttons anymore.
             _ = SendSignalsAsync(force: true);
+        }
+        else if (_toastFor is { } shown && ToastIsOutdated(shown, s))
+        {
+            WithdrawToast();
         }
 
         var stage = Stage(s);
@@ -165,6 +171,7 @@ internal sealed class AgentController : IReminderActions, IDisposable
         {
             var outcome = _toasts.Show(text, stage, ui.LogoFile, ui.NotificationSound, ui.NotificationPriority, s.CanSnooze, ui.PreventDuplicateNotifications, _language);
             toastShown = outcome == ToastOutcome.Shown;
+            _toastFor = toastShown ? s : null;
             ReportNotification(toastShown ? "Shown" : "Failed", "toast");
             wantDialog |= WindowReplacesToast(ui, outcome);
         }
@@ -189,6 +196,19 @@ internal sealed class AgentController : IReminderActions, IDisposable
             Log("Warning", "No notification channel is available (toast and dialog disabled or failed). The reminder is in the notification area icon only.");
             ReportNotification("Failed", "tray");
         }
+    }
+
+    /// <summary>Whether something happened that makes a toast wrong: somebody answered the reminder in another way, the final
+    /// countdown runs, or there is nothing to remind of anymore.</summary>
+    internal static bool ToastIsOutdated(StatusDto shown, StatusDto now) =>
+        !now.NotifyThisSession || now.CycleId != shown.CycleId || now.SnoozesUsed != shown.SnoozesUsed || now.SnoozeUntilUtc != shown.SnoozeUntilUtc ||
+        now.ScheduledRestartUtc != shown.ScheduledRestartUtc ||
+        (Stage(now) == Core.Engine.Stage.FinalCountdown && Stage(shown) != Core.Engine.Stage.FinalCountdown);
+
+    private void WithdrawToast()
+    {
+        _toastFor = null;
+        _toasts.ClearAll();
     }
 
     /// <summary>Whether the policy lets the window take over from a toast that was not shown.</summary>
@@ -221,6 +241,11 @@ internal sealed class AgentController : IReminderActions, IDisposable
         {
             _window = new ReminderWindow(this, preview: false);
             _window.Closed += (_, _) => _window = null;
+        }
+
+        if (userOpened && _toastFor is not null)
+        {
+            WithdrawToast(); // The window that the user opened says the same.
         }
 
         _window.Update(s, _skew, _language, startIgnoredTimer: !userOpened);
