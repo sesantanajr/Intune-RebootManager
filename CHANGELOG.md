@@ -124,7 +124,7 @@ Installer and scripts
 * Custom compliance reported devices as not compliant right after every start and during updates, and trusted an old status when the
   service was stopped. The health detection raised false alarms after sleep, with long evaluation intervals and with
   `ComplianceReporting` = 0, and its remediation did not help when the service was running but did not answer.
-* `Get-Configuration.ps1` showed nothing when it was started with `-File`.
+* `Get-Configuration.ps1` showed nothing when it was started with `-File`, and `Get-Help` did not show the help of the scripts.
 * Diagnostics tool: a mistyped command counted as success, `status --json` was not JSON when the service did not answer, and
   `preview --stage` accepted wrong names.
 * Log lines were lost while another program had the log open. The anonymized diagnostics package could keep a name that has the same

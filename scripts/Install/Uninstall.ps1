@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Removes Jornada 365 Reboot Manager (uninstall command of the Intune Win32 app).

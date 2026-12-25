@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Runs the tests of the scripts, of the package and of the installed product in Windows PowerShell 5.1, the version that Intune uses.

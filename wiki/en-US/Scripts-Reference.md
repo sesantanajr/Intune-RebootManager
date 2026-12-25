@@ -12,6 +12,8 @@ The product ships Windows PowerShell scripts for installation, support, Intune R
 | Installed: `C:\Program Files\Jornada365\RebootManager\Scripts` | `Uninstall.ps1`, `Repair.ps1`, the support tools, their two modules and `manifest.json` |
 | `Intune-files.zip` of a release | `Win32-app\Detect.ps1`, `Remediations\` (four scripts), `Compliance\` (script and rules), `ADMX\` |
 
+Every script brings its own help, for example `Get-Help .\Install.ps1 -Full`.
+
 All scripts work with Windows PowerShell 5.1. When Intune starts them in 32-bit PowerShell they either start themselves again in the 64-bit one or read the 64-bit registry view, so the setting "Run script as 32-bit process" makes no difference. Where App Control or AppLocker restricts PowerShell, the scripts for detection, health, uptime and compliance work without a signature. The installation and support scripts, and with them the repair by the health remediation, stop with a message and change nothing.
 
 ## Installation scripts

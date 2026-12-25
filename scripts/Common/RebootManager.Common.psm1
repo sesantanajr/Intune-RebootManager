@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Shared functions of the Jornada 365 Reboot Manager scripts: locations, log, status and anonymization.

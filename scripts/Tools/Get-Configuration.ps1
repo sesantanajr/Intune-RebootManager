@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Lists the Reboot Manager policy values configured on this computer or, with -Effective, the values that apply.

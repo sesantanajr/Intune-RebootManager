@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Tests and compiles Jornada 365 Reboot Manager into out\bin.

@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Starts a new Reboot Manager cycle on this computer (support use).

@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Shows the Reboot Manager status of this computer: installation, service, cycle, deadline, snoozes and compliance.

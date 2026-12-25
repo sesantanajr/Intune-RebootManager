@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Installs or upgrades Jornada 365 Reboot Manager (install command of the Intune Win32 app).

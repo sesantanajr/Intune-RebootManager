@@ -268,7 +268,7 @@ public sealed class PipeTests
                 await Task.Delay(25);
             }
 
-            Assert.Fail($"Log entry not found: {text}. Log: {string.Join(" | ", _log)}");
+            Assert.Fail($"Log entry not found: {text}. Log: {string.Join(" | ", Log)}");
         }
 
         public async ValueTask DisposeAsync()

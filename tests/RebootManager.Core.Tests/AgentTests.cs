@@ -247,8 +247,8 @@ public sealed class AgentTests
     {
         // Shown without a popup under an identity of its own, then removed. "Disabled" is a valid answer: the user may have turned toasts off.
         const string app = "Jornada365.RebootManager.Tests";
-        var problems = new List<string>();
-        var toasts = new ToastService((_, message) => problems.Add(message), app) { Quiet = true };
+        var problems = new System.Collections.Concurrent.ConcurrentQueue<string>(); // Windows may report from a thread of its own
+        var toasts = new ToastService((_, message) => problems.Enqueue(message), app) { Quiet = true };
         try
         {
             toasts.Register("Reboot Manager tests", null);

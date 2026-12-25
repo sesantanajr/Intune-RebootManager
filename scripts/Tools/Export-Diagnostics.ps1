@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Collects what support needs to analyze Reboot Manager in one ZIP file, anonymized by default.

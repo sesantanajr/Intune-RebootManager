@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Building blocks of Install.ps1, Repair.ps1 and Uninstall.ps1.

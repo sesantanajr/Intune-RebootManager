@@ -12,6 +12,8 @@ O produto traz scripts do Windows PowerShell para instalação, suporte, Correç
 | Instalado: `C:\Program Files\Jornada365\RebootManager\Scripts` | `Uninstall.ps1`, `Repair.ps1`, as ferramentas de suporte, seus dois módulos e `manifest.json` |
 | `Intune-files.zip` de uma release | `Win32-app\Detect.ps1`, `Remediations\` (quatro scripts), `Compliance\` (script e regras), `ADMX\` |
 
+Cada script traz a própria ajuda, em inglês, por exemplo `Get-Help .\Install.ps1 -Full`.
+
 Todos funcionam no Windows PowerShell 5.1. Quando o Intune os inicia em PowerShell de 32 bits, eles se iniciam de novo no de 64 bits ou leem a visão de 64 bits do registro; por isso, a opção "Executar script como processo de 32 bits" não faz diferença. Onde o App Control ou o AppLocker restringe o PowerShell, os scripts de detecção, de saúde, de tempo sem reiniciar e de conformidade funcionam sem assinatura. Os scripts de instalação e de suporte, e com eles o reparo feito pela correção de saúde, param com uma mensagem e não mudam nada.
 
 ## Scripts de instalação

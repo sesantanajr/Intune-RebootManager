@@ -1,4 +1,5 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.5.0' }
+
 <#
 .SYNOPSIS
     End-to-end tests: installs, upgrades, breaks, repairs and removes the real product on a disposable Windows computer.

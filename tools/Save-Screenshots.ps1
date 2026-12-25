@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Saves pictures of the reminder window with sample data: every stage, in both languages and themes.

@@ -52,8 +52,11 @@ Describe 'PowerShell file <Name>' -ForEach $Files {
         $nonAscii | Should -Be 0
     }
 
-    It 'has comment-based help with a synopsis' {
-        $text | Should -Match '\.SYNOPSIS'
+    It 'has help that Get-Help shows: a synopsis and every parameter' {
+        $help = $ast.GetHelpContent() # nothing when PowerShell does not take the comment for help, for example right below a #Requires line
+        $help.Synopsis | Should -Not -BeNullOrEmpty
+        $parameters = if ($ast.ParamBlock) { $ast.ParamBlock.Parameters.Name.VariablePath.UserPath }
+        @($parameters | Where-Object { $_ -and -not $help.Parameters[$_.ToUpperInvariant()] }) | Should -BeNullOrEmpty
     }
 
     It 'does not use PowerShell 7 only operators' {

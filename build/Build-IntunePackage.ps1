@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Assembles the setup package, the files for the Intune admin center and the release files from out\bin.

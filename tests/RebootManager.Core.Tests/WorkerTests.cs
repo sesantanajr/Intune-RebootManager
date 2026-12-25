@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -193,8 +194,9 @@ public sealed class WorkerTests
         var (request, session) = Assert.Single(pc.Restarts);
         Assert.False(request.UserInitiated);
         Assert.Equal(Computer.Session, session);
-        Assert.Equal("RestartInitiated", (await service.AskAsync(IpcCommand.GetStatus)).Status!.State);
         Assert.InRange(pc.Uptime.TotalHours, 167.9, 168.1);
+        await service.EvaluateAsync(); // the pass that asked Windows may still be writing down the answer
+        Assert.Equal("RestartInitiated", (await service.AskAsync(IpcCommand.GetStatus)).Status!.State);
     }
 
     [Fact]
@@ -340,7 +342,7 @@ public sealed class WorkerTests
         }
 
         pc.Pass(TimeSpan.FromHours(1)); // the reminders have begun
-        pc.Policy.Remove("MaximumUptimeHours"); // now 168 h are allowed
+        pc.Policy.TryRemove("MaximumUptimeHours", out _); // now 168 h are allowed
         for (var start = 0; start < 3; start++)
         {
             pc.Pass(TimeSpan.FromSeconds(2));
@@ -782,6 +784,7 @@ public sealed class WorkerTests
             await service.EvaluateAsync();
         }
 
+        await service.EvaluateAsync(); // the pass that asked Windows may still be writing down the answer
         Assert.Equal("RestartInitiated", (await service.AskAsync(IpcCommand.GetStatus)).Status!.State);
     }
 
@@ -892,17 +895,19 @@ public sealed class WorkerTests
             ProductPaths.DataRoot = _data;
         }
 
-        public Dictionary<string, object?> Policy { get; } = new(Enforce);
+        // The service goes on in threads of its own while a test changes and reads these.
+        public ConcurrentDictionary<string, object?> Policy { get; } = new(Enforce);
+        public ConcurrentQueue<(RestartRequest Request, int? Session)> Restarts { get; } = new();
+        public ConcurrentQueue<EngineEvent> Events { get; } = new();
+        public ConcurrentQueue<string> ToastNames { get; } = new();
+        public ConcurrentQueue<(int Session, string Title, string Text, TimeSpan Visible)> Messages { get; } = new();
+
         public TimeSpan Uptime { get; private set; }
         public BootObservation Boot { get; set; } = new();
         public RestartOutcome Answer { get; set; } = new(true, 0, false, "test");
-        public List<(RestartRequest Request, int? Session)> Restarts { get; } = [];
-        public List<EngineEvent> Events { get; } = [];
-        public List<string> ToastNames { get; } = [];
         public int AgentsStarted { get; private set; }
         public bool AgentRunning { get; set; }
         public Func<Exception>? LaunchFailure { get; set; }
-        public List<(int Session, string Title, string Text, TimeSpan Visible)> Messages { get; } = [];
         public bool OthersSignedIn { get; set; }
         public IReadOnlyList<SessionInfo>? SessionList { get; set; }
         public bool SessionsComplete { get; set; } = true;
@@ -992,17 +997,17 @@ public sealed class WorkerTests
 
         public override RestartOutcome Restart(RestartRequest request, string message, int? sessionId)
         {
-            Restarts.Add((request, sessionId));
+            Restarts.Enqueue((request, sessionId));
             return Answer;
         }
 
         public override bool ShowMessage(int sessionId, string title, string text, TimeSpan visible)
         {
-            Messages.Add((sessionId, title, text, visible));
+            Messages.Enqueue((sessionId, title, text, visible));
             return true;
         }
 
-        public override void EnsureToastShortcut(string displayName, string agentPath, Action<string> log) => ToastNames.Add(displayName);
+        public override void EnsureToastShortcut(string displayName, string agentPath, Action<string> log) => ToastNames.Enqueue(displayName);
 
         public override void PublishStatus(EngineDecision d, bool policyValid, string policyHash, string version)
         {
@@ -1012,13 +1017,7 @@ public sealed class WorkerTests
         {
         }
 
-        public override void WriteEvent(EngineEvent e)
-        {
-            lock (Events)
-            {
-                Events.Add(e);
-            }
-        }
+        public override void WriteEvent(EngineEvent e) => Events.Enqueue(e);
 
         public void Dispose()
         {

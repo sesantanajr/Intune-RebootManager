@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
     Validates the Reboot Manager policy of this computer, or a policy example file, with the validator of the product.
