@@ -18,9 +18,7 @@ They are in the `ADMX` folder of [Intune-RebootManager-2.0.0-Intune-files.zip](h
 
 ```powershell
 $store = "\\$env:USERDNSDOMAIN\SYSVOL\$env:USERDNSDOMAIN\Policies\PolicyDefinitions"
-Copy-Item .\ADMX\Intune-RebootManager.admx $store
-Copy-Item .\ADMX\en-US\Intune-RebootManager.adml $store\en-US
-Copy-Item .\ADMX\pt-BR\Intune-RebootManager.adml $store\pt-BR
+Copy-Item .\ADMX\* $store -Recurse -Force
 ```
 
 If your domain has no Central Store, do not create one only for this: [Microsoft describes](https://learn.microsoft.com/troubleshoot/windows-client/group-policy/create-and-manage-central-store) what else belongs into it. Use `C:\Windows\PolicyDefinitions` on the computer on which you edit the policies instead; the same folder serves `gpedit.msc` on a single test computer.

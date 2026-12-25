@@ -92,7 +92,7 @@ Footer:
 ```powershell
 # Lab example: set a warning message through the policy key
 $key = 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
-New-Item -Path $key -Force | Out-Null
+if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name 'WarningMessage' -Value 'Please restart before {Deadline}.\nThank you, {CompanyName} IT.'
 ```
 
