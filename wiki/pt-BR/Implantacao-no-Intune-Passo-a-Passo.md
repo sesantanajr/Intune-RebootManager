@@ -33,11 +33,11 @@ Os sete perfis de referência mudam só os valores abaixo (Critical e SharedDevi
 |---|---|---|---|---|---|---|---|---|---|
 | Audit | Nada: só registra em log | **Enabled** | Audit only | Not configured | 168 | 120 | | | |
 | NotificationOnly | Lembretes, nunca reinicia sozinho | Disabled | Notify only | Disabled | 168 | 120 | 480,240,120,60,30 | 5 | |
-| Relaxed | Reinicia depois de 14 dias | Disabled | Enforce | Enabled | 336 | 240 | 1440,720,480,240,120,60 | 6 | 30 |
-| **Balanced** | Reinicia depois de 7 dias | Disabled | Enforce | Enabled | 168 | 120 | 480,240,120,60,30 | 5 | 15 |
-| Strict | Reinicia depois de 5 dias | Disabled | Enforce | Enabled | 120 | 96 | 240,120,60,30 | 4 | 15 |
-| Critical | Reinicia depois de 3 dias | Disabled | Enforce | Enabled | 72 | 48 | 120,60,30 | 3 | 10 |
-| SharedDevices | Reinicia depois de 7 dias, em janela noturna | Disabled | Enforce | Enabled | 168 | 120 | 240,120,60 | 3 | 15 |
+| Relaxed | Reinicia depois de 14 dias, ou depois do último adiamento | Disabled | Enforce | Enabled | 336 | 240 | 1440,720,480,240,120,60 | 6 | 30 |
+| **Balanced** | Reinicia depois de 7 dias, ou depois do último adiamento | Disabled | Enforce | Enabled | 168 | 120 | 480,240,120,60,30 | 5 | 15 |
+| Strict | Reinicia depois de 5 dias, ou depois do último adiamento | Disabled | Enforce | Enabled | 120 | 96 | 240,120,60,30 | 4 | 15 |
+| Critical | Reinicia depois de 3 dias, ou depois do último adiamento | Disabled | Enforce | Enabled | 72 | 48 | 120,60,30 | 3 | 10 |
+| SharedDevices | O mesmo do Balanced, em janela noturna | Disabled | Enforce | Enabled | 168 | 120 | 240,120,60 | 3 | 15 |
 
 **Piloto sugerido:** uma semana com **Audit** (confira nos logs quem teria recebido lembrete), uma semana com
 **NotificationOnly** (o usuário vê os lembretes, nada reinicia) e depois **Balanced**. Você edita o mesmo perfil de
@@ -111,8 +111,8 @@ Use a caixa de filtro para achar cada configuração, abra, escolha **Enabled** 
 | Configure Maximum Snoozes | Enabled | 5 | `MaximumSnoozes` |
 | Configure Final Countdown | Enabled | 15 | `FinalCountdownMinutes` |
 
-O reinício automático exige as três condições: Audit Mode desativado, Management Mode = Enforce e Mandatory Restart
-ativado. Se faltar qualquer uma, o produto só notifica.
+A reinicialização automática exige as três condições: Audit Mode desativado, Management Mode = Enforce e Mandatory Restart ativado.
+Enquanto o Audit Mode não estiver desativado, o usuário não vê nada; se faltar uma das outras duas, o produto só notifica.
 Na primeira semana do piloto, use a linha **Audit** de [Escolha um perfil](#escolha-um-perfil).
 
 ![Select Management Mode em Enforce](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/07-profile-management-mode-enforce.png)
@@ -289,15 +289,16 @@ Logs (formato CMTrace): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs
 
 ## O que o usuário vê
 
-Com NotificationOnly ou um perfil que reinicia, o usuário recebe notificações do Windows e, a partir do estágio de aviso,
-esta janela (imagens geradas pelo aplicativo real em modo de pré-visualização, com dados de exemplo). Outros estágios e
-temas: [Notificações](Notificacoes).
+Com NotificationOnly ou um perfil que reinicia, o usuário recebe notificações do Windows. Esta janela abre pela notificação ou pelo
+ícone da área de notificação, sozinha quando uma notificação não pode ser exibida, e sempre na contagem final. As imagens foram
+geradas pelo aplicativo real em modo de pré-visualização, com dados de exemplo. Outros estágios e temas:
+[Notificações](Notificacoes).
 
 | Lembrete (aviso) | Contagem final |
 |---|---|
 | ![Janela de lembrete, estágio de aviso](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Warning-light.png) | ![Janela de contagem final](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-FinalCountdown-light.png) |
 
-Fechar a janela nunca concede adiamento. Quando os adiamentos acabam, começa a contagem final e o dispositivo reinicia ao
+Fechar a janela nunca concede adiamento. Quando o último adiamento termina, começa a contagem final e o dispositivo reinicia ao
 fim dela (só nos perfis que reiniciam).
 
 ## Atualizar da versão 1.0
@@ -319,8 +320,8 @@ Se os valores sumirem por um momento entre um perfil e outro, o produto volta ao
 
 **Antes de atualizar dispositivos com reinicialização automática:** a versão 1.0 não conseguia reiniciar um dispositivo com usuário
 conectado, a menos que os aplicativos fossem fechados à força (o Windows recusava o pedido com o erro 1191). A versão 2.0 reinicia
-de verdade. Onde a versão 1.0 tentou sem sucesso, os lembretes recomeçam: primeiro o aviso mínimo da sua política (4 horas por
-padrão), depois a contagem visível e então a reinicialização. Avise os usuários.
+de verdade. Onde a versão 1.0 tentou sem sucesso, os lembretes recomeçam com o aviso mínimo da sua política (4 horas por padrão). A
+contagem visível é a última parte dele, e então o dispositivo reinicia. Avise os usuários.
 
 ## O que ainda não foi testado
 

@@ -101,7 +101,8 @@ A reinicialização automática só acontece quando as três configurações per
 | `MandatoryRestart` | 0 | 1 |
 
 Uma política inválida também nunca reinicia: a última válida continua valendo para os lembretes, e as reinicializações automáticas
-param até a correção. Seis reinicializações automáticas em um dia, ou duas seguidas logo após ligar, bloqueiam novas por 24 horas.
+param até a correção. A sétima reinicialização automática em um dia, ou a terceira seguida logo após ligar, também não acontece: o
+produto então espera 24 horas.
 
 ## Como funciona
 
@@ -109,8 +110,8 @@ param até a correção. Seis reinicializações automáticas em um dia, ou duas
 flowchart LR
   A[Última reinicialização válida] --> B[Monitoramento]
   B -->|limite de aviso, 120 h| C[Lembretes e adiamentos]
-  C -->|prazo menos contagem, ou adiamentos esgotados| D[Contagem final, 15 min]
-  D -->|só com reinicialização automática habilitada| E[Reinicialização]
+  C -->|"só se você habilitou reinicializações: 15 min antes do prazo, ou depois do último adiamento"| D[Contagem final, 15 min]
+  D --> E[Reinicialização]
   E --> A
 ```
 
@@ -122,13 +123,13 @@ próprio usuário, que mostra os lembretes e repassa as respostas por um pipe no
 
 | Perfil | Modo | Primeiro lembrete | Prazo final | Adiamentos |
 |---|---|---|---|---|
-| Audit | Só observa | 120 h | 168 h | apenas registrados |
+| Audit | Só observa, não mostra nada | 120 h (só no log) | 168 h (só no log) | nenhum |
 | NotificationOnly | Lembretes, nunca reinicia sozinho | 120 h | 168 h | 5 |
 | Relaxed | Reinicialização automática | 240 h | 336 h | 6 |
 | Balanced | Reinicialização automática | 120 h | 168 h | 5 |
 | Strict | Reinicialização automática | 96 h | 120 h | 4 |
 | Critical | Reinicialização automática | 48 h | 72 h | 3 |
-| SharedDevices | Reinicialização automática das 22:00 às 05:00, espera enquanto houver vários usuários conectados | 120 h | 168 h | 3 |
+| SharedDevices | Reinicialização automática das 22:00 às 05:00, espera até 2 horas enquanto houver vários usuários conectados | 120 h | 168 h | 3 |
 
 Os valores estão em [examples/Policies](examples/Policies) (para leitura, não são arquivos de importação do Intune) e em
 [examples/Registry](examples/Registry) (para laboratório).
@@ -147,7 +148,8 @@ O que foi testado em cada sistema, e o que não foi, está em [VALIDATION.md](VA
 ## Atualizar da versão 1.0
 
 * **Aplicativo.** Adicione a 2.0.0 como um novo app Win32 que substitui a 1.0.0, com *Desinstalar versão anterior* em **Não**. Ela
-  troca a versão antiga no lugar. O ciclo, os adiamentos já usados, os logs e a política são mantidos.
+  troca a versão antiga no lugar. O ciclo, os adiamentos já usados, os logs e a política são mantidos. Só onde a versão 1.0 tentou
+  reiniciar sem sucesso os lembretes recomeçam, com o aviso mínimo inteiro (4 horas por padrão).
 * **Políticas.** A versão 2.0 lê todos os valores da 1.0; nada precisa mudar. Os modelos novos têm namespace próprio, então podem ser
   importados ao lado dos antigos quando você quiser a configuração nova.
 

@@ -2,7 +2,7 @@
 
 English: [Exceptions and Deferrals](Exceptions-and-Deferrals)
 
-As exceções seguram a contagem final e a reinicialização automática enquanto uma condição do usuário ou do dispositivo existir, dentro de um **orçamento por ciclo**. Esta página lista cada exceção, como ela é detectada e como o orçamento funciona. Todas dependem de reinicialização automática: em auditoria e em somente notificar não há reinicialização para segurar.
+As exceções seguram a contagem final e a reinicialização automática enquanto uma condição do usuário ou do dispositivo existir, dentro de um **orçamento por ciclo**. Elas seguram a reinicialização que vem depois do último adiamento; no prazo absoluto ela vem de qualquer forma, a menos que você defina `DeadlinePrecedence = 1`. Esta página lista cada exceção, como ela é detectada e como o orçamento funciona. Todas dependem de reinicialização automática: em auditoria e em somente notificar não há reinicialização para segurar.
 
 ## Orçamento de exceção
 
@@ -25,7 +25,7 @@ Cada vez que uma exceção segura a reinicialização, o serviço registra o eve
 | Vários usuários | `SharedDeviceBehavior = 2` | `0` | Mais de um usuário conectado. Veja [Dispositivos compartilhados](Dispositivos-Compartilhados). |
 | Windows Installer ocupado | (sem política própria) | Sempre ativa | O mutex `Global\_MSIExecute` está em uso, isto é, uma instalação em andamento. |
 
-Os motivos aparecem como `Presentation`, `FullScreen`, `Meeting`, `RemoteDesktop`, `OnBattery`, `LowBattery`, `CriticalApplication:<nome>`, `SessionLocked`, `MultipleUsers` e `WindowsInstaller` no campo de deferimento do status (`Exception:<lista>`).
+Os motivos aparecem como `Presentation`, `FullScreen`, `Meeting`, `RemoteDesktop`, `OnBattery`, `LowBattery`, `CriticalApplication:<nome>`, `SessionLocked`, `MultipleUsers` e `WindowsInstaller` na linha *Deferral* do `status` (`Exception:<lista>`).
 
 ### Detalhes da detecção
 

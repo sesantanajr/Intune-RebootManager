@@ -57,7 +57,7 @@ A entrada global nunca é bloqueada. Fechar a janela não concede adiamento.
 
 ## Notificações toast
 
-O toast usa o cenário *lembrete* quando `NotificationPriority` é High ou Urgent e na contagem final, e o botão *Abrir* leva à janela. O som segue `NotificationSound` (`Default`, `Silent` ou `Alarm`). Assistente de foco e Não Incomodar não são detectáveis: o Windows pode entregar o toast em silêncio. Veja [Notificações](Notificacoes).
+O toast usa o cenário *reminder*, que fica na tela até uma ação, com `NotificationPriority` = High (padrão) e na contagem final; com Urgent, usa o cenário *urgent* no Windows 11 versão 22H2 ou posterior. O botão *Abrir* leva à janela. O som segue `NotificationSound` (`Default`, `Silent` ou `Alarm`). Assistente de foco e Não Incomodar não são detectáveis: o Windows pode entregar o toast em silêncio. Veja [Notificações](Notificacoes).
 
 ## Recomendações para administradores
 

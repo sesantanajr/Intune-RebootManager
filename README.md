@@ -97,7 +97,8 @@ An automatic restart happens only when all three settings say so. The defaults n
 | `MandatoryRestart` | 0 | 1 |
 
 An invalid policy never restarts a computer either: the last valid one stays in use for the reminders, and automatic restarts stop
-until it is corrected. Six automatic restarts in one day, or two in a row right after a start, block further ones for 24 hours.
+until it is corrected. A seventh automatic restart in one day, or a third one in a row right after a start, does not happen either:
+the product then waits for 24 hours.
 
 ## How it works
 
@@ -105,8 +106,8 @@ until it is corrected. Six automatic restarts in one day, or two in a row right 
 flowchart LR
   A[Last valid restart] --> B[Monitoring]
   B -->|warning threshold, 120 h| C[Reminders and postponements]
-  C -->|deadline minus countdown, or postponements used| D[Final countdown, 15 min]
-  D -->|only when automatic restart is enabled| E[Restart]
+  C -->|"only if you enabled restarts: 15 min before the deadline, or after the last postponement"| D[Final countdown, 15 min]
+  D --> E[Restart]
   E --> A
 ```
 
@@ -118,13 +119,13 @@ user, which shows the reminders and passes on the answers through a protected na
 
 | Profile | Mode | First reminder | Deadline | Postponements |
 |---|---|---|---|---|
-| Audit | Only observes | 120 h | 168 h | logged only |
+| Audit | Only observes, shows nothing | 120 h (only in the log) | 168 h (only in the log) | none |
 | NotificationOnly | Reminders, never restarts by itself | 120 h | 168 h | 5 |
 | Relaxed | Automatic restart | 240 h | 336 h | 6 |
 | Balanced | Automatic restart | 120 h | 168 h | 5 |
 | Strict | Automatic restart | 96 h | 120 h | 4 |
 | Critical | Automatic restart | 48 h | 72 h | 3 |
-| SharedDevices | Automatic restart from 22:00 to 05:00, waits while several users are signed in | 120 h | 168 h | 3 |
+| SharedDevices | Automatic restart from 22:00 to 05:00, waits up to 2 hours while several users are signed in | 120 h | 168 h | 3 |
 
 The values are in [examples/Policies](examples/Policies) (to read, not Intune import files) and
 [examples/Registry](examples/Registry) (for a lab).
@@ -143,7 +144,8 @@ What was tested on which system, and what was not, is in [VALIDATION.md](VALIDAT
 ## Upgrade from version 1.0
 
 * **App.** Add 2.0.0 as a new Win32 app that supersedes 1.0.0, with *Uninstall previous version* set to **No**. It replaces the
-  old version in place. The restart cycle, the used postponements, the logs and the policy are kept.
+  old version in place. The restart cycle, the used postponements, the logs and the policy are kept. Only where version 1.0 had tried
+  to restart without success, the reminders start over with the whole minimum notice (4 hours by default).
 * **Policies.** Version 2.0 reads every value of version 1.0; nothing has to change. The new templates have a namespace of their
   own, so you can import them next to the old ones whenever you want the new setting.
 

@@ -216,9 +216,9 @@ boolean("EnableMandatoryRestart", "Cat_Enforcement", "MandatoryRestart", 0,
         consumer="PolicySettings.MandatoryRestart -> RebootEngine.ResolveMode")
 
 elements("RestartDeadline", "Cat_Enforcement",
-         ("Configure Restart Deadline", "Configurar o Prazo da Reinicialização"),
-         ("Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before.",
-          "Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado."),
+         ("Configure Minimum Notice", "Configurar o Aviso Mínimo"),
+         ("Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before. The final countdown is its last part. The deadline itself is set by Configure Maximum Uptime. Version 1.0 called this policy Restart Deadline.",
+          "Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado. A contagem regressiva final é a última parte dele. O prazo em si é definido por Configurar o Uptime Máximo. A versão 1.0 chamava esta política de Prazo da Reinicialização."),
          [dec("MinimumNoticeHours", 4, 0, 168, ("Minimum notice (hours):", "Aviso mínimo (horas):"))],
          consumer="PolicySettings.MinimumNoticeHours -> DeadlineCalculator")
 
@@ -259,8 +259,8 @@ elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
 
 elements("OverdueDeviceBehavior", "Cat_Enforcement",
          ("Configure Overdue Device Behavior", "Configurar o Comportamento de Dispositivo Vencido"),
-         ("Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.",
-          "Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete."),
+         ("Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the time of Configure Minimum Notice, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.",
+          "Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o tempo de Configurar o Aviso Mínimo, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete."),
          [enum("OverdueBehavior", 0, [("GraceThenCountdown", 0, ("Minimum notice with remaining snoozes", "Aviso mínimo com adiamentos restantes")),
                                        ("FinalCountdownAfterGrace", 1, ("Final countdown after grace period", "Contagem final após a carência"))],
                ("Behavior:", "Comportamento:"))],
@@ -335,8 +335,8 @@ elements("MaximumSnoozes", "Cat_Snooze",
 
 elements("MinimumSnoozeDuration", "Cat_Snooze",
          ("Configure Minimum Snooze Duration", "Configurar a Duração Mínima do Adiamento"),
-         ("When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered and the final phase starts instead.",
-          "Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido e a fase final começa."),
+         ("When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered; the reminders go on until the final countdown starts.",
+          "Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido; os lembretes continuam até a contagem final começar."),
          [dec("MinimumSnoozeMinutes", 15, 5, 240, ("Minimum (minutes):", "Mínimo (minutos):"))],
          consumer="PolicySettings.MinimumSnoozeMinutes -> SnoozeCalculator")
 
@@ -678,8 +678,8 @@ _exc("DeferOnBattery", "DeferOnBattery", 0, "Defer When Running On Battery", "Ad
      "Detection: GetSystemPowerStatus.", "Detecção: GetSystemPowerStatus.")
 
 elements("MinimumBatteryLevel", "Cat_Exceptions", ("Configure Minimum Battery Level", "Configurar o Nível Mínimo de Bateria"),
-         ("When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration). 0 turns the check off. Used when Defer When Running On Battery is disabled.",
-          "Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada."),
+         ("When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration and, by default, by the absolute deadline). 0 turns the check off. Used when Defer When Running On Battery is disabled.",
+          "Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada."),
          [dec("MinimumBatteryPercent", 20, 0, 100, ("Minimum battery (%):", "Bateria mínima (%):"))],
          consumer="PolicySettings.MinimumBatteryPercent -> ExceptionEvaluator")
 
@@ -696,22 +696,22 @@ elements("ProcessExclusionList", "Cat_Exceptions", ("Configure Process Exclusion
          consumer="PolicySettings.CriticalProcesses -> ExceptionEvaluator")
 
 elements("MaximumExceptionDuration", "Cat_Exceptions", ("Configure Maximum Exception Duration", "Configurar a Duração Máxima de Exceção"),
-         ("Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. 0 disables all exceptions.",
-          "Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. 0 desativa todas as exceções."),
+         ("Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. At the absolute deadline they count only when Configure Deadline Precedence is set to windows and exceptions first. 0 disables all exceptions.",
+          "Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. No prazo absoluto elas só contam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro. 0 desativa todas as exceções."),
          [dec("MaximumExceptionMinutes", 120, 0, 1440, ("Maximum (minutes):", "Máximo (minutos):"))],
          consumer="PolicySettings.MaximumExceptionMinutes -> RebootEngine")
 
 elements("LockedSessionBehavior", "Cat_Exceptions", ("Configure Locked Session Behavior", "Configurar o Comportamento com Sessão Bloqueada"),
-         ("ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration).",
-          "ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção)."),
+         ("ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration and, by default, by the absolute deadline).",
+          "ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto)."),
          [enum("LockedSessionBehavior", 1, [("ContinueCountdown", 0, ("Continue the countdown", "Continuar a contagem")),
                                              ("DeferWhileLocked", 1, ("Defer while locked", "Adiar enquanto bloqueada"))],
                ("Behavior:", "Comportamento:"))],
          consumer="PolicySettings.LockedSessionBehavior -> ExceptionEvaluator")
 
 elements("SharedDeviceBehavior", "Cat_Exceptions", ("Configure Shared Device Behavior", "Configurar o Comportamento em Dispositivo Compartilhado"),
-         ("A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration).",
-          "O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção)."),
+         ("A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration and, by default, by the absolute deadline).",
+          "O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto)."),
          [enum("SharedDeviceBehavior", 0, [("NotifyAllSessions", 0, ("Notify all sessions", "Notificar todas as sessões")),
                                             ("NotifyConsoleOnly", 1, ("Notify the console session only", "Notificar só a sessão de console")),
                                             ("DeferWhileMultipleUsers", 2, ("Defer while multiple users are signed in", "Adiar com múltiplos usuários conectados"))],
@@ -748,8 +748,8 @@ boolean("UiAutoRestore", "Cat_UX", "UiAutoRestore", 1,
 # ---------------------------------------------------------------- Windows Update Integration
 boolean("DetectPendingRestart", "Cat_WindowsUpdate", "DetectPendingRestart", 1,
         ("Detect Windows Update Pending Restart", "Detectar Reinicialização Pendente do Windows Update"),
-        ("Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is recorded only as a heuristic and never triggers anything alone.",
-         "Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations é registrado só como heurística e nunca dispara nada sozinho."),
+        ("Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is only written to the service log and never counts.",
+         "Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations só é gravado no log do serviço e nunca conta."),
         ("The pending state is detected, shown in messages and used by Configure Pending Restart Notification.",
          "O estado pendente é detectado, exibido nas mensagens e usado por Configurar a Notificação de Reinicialização Pendente."),
         ("Pending updates are ignored.", "Atualizações pendentes são ignoradas."),

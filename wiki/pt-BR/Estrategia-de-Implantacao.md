@@ -54,8 +54,8 @@ Envie uma mensagem antes da etapa 2. Um texto para começar, com os valores do B
 >
 > O Windows precisa ser reiniciado de tempos em tempos, para concluir atualizações e continuar funcionando bem. A partir de *data*, o seu computador vai lembrar você quando a última reinicialização tiver mais de cinco dias.
 >
-> * Você escolhe o momento: *Reiniciar agora*, *Agendar* ou *Adiar*. Fechar o lembrete não adia.
-> * Depois de sete dias o computador reinicia sozinho. Antes disso aparece uma contagem de 15 minutos. Salve o seu trabalho quando ela aparecer.
+> * Você escolhe o momento: *Reiniciar agora*, *Agendar* ou *Adiar* (até cinco vezes). Fechar o lembrete não adia.
+> * Depois de sete dias o computador reinicia sozinho, ou antes: depois do seu último adiamento. Antes disso aparece uma contagem de 15 minutos. Salve o seu trabalho quando ela aparecer.
 > * Use *Reiniciar*, não *Desligar*: depois de *Desligar*, o Windows muitas vezes só continua de onde estava.
 >
 > Dúvidas? *Central de serviços, telefone, endereço*

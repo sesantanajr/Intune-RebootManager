@@ -25,7 +25,7 @@ In short:
 | Area | Check | Environment | Status |
 |---|---|---|---|
 | Build | All projects, warnings are errors; one package for x64 and ARM64; the same files are tested and published | CI | PASSED |
-| Rules | 526 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
+| Rules | 533 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
 | Rules | 400 simulated computers with random policies, users and accidents live through 3 to 22 days each. Every step is compared with what the documentation promises | CI, developer PC; 50,000 computers on the developer PC before the release | PASSED |
 | Policies | ADMX and ADML: structure, equal in both languages, value names and types of version 1.0 unchanged, limits of Intune, every value is used by the code | CI | PASSED |
 | Policies | Import of the new ADMX in Intune, next to the old one | – | NOT TESTED. The ADMX of version 1.0.0, with the same structure, was imported and used in a profile ([pictures 01 to 11](docs/images/intune)) |
@@ -80,7 +80,7 @@ cancelled or failed, because a machine that restarts never reports back. The pro
 | Deadline, the reminder program is missing | Windows Server 2025, Windows 11 for ARM64 | After one minute Windows itself showed the time of the restart (event 2101). Accepted at that time |
 | Deadline, another program has scheduled a shutdown in a year, `RestartBehavior` 2 | Windows Server 2025, Windows 11 for ARM64 | Refused with 1190, not counted as an attempt, new countdown. After the 24 hours of waiting, which the test had moved forward, the restart took the place of that shutdown: accepted |
 
-The log of the last situation, with the name of the computer removed:
+The log of a computer with two people signed in, with its name removed:
 
 ```text
 [1201] Notification 2 (Critical) shown to <computer>\runneradmin via toast. (02:12:15.907)

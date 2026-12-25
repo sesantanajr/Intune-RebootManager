@@ -22,7 +22,7 @@ Todas as chaves de registro que o produto lê ou grava. As chaves de `HKLM` fica
 * Um valor ausente significa *não configurado*: vale o padrão. Chave vazia ou ausente significa que o produto só observa.
 * Uma política alterada passa a valer assim que fica dez segundos sem mudar; por isso, uma gravada só pela metade nunca conta. Se o Windows não avisar da alteração, o serviço a encontra na próxima avaliação (15 minutos por padrão).
 * Números são esperados como `REG_DWORD`. `REG_QWORD` e um número inteiro em texto também são aceitos. Variáveis de ambiente em textos não são expandidas.
-* Um valor de tipo errado ou fora da faixa torna a política inválida. O produto mantém a última política válida e nunca reinicia o computador por conta própria até o valor ser corrigido. Valores desconhecidos são ignorados, com um aviso no log.
+* Um valor de tipo errado ou fora da faixa torna a política inválida. Os lembretes continuam com a última política válida, e o produto nunca reinicia o computador por conta própria até o valor ser corrigido. Valores desconhecidos são ignorados, com um aviso no log.
 
 O que vale em um computador: `RebootManager.Diagnostics.exe effective-policy` ([CLI de diagnóstico](CLI-de-Diagnostico)).
 
@@ -47,14 +47,14 @@ O serviço grava estes valores a cada avaliação. Com `ComplianceReporting` = 0
 
 | Valor | Tipo | Conteúdo |
 |---|---|---|
-| `State` | REG_SZ | `Disabled`, `AuditOnly`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated`, `RestartCompleted`, `Recovery` ou `PolicyError` |
+| `State` | REG_SZ | `Disabled`, `AuditOnly`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated` ou `PolicyError` |
 | `Mode` | REG_SZ | `Disabled`, `AuditOnly`, `NotifyOnly`, `GracefulRestart`, `MandatoryRestart` ou `ForceRestartAfterCountdown` |
 | `Stage` | REG_SZ | `None`, `Normal`, `Warning`, `Critical` ou `FinalCountdown` |
 | `Compliance` | REG_SZ | `Compliant`, `WarningPeriod` ou `Overdue` |
 | `UptimeHours` | REG_SZ | Horas desde a última reinicialização que conta, por exemplo `42.35` |
 | `LastValidBootUtc` | REG_SZ | Momento dessa reinicialização |
 | `LastValidBootKind` | REG_SZ | Como essa partida foi classificada, por exemplo `ColdBootAfterRestart` |
-| `DeadlineUtc` | REG_SZ | Momento da reinicialização automática, ou vazio |
+| `DeadlineUtc` | REG_SZ | O prazo final. O computador só reinicia nesse momento nos modos com reinicialização automática |
 | `SnoozesUsed` | REG_DWORD | Adiamentos usados |
 | `SnoozesRemaining` | REG_SZ | Adiamentos restantes, ou `unlimited` |
 | `PendingUpdateRestart` | REG_DWORD | 1 quando o Windows aguarda uma reinicialização |
@@ -94,7 +94,7 @@ Os valores de costume: `DisplayName` (*Jornada 365 Reboot Manager*), `DisplayVer
 |---|---|
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` | Reinicialização pendente do Windows Update ([Integração com o Windows Update](Integracao-com-Windows-Update)) |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` | Reinicialização pendente de componentes do Windows |
-| `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`, `PendingFileRenameOperations` | Indício de arquivos que esperam uma reinicialização |
+| `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`, `PendingFileRenameOperations` | Indício de arquivos que esperam uma reinicialização. Só vai para o log do serviço |
 | `HKCU\…\CapabilityAccessManager\ConsentStore\microphone` | Microfone em uso, sinal de reunião ([Exceções e adiamentos automáticos](Excecoes)) |
 | `HKCU\…\Themes\Personalize` | Tema claro ou escuro do usuário |
 

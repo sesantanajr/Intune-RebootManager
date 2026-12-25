@@ -13,12 +13,12 @@ Comece pelas primeiras verificações: na maioria dos casos elas já dizem a cau
 
 | O que aparece | O que significa |
 |---|---|
-| `Automatic restart: yes, …` | Este computador será reiniciado no prazo |
+| `Automatic restart: yes, …` | Este computador será reiniciado no prazo, ou antes, depois do último adiamento |
 | `Automatic restart: no (AuditMode = 1, …)` | As configurações entre parênteses impedem a reinicialização |
 | `Mode: AuditOnly` | O produto só observa: sem lembretes e sem reinicializações. É o padrão |
 | `Deferral: …` | O que está segurando a reinicialização agora (tabela [abaixo](#o-computador-não-reiniciou)) |
 | `Service not reachable`, código 2 | O serviço está parado, iniciando ou travado. Aparece o último status conhecido |
-| `Result: INVALID` | Há um valor errado. As linhas acima dizem qual; nada reinicia automaticamente |
+| `Result: INVALID` | Há um valor errado. As linhas acima dizem qual. Os lembretes continuam com a última política válida; nada reinicia automaticamente |
 
 Mais detalhes estão no log `J365-RebootManager-Service.log` ([Registros de log](Registros-de-Log)) e no log de eventos de Aplicativo, origem `Jornada365-RebootManager` ([IDs de evento](IDs-de-Evento)).
 
@@ -51,8 +51,8 @@ Mais detalhes estão no log `J365-RebootManager-Service.log` ([Registros de log]
 | Sintoma | Causa | O que fazer |
 |---|---|---|
 | `Get-Configuration.ps1` não lista nada | O perfil não chegou, ou está atribuído a usuários | Atribua a **dispositivos** e sincronize ([Intune: importação de ADMX](Intune-Importacao-ADMX)) |
-| Estado `PolicyError`, `PolicyValid = 0`, evento 1101 | Um valor tem o tipo errado ou está fora da faixa, ou há valores que se contradizem (por exemplo, o limite de aviso não é menor que o tempo máximo) | O `validate-policy` diz qual. Corrija o perfil |
-| Modo `AuditOnly`, mas você quer reinicializações | `AuditMode` ainda é 1. *Not configured* não o desliga: defina *Enable Audit Mode* como **Disabled** | [Modos de reinicialização](Modos-de-Reinicializacao) |
+| `PolicyValid = 0`, evento 1101; estado `PolicyError`, ou `AuditOnly` quando ainda não houve uma política válida | Um valor tem o tipo errado ou está fora da faixa, ou há valores que se contradizem (por exemplo, o limite de aviso não é menor que o tempo máximo) | O `validate-policy` diz qual. Corrija o perfil |
+| Modo `AuditOnly`, mas você quer reinicializações, `PolicyValid = 1` | `AuditMode` ainda é 1. *Not configured* não o desliga: defina *Enable Audit Mode* como **Disabled** | [Modos de reinicialização](Modos-de-Reinicializacao) |
 | Modo `NotifyOnly`, mas `ManagementMode = 2` | `MandatoryRestart` não é 1 | Habilite *Enable Mandatory Restart* |
 | Uma configuração não tem efeito | Nome ou tipo errado. Valores desconhecidos são ignorados com um aviso no `J365-RebootManager-Policy.log` | Compare com a [Referência de políticas](Referencia-de-Politicas) |
 | A importação do ADMX falha | ADML em português, ou namespace em uso | [Intune: importação de ADMX](Intune-Importacao-ADMX#problemas) |
@@ -64,13 +64,13 @@ Mais detalhes estão no log `J365-RebootManager-Service.log` ([Registros de log]
 | Nada, modo `AuditOnly` ou `Disabled` | É assim por projeto | Avance para *Lembrar* ([Estratégia de implantação](Estrategia-de-Implantacao)) |
 | Nada ainda, estado `Monitoring` ou `Snoozed` | O primeiro lembrete vem após 120 horas por padrão, ou há um adiamento em curso | Esperado |
 | A notificação aparece só na central de notificações | *Não incomodar* está ligado. O Windows não informa isso aos programas | `NotificationMode` 1 ou 2 também abre a janela. A contagem final sempre abre ([Notificações](Notificacoes)) |
-| O lembrete espera durante uma apresentação, tela cheia ou reunião | É assim por projeto, até as últimas quatro horas antes do prazo | [Exceções e adiamentos automáticos](Excecoes) |
+| O lembrete espera durante uma apresentação, uma reunião ou um aplicativo em tela cheia (este só com `DeferDuringFullScreen = 1`) | É assim por projeto, até as últimas quatro horas antes do prazo | [Exceções e adiamentos automáticos](Excecoes) |
 | Sem lembretes no sábado e no domingo | `WeekendBehavior = 1` | [Janelas de manutenção](Janelas-de-Manutencao) |
 | Evento 2101 | O agente não pôde ser iniciado na sessão, ou não responde | *Reparo:* `Repair.ps1`. O serviço tenta de novo a cada dois minutos. Veja também se outro software de segurança bloqueia o `RebootManager.UI.exe` |
 | Uma mensagem simples do Windows, com um botão OK, diz a que horas o computador reinicia | Nenhum agente respondeu durante a contagem final, então o próprio Windows avisou o usuário (evento 2101) | O mesmo que para o evento 2101 |
 | Só um de vários usuários vê os lembretes | `SharedDeviceBehavior = 1`: só quem está na tela do computador | [Dispositivos compartilhados](Dispositivos-Compartilhados) |
 | A janela diz *O serviço está ocupado e não fez nada* | O clique teve de esperar mais de dez segundos, por exemplo porque o computador está muito carregado. Também não acontece nada mais tarde | Tente de novo em um minuto. Se continuar, *reparo:* `Repair.ps1` |
-| A reinicialização que o usuário agendou sumiu, evento 1304 | O prazo agora vem antes daquele horário, por exemplo por causa de uma política nova ou de uma atualização que aguarda reinicialização | Esperado. Os lembretes voltaram, e dá para escolher um horário mais cedo |
+| A reinicialização que o usuário agendou sumiu, evento 1304 | O prazo agora vem antes daquele horário, por exemplo por causa de uma política nova ou de uma atualização que aguarda reinicialização. Ou a política agora ativa a auditoria ou desativa o produto | Esperado. No primeiro caso os lembretes voltaram, e dá para escolher um horário mais cedo |
 | A janela fecha sozinha | Ninguém respondeu por 10 minutos (`IgnoredNotificationTimeoutMinutes`) | Esperado; ela volta. A contagem final fica |
 
 ## O computador não reiniciou
@@ -88,7 +88,7 @@ A linha `Deferral` na saída do `status` diz o que está segurando:
 |---|---|
 | O produto não deve reiniciar este computador | `Automatic restart: no (…)` |
 | **Um aplicativo segura a reinicialização** | O evento 1600 diz *accepted by Windows*, mas o computador continua ligado. O Windows espera um aplicativo com trabalho não salvo. Após 10 minutos vem o evento 1602 e, por padrão, uma nova contagem. `RestartBehavior = 2` fecha os aplicativos à força ([Modos de reinicialização](Modos-de-Reinicializacao)) |
-| O Windows recusou o pedido | Evento 1602 com o código do erro e as chamadas tentadas. O erro 1191 na lista é normal quando há várias pessoas conectadas: o serviço usa então outra chamada |
+| O Windows recusou o pedido | Evento 1602 com o último código de erro. A linha com *Calls:* no `J365-RebootManager-Service.log` traz cada chamada tentada. O erro 1191 nela é normal quando há várias pessoas conectadas: o serviço usa então outra chamada |
 | Outro programa ou usuário agendou um desligamento | Evento 1602 com o erro 1190. O serviço tenta de novo depois do intervalo (30 minutos por padrão) e não conta como tentativa. 24 horas depois da primeira recusa, a reinicialização toma o lugar daquele desligamento ([exceção](Limitacoes-Conhecidas): várias pessoas conectadas). O evento 1074 do log **Sistema** diz qual programa e qual usuário. Se alguém agenda desligamentos para fugir da reinicialização, você pode retirar o direito de usuário *Desligar o sistema*: o menu Iniciar deixa de oferecer a reinicialização, mas o *Reiniciar agora* do lembrete continua funcionando |
 | O Windows já está desligando | Evento 1604 |
 | As tentativas acabaram | Estado `RestartPending`. Os lembretes continuam até a próxima reinicialização. As reinicializações automáticas voltam antes se a política permitir mais tentativas (`RestartRetryLimit`) ou outro comportamento (`RestartBehavior`) |

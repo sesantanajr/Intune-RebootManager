@@ -22,17 +22,18 @@ To report a vulnerability, use the [private form](../../SECURITY.md#reporting-a-
 
 * Without a policy the product only observes.
 * Automatic restarts need three settings at the same time: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`.
-* An invalid policy never restarts a computer. The last valid one is used for the reminders until it is corrected.
+* An invalid policy never restarts a computer. The reminders go on with the last valid one until it is corrected.
 * The service reads the policy before every decision. An automatic restart that the policy no longer allows does not happen, not even
   in the last second of the countdown.
-* Six automatic restarts within 24 hours, or two in a row right after a start of Windows, block further ones for 24 hours.
+* After six automatic restarts within 24 hours, or two in a row right after a start of Windows when the next would come as early, the
+  product waits for 24 hours.
 
 ## Boundaries
 
 | Boundary | Protection |
 |---|---|
 | Policy, `HKLM\SOFTWARE\Policies` | Only administrators and SYSTEM can write there. Each value is checked for type and range |
-| Pipe between service and reminders | Local callers only. The identity comes from Windows, not from the message. A fixed list of commands without paths, command lines or scripts. 64 KB for each message, 10 seconds, 64 connections, a limit of requests for each program. A second program cannot take the name of the pipe, and the clients refuse a server that is not a service |
+| Pipe between service and reminders | Local callers only. The identity comes from Windows, not from the message. A fixed list of commands without paths, command lines or scripts. 64 KB for each message, 10 seconds, 16 connections for each session, a limit of requests for each program. A second program cannot take the name of the pipe, and the clients refuse a server that is not a service |
 | Reminder program | Started by the service with the rights of the signed-in person, never elevated. The service itself shows nothing on the screen |
 | Data, `C:\ProgramData\Jornada365\RebootManager` | SYSTEM and administrators only; users read `Assets` and `Cache`. The folder, and the folder `Jornada365` above it, are used only if SYSTEM or the administrators own them and they are not links, so nobody can prepare them before the installation. The setup removes links and permissions of others inside |
 | Programs, `C:\Program Files\Jornada365\RebootManager` | Only administrators can write there. The installer compares each file with the SHA-256 in `manifest.json`, refuses unknown files and registers the path of the service in quotation marks |

@@ -16,8 +16,8 @@ Títulos, mensagens, rodapé e rótulos de botão aceitam **15 variáveis** entr
 | `{UptimeHours}` | Horas inteiras do ciclo. |
 | `{UptimeMinutes}` | Minutos inteiros do ciclo. |
 | `{LastBootDate}` | Data e hora curtas do último boot válido, no fuso local e no formato do idioma da interface. |
-| `{Deadline}` | Data e hora curtas do prazo. Quando não há prazo, o texto "Sem reinicialização automática". |
-| `{RemainingTime}` | Tempo restante até o prazo, em forma compacta (por exemplo "2 d 4 h", "3 h 05 min" ou "12 min"). Vazio quando não há prazo. |
+| `{Deadline}` | Data e hora curtas do prazo. Está sempre preenchido, também no modo somente notificar, em que nada reinicia sozinho. |
+| `{RemainingTime}` | Tempo restante até o prazo, em forma compacta (por exemplo "2 d 4 h", "3 h 05 min" ou "12 min"). |
 | `{RemainingSnoozes}` | Adiamentos restantes. "Sem limite" quando a estratégia não limita a quantidade. |
 | `{NextSnooze}` | Duração do próximo adiamento (por exemplo "30 minutos", "1 hora", "4 horas", "1 dia"). Vazio quando não há adiamento. |
 | `{Countdown}` | Tempo restante da contagem final: "M:SS" abaixo de 10 minutos (por exemplo "4:09"), e "N min" ou "N h NN min" acima disso. Vazio fora da contagem final. |

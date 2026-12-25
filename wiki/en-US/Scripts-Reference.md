@@ -78,7 +78,7 @@ See [Intune Remediations](Intune-Remediations) and [Intune Custom Compliance](In
 
 ## Logs
 
-The installation scripts and the support tools that change something write CMTrace logs to the folder of the Intune Management Extension when it exists, otherwise to the `Logs` folder of the product. A log that is larger than 2 MB is renamed at the next run, and three old files are kept. Setup and uninstall share `J365-RebootManager-Install.log`, repair and reset share `J365-RebootManager-Repair.log`, and the export writes `J365-RebootManager-Diagnostics.log` ([Logs](Logs)).
+The installation scripts and the support tools that change something write CMTrace logs to the folder of the Intune Management Extension when it exists, otherwise to the `Logs` folder of the product. A log that is larger than 2 MB is renamed at the next run, and three old files are kept. Setup and uninstall share `J365-RebootManager-Install.log`, repair and reset share `J365-RebootManager-Repair.log`. The export writes no log ([Logs](Logs)).
 
 ## Modules
 

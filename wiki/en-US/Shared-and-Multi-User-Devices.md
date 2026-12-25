@@ -10,7 +10,7 @@ A restart ends the session of everybody. This page explains what the product doe
 |---|---|
 | Cycle | One for each computer. Uptime, deadline, postponements and the exception budget belong to the computer, not to a person |
 | Reminders | Everybody who is signed in gets them in their own session and in the language of their Windows |
-| Postpone, schedule | Everybody who gets reminders can do it, and it counts for all. Closing or ignoring a reminder changes nothing for the others |
+| Postpone, schedule | Everybody who gets reminders can do it, and it counts for all. Closing or ignoring a reminder changes nothing for the others, unless `IgnoredNotificationBehavior = 1` lets an ignored one use up a postponement |
 | Restart now | Restarts the computer for all. When other people are signed in, the window always asks first and says that their sessions end too, even if `ConfirmRestartNow` is off |
 | Final countdown | Visible in every session at the same time |
 | Logs and events | Each notification and each action is recorded with the name of the person ([Event IDs](Event-IDs)) |
@@ -27,7 +27,7 @@ A restart ends the session of everybody. This page explains what the product doe
 DeferWhileMultipleUsers, DeferWhileLocked and DeferDuringRdp are exceptions like the others. Two limits apply to them:
 
 * The budget `MaximumExceptionMinutes` (120 minutes for each cycle). When it is used up, the restart no longer waits.
-* The deadline. With `DeadlinePrecedence = 0` (default) it does not wait for exceptions or maintenance windows; with `1` it does ([Exceptions and deferrals](Exceptions-and-Deferrals)).
+* The absolute deadline. With `DeadlinePrecedence = 0` (default) it does not wait for exceptions or maintenance windows; with `1` it does ([Exceptions and deferrals](Exceptions-and-Deferrals)).
 
 ## The SharedDevices profile
 
@@ -43,7 +43,7 @@ One cycle, three postponements, reminders for everybody and restarts only at nig
 | `DeadlinePrecedence` | 1 |
 | `NoUserBehavior` | 0 |
 
-With this profile the night window counts more than the deadline: a computer that is off every night never restarts automatically. Watch the compliance state ([Status and reporting](Status-and-Reporting)).
+With this profile the night window counts more than the deadline: a computer that is off every night never restarts automatically, although a full shutdown counts as a restart. Watch the compliance state ([Status and reporting](Status-and-Reporting)).
 
 Try the profile on any computer; nothing is restarted. The simulation knows one person, so it does not show the waiting for several people:
 

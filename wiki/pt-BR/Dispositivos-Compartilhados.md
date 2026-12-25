@@ -10,7 +10,7 @@ Uma reinicialização encerra a sessão de todos. Esta página explica o que o p
 |---|---|
 | Ciclo | Um por computador. Tempo ligado, prazo, adiamentos e limite de exceções pertencem ao computador, não a uma pessoa |
 | Lembretes | Todos os que estão conectados recebem, na própria sessão e no idioma do próprio Windows |
-| Adiar, agendar | Quem recebe lembretes pode fazer, e vale para todos. Fechar ou ignorar um lembrete não muda nada para os outros |
+| Adiar, agendar | Quem recebe lembretes pode fazer, e vale para todos. Fechar ou ignorar um lembrete não muda nada para os outros, a menos que `IgnoredNotificationBehavior = 1` faça um lembrete ignorado gastar um adiamento |
 | Reiniciar agora | Reinicia o computador para todos. Quando outras pessoas estão conectadas, a janela sempre pergunta antes e avisa que as sessões delas também terminam, mesmo com `ConfirmRestartNow` desligada |
 | Contagem final | Visível em todas as sessões ao mesmo tempo |
 | Logs e eventos | Cada notificação e cada ação é registrada com o nome da pessoa ([IDs de eventos](IDs-de-Evento)) |
@@ -27,7 +27,7 @@ Uma reinicialização encerra a sessão de todos. Esta página explica o que o p
 DeferWhileMultipleUsers, DeferWhileLocked e DeferDuringRdp são exceções como as outras. Dois limites valem para elas:
 
 * O limite `MaximumExceptionMinutes` (120 minutos por ciclo). Quando ele acaba, a reinicialização não espera mais.
-* O prazo final. Com `DeadlinePrecedence = 0` (padrão), ele não espera exceções nem janelas de manutenção; com `1`, espera ([Exceções](Excecoes)).
+* O prazo absoluto. Com `DeadlinePrecedence = 0` (padrão), ele não espera exceções nem janelas de manutenção; com `1`, espera ([Exceções](Excecoes)).
 
 ## O perfil SharedDevices
 
@@ -43,7 +43,7 @@ Um ciclo, três adiamentos, lembretes para todos e reinicialização só à noit
 | `DeadlinePrecedence` | 1 |
 | `NoUserBehavior` | 0 |
 
-Neste perfil a janela noturna vale mais que o prazo: um computador que fica desligado todas as noites nunca reinicia automaticamente. Acompanhe o estado de conformidade ([Status e relatórios](Status-e-Relatorios)).
+Neste perfil a janela noturna vale mais que o prazo: um computador que fica desligado todas as noites nunca reinicia automaticamente, embora um desligamento completo conte como reinicialização. Acompanhe o estado de conformidade ([Status e relatórios](Status-e-Relatorios)).
 
 Experimente o perfil em qualquer computador; nada é reiniciado. A simulação conhece uma só pessoa, então não mostra a espera por várias:
 

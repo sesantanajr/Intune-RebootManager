@@ -13,14 +13,14 @@ which system is in [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootM
    ([restart modes](Restart-Modes)).
 2. **Several people signed in at the same time do not decide together.** *Restart now* tells the person that others are signed in, but
    whoever confirms it restarts the computer for all. The automatic restart does not wait for them either, unless you choose
-   *DeferWhileMultipleUsers*, as the SharedDevices profile does; it then waits for up to two hours
-   ([shared devices](Shared-and-Multi-User-Devices)).
+   *DeferWhileMultipleUsers*, as the SharedDevices profile does; it then waits for up to two hours, at the absolute deadline only with
+   `DeadlinePrecedence = 1`, which that profile sets ([shared devices](Shared-and-Multi-User-Devices)).
 3. **Restarts of Windows Update, Intune and Configuration Manager are never cancelled.** They can come before the deadline of Reboot
    Manager. Such a restart counts and starts a new cycle ([Windows Update integration](Windows-Update-Integration)).
 4. **One cycle for each computer.** Deadline and postponements belong to the computer, not to the user.
 5. **In Modern Standby a countdown can end with the screen off.** In this kind of sleep Windows lets services go on working for moments.
-   The countdown is shown again only when the service was paused for more than two minutes or Windows reports a resume. Locked computers
-   are covered: by default the countdown waits for them, for at most `MaximumExceptionMinutes`
+   The countdown is shown again only when the service was paused for more than two minutes or Windows reports a resume. For a locked
+   computer the countdown waits, for at most `MaximumExceptionMinutes`, but at the absolute deadline only with `DeadlinePrecedence = 1`
    ([exceptions](Exceptions-and-Deferrals)).
 6. **A shutdown that somebody else has scheduled can hold the automatic restart for a day.** Windows refuses the service while another
    shutdown is scheduled (error 1190). The service waits up to 24 hours for it and then takes its place. With several people signed in,

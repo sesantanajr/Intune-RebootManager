@@ -447,7 +447,7 @@ Every policy at a glance: **%(policies)d policies** in %(categories)d categories
 * **Not configured means the default** of the tables below. The defaults only observe: no reminders, no restarts.
 * An automatic restart needs three settings together: `ManagementMode` = 2, `MandatoryRestart` = 1 and `AuditMode` = 0 ([Restart modes](Restart-Modes)).
 * Numbers are `REG_DWORD`, texts are `REG_SZ`. For numbers with names, the default is shown with its text in the editor.
-* A value outside its range makes the policy invalid. The product then keeps the last valid policy and never restarts the computer by itself until the value is corrected.
+* A value outside its range makes the policy invalid. The reminders then go on with the last valid policy, and the product never restarts the computer by itself until the value is corrected.
 * `RebootManager.Diagnostics.exe validate-policy` checks a computer, `effective-policy` shows what applies there ([Diagnostics CLI](Diagnostics-CLI)).
 * Ready-made combinations: [Reference profiles](Reference-Profiles).
 
@@ -469,7 +469,7 @@ Todas as políticas em uma página: **%(policies)d políticas** em %(categories)
 * **Não configurada significa o padrão** das tabelas abaixo. Os padrões só observam: sem lembretes e sem reinicializações.
 * Uma reinicialização automática exige três configurações juntas: `ManagementMode` = 2, `MandatoryRestart` = 1 e `AuditMode` = 0 ([Modos de reinicialização](Modos-de-Reinicializacao)).
 * Números são `REG_DWORD`, textos são `REG_SZ`. Nos números com nome, o padrão aparece com o texto do editor.
-* Um valor fora da faixa torna a política inválida. O produto então mantém a última política válida e nunca reinicia o computador por conta própria até o valor ser corrigido.
+* Um valor fora da faixa torna a política inválida. Os lembretes então continuam com a última política válida, e o produto nunca reinicia o computador por conta própria até o valor ser corrigido.
 * `RebootManager.Diagnostics.exe validate-policy` confere um computador, e `effective-policy` mostra o que vale nele ([CLI de diagnóstico](CLI-de-Diagnostico)).
 * Combinações prontas: [Perfis de referência](Perfis-de-Referencia).
 

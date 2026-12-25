@@ -83,10 +83,10 @@ Everybody gets the reminders and sees the countdown. At its end the computer res
 Apps may ask about it, and Windows waits. An app that does not answer can hold the restart; the service then tries again. Only `RestartBehavior = 2` closes apps by force, and unsaved work is lost then ([Restart modes](Restart-Modes)).
 
 **Does it restart during a meeting or a presentation?**
-Presentations and meetings (recognized by a known meeting app that uses the microphone) hold the restart, by default for up to 120 minutes in each cycle ([Exceptions and deferrals](Exceptions-and-Deferrals)).
+Presentations and meetings (recognized by a known meeting app that uses the microphone) hold the restart that follows the last postponement, by default for up to 120 minutes in each cycle. The absolute deadline (168 hours by default) does not wait for them, unless you set `DeadlinePrecedence = 1` ([Exceptions and deferrals](Exceptions-and-Deferrals)).
 
 **Can restarts be limited to the night?**
-Yes, with a maintenance window. By default the deadline is stronger than the window; `DeadlinePrecedence = 1` changes that ([Maintenance windows](Maintenance-Windows)).
+Yes, with a maintenance window. By default the absolute deadline is stronger than the window; `DeadlinePrecedence = 1` changes that ([Maintenance windows](Maintenance-Windows)).
 
 **Does it cancel restarts of Windows Update?**
 No. It never cancels a restart of Windows Update, Intune or Configuration Manager ([Windows Update integration](Windows-Update-Integration)).
@@ -95,7 +95,7 @@ No. It never cancels a restart of Windows Update, Intune or Configuration Manage
 Not for long. While another shutdown is scheduled, Windows can refuse the service (error 1190). The service waits up to 24 hours for that shutdown and then takes its place. Only a computer with several people signed in is an exception ([Known limitations](Known-Limitations)).
 
 **What happens when the policy is invalid?**
-The last valid policy stays in use for the display, `PolicyValid` is 0, and nothing restarts automatically until the policy is corrected ([Troubleshooting](Troubleshooting)).
+The reminders go on with the last valid policy, `PolicyValid` is 0, and nothing restarts automatically until the policy is corrected. Without an earlier valid policy the defaults apply: the product only observes ([Troubleshooting](Troubleshooting)).
 
 **How do I stop everything quickly?**
 Set `AuditMode = 1` or `Enabled = 0`. The service applies it about ten seconds after the device has received the policy, and stops a countdown that is running ([Rollout strategy](Rollout-Strategy)).
@@ -112,7 +112,7 @@ The window supports the keyboard, screen readers, high contrast, light and dark 
 `Get-Status.ps1`, `RebootManager.Diagnostics.exe status`, or the status key in the registry ([Status and reporting](Status-and-Reporting)).
 
 **Why did a computer not restart?**
-`RebootManager.Diagnostics.exe status` says it in words, on the line *Automatic restart*. The events 1600 and 1602 say what Windows answered ([Troubleshooting](Troubleshooting)).
+`RebootManager.Diagnostics.exe status` says it in words: the line *Automatic restart* tells what the policy allows, and the line *Deferral* what holds the restart now. Event 1602 has the answer of Windows when it refused ([Troubleshooting](Troubleshooting)).
 
 **Where are the logs?**
 `J365-RebootManager-*.log` next to the logs of Intune, or in the `Logs` folder of the product, and the Application event log ([Logs](Logs), [Event IDs](Event-IDs)).

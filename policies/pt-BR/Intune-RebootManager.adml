@@ -270,8 +270,8 @@ Dependências: Nenhuma.
 Impacto operacional: Usuários podem perder trabalho não salvo se Forçar Aplicativos Após a Contagem estiver selecionado.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
-      <string id="RestartDeadline">Configurar o Prazo da Reinicialização</string>
-      <string id="RestartDeadline_Help">Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado.
+      <string id="RestartDeadline">Configurar o Aviso Mínimo</string>
+      <string id="RestartDeadline_Help">Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado. A contagem regressiva final é a última parte dele. O prazo em si é definido por Configurar o Uptime Máximo. A versão 1.0 chamava esta política de Prazo da Reinicialização.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -363,7 +363,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
       <string id="NoUserBehavior_RestartAtDeadline">Reiniciar no prazo</string>
       <string id="NoUserBehavior_WaitForUser">Aguardar uma sessão de usuário</string>
       <string id="OverdueDeviceBehavior">Configurar o Comportamento de Dispositivo Vencido</string>
-      <string id="OverdueDeviceBehavior_Help">Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
+      <string id="OverdueDeviceBehavior_Help">Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o tempo de Configurar o Aviso Mínimo, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -526,7 +526,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="MinimumSnoozeDuration">Configurar a Duração Mínima do Adiamento</string>
-      <string id="MinimumSnoozeDuration_Help">Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido e a fase final começa.
+      <string id="MinimumSnoozeDuration_Help">Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido; os lembretes continuam até a contagem final começar.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -1433,7 +1433,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="MinimumBatteryLevel">Configurar o Nível Mínimo de Bateria</string>
-      <string id="MinimumBatteryLevel_Help">Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada.
+      <string id="MinimumBatteryLevel_Help">Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -1485,7 +1485,7 @@ Dependências: Adiar Durante Aplicativos Críticos precisa estar habilitada.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="MaximumExceptionDuration">Configurar a Duração Máxima de Exceção</string>
-      <string id="MaximumExceptionDuration_Help">Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. 0 desativa todas as exceções.
+      <string id="MaximumExceptionDuration_Help">Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. No prazo absoluto elas só contam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro. 0 desativa todas as exceções.
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -1502,7 +1502,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="LockedSessionBehavior">Configurar o Comportamento com Sessão Bloqueada</string>
-      <string id="LockedSessionBehavior_Help">ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção).
+      <string id="LockedSessionBehavior_Help">ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto).
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -1521,7 +1521,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
       <string id="LockedSessionBehavior_ContinueCountdown">Continuar a contagem</string>
       <string id="LockedSessionBehavior_DeferWhileLocked">Adiar enquanto bloqueada</string>
       <string id="SharedDeviceBehavior">Configurar o Comportamento em Dispositivo Compartilhado</string>
-      <string id="SharedDeviceBehavior_Help">O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção).
+      <string id="SharedDeviceBehavior_Help">O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto).
 
 Se você habilitar esta política: os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).
 
@@ -1597,7 +1597,7 @@ Dependências: Nenhuma.
 
 Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager 1.0 ou posterior</string>
       <string id="DetectPendingRestart">Detectar Reinicialização Pendente do Windows Update</string>
-      <string id="DetectPendingRestart_Help">Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations é registrado só como heurística e nunca dispara nada sozinho.
+      <string id="DetectPendingRestart_Help">Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations só é gravado no log do serviço e nunca conta.
 
 Se você habilitar esta política: O estado pendente é detectado, exibido nas mensagens e usado por Configurar a Notificação de Reinicialização Pendente.
 

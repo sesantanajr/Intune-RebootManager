@@ -27,7 +27,7 @@ O `Uninstall.ps1` mantém logs, exportações e imagens; `-RemoveAllData` remove
 | Se o Windows espera uma reinicialização | O aviso no lembrete e o prazo menor | `DetectPendingRestart` (ligado) |
 | Se há uma apresentação ou um aplicativo em tela cheia. Não qual | Esperar | `DeferDuringPresentation` (ligado) ou `DeferDuringFullScreen` (desligado) |
 | Se o Teams, o Zoom ou o Webex está usando o microfone, na lista que o Windows mantém para as configurações de privacidade | Esperar durante uma reunião | `DeferDuringMeetings` (ligado) |
-| Bateria | Esperar | Sempre; só conta se a política disser |
+| Bateria | Esperar | Sempre. Por padrão, conta abaixo de 20 % (`MinimumBatteryPercent`) |
 | Nomes dos programas em execução, comparados com a sua lista | Esperar por aplicativos críticos | `DeferDuringCriticalApps` (desligado) |
 
 ## O que nunca é lido

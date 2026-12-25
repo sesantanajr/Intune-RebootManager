@@ -28,7 +28,7 @@ Use a virtual machine with a snapshot, never a production computer.
 
 1. **Install without a policy.** `status` shows `AuditOnly`: the product observes.
 2. **Assign the policy the way you will do it later**, by Intune or Group Policy, and check it with `effective-policy`.
-3. **Make the times short.** For example `MaximumUptimeHours` = 4, `WarningThresholdHours` = 1, `FirstInstallGraceHours` = 0 and `SnoozeSequence` = `30,15`, in the mode that only reminds.
+3. **Make the times short.** For example `MaximumUptimeHours` = 4, `WarningThresholdHours` = 1, `FirstInstallGraceHours` = 0, `MinimumNoticeHours` = 0 and `SnoozeSequence` = `30,15`, in the mode that only reminds. With the default notice the restart would come at least four hours after step 5.
 4. **Look at the reminders:** notification, window, postponing, scheduling. *Restart now* really restarts the computer.
 5. **Then enable restarts** with `AuditMode` = 0, `ManagementMode` = 2 and `MandatoryRestart` = 1, and wait for the countdown. Leave a document unsaved to see what your choice of [`RestartBehavior`](Restart-Modes) means.
 6. **Try what goes wrong:** an invalid value, a stopped service, a presentation during the reminder, sleep and resume, a shutdown with Fast Startup, a second user.

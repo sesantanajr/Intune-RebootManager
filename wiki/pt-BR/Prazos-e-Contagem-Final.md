@@ -2,7 +2,7 @@
 
 English: [Deadlines and Final Countdown](Deadlines-and-Final-Countdown)
 
-O **prazo final** é o momento da reinicialização automática e o horário que todo lembrete mostra. A **contagem final** é o aviso visível que o antecede. Esta página explica como o serviço calcula o prazo, quais pisos protegem o usuário e o que acontece quando o prazo chega com o dispositivo vencido, sem usuário ou durante uma exceção. A reinicialização automática só ocorre com `ManagementMode = Enforce`, `MandatoryRestart = 1` e `AuditMode = 0`; nos demais modos o prazo é apenas calculado e exibido, e é sempre o prazo absoluto: adiamentos esgotados não o antecipam.
+O **prazo final** é o momento da reinicialização automática e o horário que todo lembrete mostra. A **contagem final** é o aviso visível que o antecede. Esta página explica como o serviço calcula o prazo, quais pisos protegem o usuário e o que acontece quando o prazo chega com o dispositivo vencido, sem usuário ou durante uma exceção. A reinicialização automática só ocorre com `ManagementMode = Enforce`, `MandatoryRestart = 1` e `AuditMode = 0`; nos demais modos o prazo é apenas calculado, o usuário só o vê no modo somente notificar, e ele é sempre o prazo absoluto: adiamentos esgotados não o antecipam.
 
 ## Definições
 
@@ -22,7 +22,7 @@ O prazo nunca é anterior a nenhum destes limites, também quando os adiamentos 
 
 | Piso | Política | Padrão | Regra |
 |---|---|---|---|
-| Aviso mínimo | `MinimumNoticeHours` | 4 | O primeiro lembrete vem antes da reinicialização com, no mínimo, o maior valor entre este aviso e a contagem final. O tempo conta a partir do lembrete que realmente aparece: não em um fim de semana sem lembretes ([Janelas de manutenção](Janelas-de-Manutencao)) nem enquanto o usuário tem a reinicialização agendada. |
+| Aviso mínimo | `MinimumNoticeHours` | 4 | O primeiro lembrete vem antes da reinicialização com, no mínimo, o maior valor entre este aviso e a contagem final. O tempo conta a partir do momento em que o primeiro lembrete é devido, também quando não há ninguém conectado ou uma reunião segura o lembrete; não em um fim de semana sem lembretes ([Janelas de manutenção](Janelas-de-Manutencao)), nem enquanto o usuário tem a reinicialização agendada. |
 | Carência da primeira instalação | `FirstInstallGraceHours` | 24 | Após a instalação (ou a recuperação do estado), a reinicialização automática só ocorre depois deste tempo, também quando o dispositivo reinicia nesse meio-tempo. |
 | Carência pós-retorno | `PostResumeGraceMinutes` | 30 | Após retorno de suspensão ou hibernação, não há reinicialização automática antes deste tempo. |
 | Carência pós-logon | `PostLogonGraceMinutes` | 30 | Após o logon de um usuário, não há reinicialização automática antes deste tempo. |
@@ -43,7 +43,7 @@ Quando o primeiro lembrete vem no momento em que a contagem já deveria ter come
 
 | Valor | Nome | Comportamento |
 |---|---|---|
-| 0 (padrão) | `GraceThenCountdown` | Concede o aviso mínimo, com os adiamentos restantes, e então inicia a contagem. |
+| 0 (padrão) | `GraceThenCountdown` | Vale o aviso mínimo, com os adiamentos restantes, encurtados para terminar antes da contagem. A contagem é a última parte desse tempo. |
 | 1 | `FinalCountdownAfterGrace` | Não oferece adiamentos. A reinicialização vem depois da carência pós-logon ou da contagem final, o que for maior, contada do primeiro lembrete. A contagem é a última parte desse tempo. |
 
 Se depois a política der mais tempo ao dispositivo, ele deixa de estar vencido e os adiamentos voltam.
@@ -52,7 +52,7 @@ Se depois a política der mais tempo ao dispositivo, ele deixa de estar vencido 
 
 1. **Início.** A contagem começa `FinalCountdownMinutes` antes do prazo final: quando o ciclo atinge o prazo absoluto menos a contagem, ou quando os adiamentos se esgotam e o último termina. No perfil Balanced, com um usuário que sempre adia, isso ocorre por volta de 135,5 h, bem antes das 168 h do prazo absoluto. Nesse momento o serviço verifica as condições de espera descritas abaixo; se nenhuma se aplica e há usuário conectado, o estado passa a `FinalWarning` e o evento 1501 é registrado.
 2. **Durante.** A contagem é exibida sempre na janela de lembrete (a contagem final não depende só de toast). Não pode ser adiada. O usuário pode reiniciar antes. Uma contagem que correu com o dispositivo suspenso ou sem ninguém conectado não avisou ninguém: ela é mostrada de novo por pelo menos cinco minutos. Isso vale por uma hora de uso depois da primeira dessas prorrogações. Depois, quem volta recebe um minuto, para que um dispositivo interrompido muitas vezes reinicie no fim.
-3. **Fim.** O serviço verifica de novo as condições de espera. Se alguma se aplica, a contagem é cancelada (evento 1502) e o estado fica `DeferredByException`. Caso contrário, o pedido de reinicialização é criado (evento 1600), o serviço relê a política e envia o pedido. Veja [Modos de reinicialização](Modos-de-Reinicializacao).
+3. **Fim.** O serviço verifica de novo as condições de espera. Se alguma se aplica, a contagem é cancelada (evento 1502), o estado fica `DeferredByException`, e a linha *Deferral* do `status` e o log do serviço dizem o motivo. Caso contrário, o pedido de reinicialização é criado (evento 1600) e enviado ao Windows; a política já foi lida antes dessa decisão. Veja [Modos de reinicialização](Modos-de-Reinicializacao).
 
 Quando o prazo chega sem usuário conectado:
 
@@ -98,14 +98,14 @@ Com `AllowUserScheduledRestart = 1` (padrão), a janela mostra **Agendar**. O us
 
 Sem confirmação por um novo boot de kernel em 10 minutos (3 minutos quando o usuário pediu), a tentativa conta como falha (evento 1602), o lembrete informa isso e o ciclo segue:
 
-* `RestartRetryLimit` (padrão 3): número de novas tentativas automáticas além da primeira. No modo Graceful há uma única tentativa.
+* `RestartRetryLimit` (padrão 3): número de novas tentativas automáticas além da primeira. No modo Graceful há uma única tentativa aceita pelo Windows; um pedido que o Windows recusou é repetido como no Mandatory.
 * `RestartRetryCooldownMinutes` (padrão 30): espera antes de uma nova contagem.
 * Esgotadas as tentativas, a reinicialização automática fica suspensa no ciclo, o estado é `RestartPending` e os lembretes críticos continuam. A suspensão termina antes quando a política permite mais tentativas ou muda o modo efetivo, e depois de uma atualização do produto.
 * Se outro programa ou usuário agendou um desligamento, o Windows recusa os pedidos do serviço (erro 1190). O serviço espera por esse desligamento: uma nova contagem vem depois do intervalo, e a recusa não conta como tentativa. Se ele não acontecer em **24 horas** a partir da primeira recusa, a próxima reinicialização automática toma o lugar dele. Uma reinicialização pedida pelo usuário toma o lugar na hora. Para dispositivos com várias pessoas conectadas, veja [Limitações conhecidas](Limitacoes-Conhecidas).
 
 ## Quando a política muda durante a contagem
 
-O serviço lê a política antes de cada decisão e passa a usar uma alterada assim que ela fica dez segundos sem mudar, porque o Intune e a Política de Grupo gravam valor por valor. Até lá, nenhuma reinicialização automática começa. Se a política então der mais tempo ou não permitir mais a reinicialização, a contagem termina sem reiniciar (evento 1502). Uma reinicialização agendada pelo usuário continua.
+O serviço lê a política antes de cada decisão e passa a usar uma alterada assim que ela fica dez segundos sem mudar, porque o Intune e a Política de Grupo gravam valor por valor. Até lá, nenhuma reinicialização automática começa. Se a política então der mais tempo ou não permitir mais a reinicialização, a contagem termina sem reiniciar (evento 1502). Uma reinicialização agendada pelo usuário continua, a menos que a política agora ative a auditoria ou desative o produto: nesse caso ela é cancelada (evento 1304).
 
 ## Escolhendo os valores
 

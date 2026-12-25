@@ -27,7 +27,7 @@ The product works on the computer and sends nothing out: no telemetry, no accoun
 | Whether Windows waits for a restart | The hint in the reminder and the shorter deadline | `DetectPendingRestart` (on) |
 | Whether a presentation or a full-screen app is on. Not which one | To wait | `DeferDuringPresentation` (on) or `DeferDuringFullScreen` (off) |
 | Whether Teams, Zoom or Webex is using the microphone, from the list that Windows keeps for its privacy settings | To wait during a meeting | `DeferDuringMeetings` (on) |
-| Battery | To wait | Always; it only counts if the policy says so |
+| Battery | To wait | Always. By default it counts below 20 % (`MinimumBatteryPercent`) |
 | Names of the running programs, compared with your list | To wait for critical apps | `DeferDuringCriticalApps` (off) |
 
 ## What is never read

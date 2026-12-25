@@ -37,13 +37,13 @@ Quando o limite do aviso é atingido no fim de semana, o primeiro lembrete vem n
 
 ## Como o calendário interage com o prazo
 
-Quando a contagem termina (ou o prazo chega) fora de um horário permitido, a reinicialização **espera** o próximo horário permitido e o estado fica `DeferredByException`, com o motivo `MaintenanceWindow`, `ActiveHours` ou `Weekend`. O serviço procura o próximo horário permitido em passos de 5 minutos, até 8 dias à frente, e reavalia nesse momento.
+Quando a contagem deveria começar ou termina fora de um horário permitido (ou o prazo chega, sem ninguém conectado), a reinicialização **espera** o próximo horário permitido e o estado fica `DeferredByException`. O motivo, `MaintenanceWindow`, `ActiveHours` ou `Weekend`, aparece para o usuário, na linha *Deferral* do `status` e no log do serviço. O serviço procura o próximo horário permitido em passos de 5 minutos, até 8 dias à frente, e reavalia nesse momento.
 
 O que prevalece é decidido por `DeadlinePrecedence`:
 
 | Valor | Efeito |
 |---|---|
-| `0` DeadlineWins (padrão) | No prazo absoluto, a contagem começa mesmo fora da janela e do horário ativo. A janela só orienta *antes* do prazo. |
+| `0` DeadlineWins (padrão) | No prazo absoluto (`MaximumUptimeHours`), a contagem começa mesmo fora da janela e do horário ativo. A janela só orienta *antes* do prazo. |
 | `1` WindowsAndExceptionsFirst | A contagem aguarda o horário permitido, ainda que o prazo já tenha passado. |
 
 Para garantir que reinicializações automáticas **só** ocorram na janela, use `DeadlinePrecedence = 1`. É o que o perfil SharedDevices faz (janela de 22:00 a 05:00, todos os dias). Veja [Perfis de referência](Perfis-de-Referencia) e [Dispositivos compartilhados](Dispositivos-Compartilhados).
@@ -62,7 +62,7 @@ Reiniciar somente à noite, em dias úteis:
 | `MaintenanceEndTime` | `05:00` |
 | `DeadlinePrecedence` | 1 |
 
-Não iniciar reinicializações no horário comercial, mas deixar o prazo vencer:
+Não iniciar reinicializações no horário comercial, mas deixar o prazo prevalecer:
 
 | Valor | Dado |
 |---|---|

@@ -28,7 +28,7 @@ Coming from version 1.0? Read [What is new in version 2.0](What-Is-New) first: a
 
 **When the setup is interrupted** in step 3 or 4, for example by a power failure, the note about the way back stays next to the installation (`C:\Program Files\Jornada365\RebootManager.undo`). The next setup first puts the previous version back and then starts again. The [health Remediation](Intune-Remediations) and `Repair.ps1` put it back too. Until then, Intune does not detect the app and installs it again.
 
-`State\state.json`, the logs and the policy are not touched. The service logs event 1800 (*Application updated from … to …; the cycle continues*). Snoozes, deadlines and the exception budget continue.
+`State\state.json`, the logs and the policy are not touched. The service logs event 1800 (*Application updated from … to …; the cycle continues*). Snoozes, deadlines and the exception budget continue, unless automatic restarts of the previous version had failed on the computer: then the reminders start over with all snoozes and the whole minimum notice, and a second event 1800 says so.
 
 ```powershell
 # Only check the package and this computer; nothing is changed

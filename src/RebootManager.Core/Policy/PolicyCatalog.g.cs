@@ -386,7 +386,7 @@ public sealed partial record PolicySettings
     public int FirstInstallGraceHours { get; init; } = 24;
     /// <summary>MandatoryRestart - Enable Mandatory Restart (policy EnableMandatoryRestart).</summary>
     public bool MandatoryRestart { get; init; } = false;
-    /// <summary>MinimumNoticeHours - Configure Restart Deadline (policy RestartDeadline).</summary>
+    /// <summary>MinimumNoticeHours - Configure Minimum Notice (policy RestartDeadline).</summary>
     public int MinimumNoticeHours { get; init; } = 4;
     /// <summary>FinalCountdownMinutes - Configure Final Countdown (policy FinalCountdown).</summary>
     public int FinalCountdownMinutes { get; init; } = 15;

@@ -14,15 +14,15 @@ The deadline is the moment of the automatic restart and the time that every remi
 | Final countdown | `FinalCountdownMinutes` (default 15, range 5-240): the last, visible phase before the deadline. The restart comes when it ends. |
 | Snoozes | Never go beyond the start of the final countdown; the last snooze is shortened when needed. See [Snooze strategies](Snooze-Strategies). |
 
-The deadline only restarts a device in Enforce mode. In audit and notification-only modes it is calculated and shown, and it is always the absolute deadline: used-up snoozes do not bring it forward.
+The deadline only restarts a device in the modes with automatic restarts. In the other modes it is only calculated, users see it only in notification-only mode, and it is always the absolute deadline: used-up snoozes do not bring it forward.
 
 ## Floors
 
-Floors protect users from a restart they could not have seen coming. They can only push the deadline later, and they hold in every case, also when the snoozes are used up.
+Floors protect users from a restart they could not have seen coming. They can only push the deadline later, and they also hold when the snoozes are used up.
 
 | Floor | Setting (default) | Effect |
 |---|---|---|
-| Minimum notice | `MinimumNoticeHours` (4) | The first reminder precedes the restart by at least the larger of this notice and the final countdown. It counts from the reminder that is really shown: not during a weekend without reminders ([Maintenance windows](Maintenance-Windows)), and not while the user has scheduled the restart. |
+| Minimum notice | `MinimumNoticeHours` (4) | The first reminder precedes the restart by at least the larger of this notice and the final countdown. It counts from the moment the first reminder is due, also when nobody is signed in or a meeting holds the reminder back; not during a weekend without reminders ([Maintenance windows](Maintenance-Windows)), and not while the user has scheduled the restart. |
 | First installation grace | `FirstInstallGraceHours` (24) | After installation, or after state recovery, an automatic restart cannot come earlier than this, also when the device restarts in the meantime. Protects devices that already exceed the maximum uptime when the product arrives. |
 | Post-resume grace | `PostResumeGraceMinutes` (30) | After the device resumes from sleep or hibernation, no automatic restart comes before this time. |
 | Post-logon grace | `PostLogonGraceMinutes` (30) | After a user signs in, no automatic restart comes before this time. A device is never restarted right after a sign-in without warning. |
@@ -55,7 +55,7 @@ The final countdown starts `FinalCountdownMinutes` before the deadline. So it be
 1. **The absolute deadline is near**: elapsed time reaches the absolute deadline minus `FinalCountdownMinutes`.
 2. **The snoozes are exhausted**: the count limit is reached and the last snooze has ended. For the Balanced profile with a user who snoozes every time, this is at about 135.5 h, well before the 168 h of the absolute deadline. See [How the restart cycle works](How-the-Restart-Cycle-Works).
 
-Before the countdown starts, and again when it ends, the service checks the gates: reboot-loop protection, Windows already shutting down, a missing user session (see below), the maintenance calendar and the exceptions. If a gate blocks, the countdown is cancelled or not started, the state becomes `DeferredByException` and the reason is logged. See [Exceptions and deferrals](Exceptions-and-Deferrals) and [Maintenance windows](Maintenance-Windows).
+Before the countdown starts, and again when it ends, the service checks the gates: reboot-loop protection, Windows already shutting down, a missing user session (see below), the maintenance calendar and the exceptions. If a gate blocks, the countdown is not started, or it is cancelled (event 1502). The state becomes `DeferredByException`, and the line *Deferral* of `status` and the service log name the reason. See [Exceptions and deferrals](Exceptions-and-Deferrals) and [Maintenance windows](Maintenance-Windows).
 
 `DeadlinePrecedence` controls the calendar and exceptions at the absolute deadline:
 
@@ -92,14 +92,14 @@ With `AllowUserScheduledRestart = 1` (default) the dialog shows **Schedule**. Th
 | Rule | Value |
 |---|---|
 | Confirmation | A restart is confirmed only by a new kernel boot. Without one after **10 minutes** (3 minutes when the user asked for it), the attempt counts as failed (event 1602) and the reminder says so. |
-| Attempts | `RestartRetryLimit` (default 3, range 0-10) retries in addition to the first attempt. In Graceful mode only one attempt is made. |
+| Attempts | `RestartRetryLimit` (default 3, range 0-10) retries in addition to the first attempt. In Graceful mode only one attempt that Windows accepted is made; a request that Windows refused is repeated as in Mandatory. |
 | Cooldown | `RestartRetryCooldownMinutes` (default 30, range 5-1440) before a new countdown. |
 | After the limit | Automatic restarts are suspended for the cycle (state `RestartPending`). Critical reminders continue and the failure is reported. The suspension ends early when the policy allows more attempts or changes the effective mode, and after an update of the product. |
 | Another shutdown is scheduled | Windows refuses the service while another program or user has a shutdown scheduled (error 1190). The service waits for that shutdown: a new countdown follows after the cooldown, and the refusal does not count as an attempt. If the shutdown has not come **24 hours** after the first refusal, the next automatic restart takes its place. A restart that a user asks for takes its place at once. For devices with several people signed in, see [Known limitations](Known-Limitations). |
 
 ## When the policy changes during a countdown
 
-The service reads the policy before every decision and uses a changed one as soon as it has stayed the same for ten seconds, because Intune and Group Policy write value by value. Until then no automatic restart begins. If the policy then gives more time or no longer allows the restart, the countdown ends without one (event 1502). A restart that the user scheduled stays.
+The service reads the policy before every decision and uses a changed one as soon as it has stayed the same for ten seconds, because Intune and Group Policy write value by value. Until then no automatic restart begins. If the policy then gives more time or no longer allows the restart, the countdown ends without one (event 1502). A restart that the user scheduled stays, unless the policy now sets audit mode or disables the product: then it is cancelled (event 1304).
 
 ## Reboot-loop protection
 

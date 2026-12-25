@@ -379,9 +379,9 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 </details>
 
-### Configurar o Prazo da Reinicialização
+### Configurar o Aviso Mínimo
 
-`RestartDeadline` - Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado.
+`RestartDeadline` - Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado. A contagem regressiva final é a última parte dele. O prazo em si é definido por Configurar o Uptime Máximo. A versão 1.0 chamava esta política de Prazo da Reinicialização.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -518,7 +518,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Comportamento de Dispositivo Vencido
 
-`OverdueDeviceBehavior` - Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o aviso mínimo de Configurar o Prazo da Reinicialização, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
+`OverdueDeviceBehavior` - Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o tempo de Configurar o Aviso Mínimo, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -766,7 +766,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar a Duração Mínima do Adiamento
 
-`MinimumSnoozeDuration` - Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido e a fase final começa.
+`MinimumSnoozeDuration` - Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido; os lembretes continuam até a contagem final começar.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2170,7 +2170,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Nível Mínimo de Bateria
 
-`MinimumBatteryLevel` - Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada.
+`MinimumBatteryLevel` - Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2252,7 +2252,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar a Duração Máxima de Exceção
 
-`MaximumExceptionDuration` - Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. 0 desativa todas as exceções.
+`MaximumExceptionDuration` - Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. No prazo absoluto elas só contam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro. 0 desativa todas as exceções.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2279,7 +2279,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Comportamento com Sessão Bloqueada
 
-`LockedSessionBehavior` - ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção).
+`LockedSessionBehavior` - ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto).
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2306,7 +2306,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Configurar o Comportamento em Dispositivo Compartilhado
 
-`SharedDeviceBehavior` - O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção).
+`SharedDeviceBehavior` - O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto).
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|
@@ -2428,7 +2428,7 @@ Com suporte em: Windows 10 versão 1809 ou posterior e Windows 11; Intune-Reboot
 
 ### Detectar Reinicialização Pendente do Windows Update
 
-`DetectPendingRestart` - Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations é registrado só como heurística e nunca dispara nada sozinho.
+`DetectPendingRestart` - Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations só é gravado no log do serviço e nunca conta.
 
 | Valor | Tipo | Padrão | Faixa |
 |---|---|---|---|

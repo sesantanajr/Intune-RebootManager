@@ -10,8 +10,8 @@ A restart cycle starts at the last valid boot and ends at the next one. In betwe
 flowchart LR
   A[Last valid boot] --> B[Monitoring]
   B -->|warning threshold, 120 h| C[Reminders and snoozes]
-  C -->|deadline minus countdown, or snoozes used| D[Final countdown, 15 min]
-  D -->|only when automatic restart is enabled| E[Restart]
+  C -->|"only with automatic restarts: 15 min before the deadline, or after the last snooze"| D[Final countdown, 15 min]
+  D --> E[Restart]
   E --> A
 ```
 
@@ -57,14 +57,14 @@ The service publishes the state in the `State` status value ([Status and reporti
 | `Monitoring` | Below the warning threshold. |
 | `Warning` | In the warning phase; reminders are due according to the repeat interval. |
 | `Snoozed` | A snooze is running. |
-| `DeferredByException` | The countdown or restart is held by a gate: maintenance calendar, an exception, reboot-loop protection, Windows shutting down, or waiting for a user to sign in. The reason is shown to the user in automatic modes. See [Exceptions and deferrals](Exceptions-and-Deferrals). |
+| `DeferredByException` | The countdown or restart is held by a gate: maintenance calendar, an exception, reboot-loop protection, Windows shutting down, or waiting for a user to sign in. The line *Deferral* of `status` names the reason. See [Exceptions and deferrals](Exceptions-and-Deferrals). |
 | `FinalWarning` | The final countdown is running. |
 | `RestartPending` | A restart is due but not requested right now, for example during the cooldown after a failed attempt, after automatic restarts were suspended for the cycle, or in the last minutes before the deadline when nobody is signed in. Critical reminders continue. |
 | `RestartInitiated` | A restart was requested; waiting for the new kernel boot. |
-| `RestartCompleted` | The new kernel boot after a requested restart was confirmed. |
-| `PolicyError` | The policy is invalid; no automatic restart happens. See [Troubleshooting](Troubleshooting). |
-| `Recovery` | The state file was unreadable; a new cycle was anchored at the current boot with the first-installation grace period. |
-| `AuditOnly` | Audit mode. |
+| `PolicyError` | The policy is invalid: the reminders go on with the last valid one, and no automatic restart happens. See [Troubleshooting](Troubleshooting). |
+| `AuditOnly` | Audit mode, or an invalid policy on a device that has never had a valid one. |
+
+A confirmed restart and a state file that could not be read are no states of their own: events 1601 and 1700 report them.
 
 ## Stages
 

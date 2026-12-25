@@ -60,8 +60,9 @@ Em execução:
 2. `PolicyLoader` normaliza tipos e faixas (números gravados como `REG_SZ` são aceitos) e registra valores desconhecidos como aviso.
 3. `PolicyValidator` confere as regras de sentido (limite de aviso menor que o tempo máximo, sequência decrescente, dias, horários,
    cores, URLs, locais das imagens...).
-4. Uma política **válida** vira a última política válida (guardada no estado). Uma política **inválida** mantém a última válida para
-   exibição, marca `PolicyValid = false` e **nenhuma reinicialização automática** acontece até a correção.
+4. Uma política **válida** vira a última política válida (guardada no estado). Com uma política **inválida** os lembretes continuam com
+   a última válida, `PolicyValid` fica falso e **nenhuma reinicialização automática** acontece até a correção. Sem uma política válida
+   anterior valem os padrões (auditoria).
 5. Uma política alterada passa a valer assim que fica dez segundos sem mudar. O Intune e a Política de Grupo gravam valor por valor, e
    metade de uma política não pode causar nem impedir uma reinicialização. Até lá vale a anterior, e nenhuma reinicialização
    automática é pedida.
@@ -73,7 +74,7 @@ Em execução:
 | `Enabled = 0` | Desativado |
 | `AuditMode = 1`, `ManagementMode = AuditOnly` ou `SnoozeStrategy = AuditOnly` | Somente auditoria (apenas log) |
 | `ManagementMode = NotifyOnly` ou `MandatoryRestart = 0` | Somente notificação (nunca reinicia) |
-| Caso contrário, `RestartBehavior = Graceful` | Uma tentativa; os aplicativos podem impedir |
+| Caso contrário, `RestartBehavior = Graceful` | Uma tentativa aceita pelo Windows; os aplicativos podem impedir |
 | Caso contrário, `RestartBehavior = Mandatory` (padrão) | Novas tentativas; os aplicativos podem impedir |
 | Caso contrário, `RestartBehavior = ForceAppsAfterCountdown` | Fecha os aplicativos: risco de perder dados |
 
@@ -119,21 +120,24 @@ stateDiagram-v2
   Monitoring --> Warning: limite de aviso
   Warning --> Snoozed: o usuário adia
   Snoozed --> Warning: fim do adiamento
-  Warning --> DeferredByException: apresentação, reunião, bateria, app crítico...
-  DeferredByException --> Warning: exceção encerrada ou tempo esgotado
   Warning --> FinalWarning: prazo - contagem, ou adiamentos esgotados
-  FinalWarning --> RestartPending: fim da contagem (espera do calendário)
+  Warning --> DeferredByException: contagem devida, calendário ou exceção segura
+  Warning --> RestartPending: contagem devida, ninguém conectado
+  DeferredByException --> FinalWarning: permitido de novo, nova contagem
+  FinalWarning --> DeferredByException: fim da contagem, calendário ou exceção segura
   FinalWarning --> RestartInitiated: fim da contagem
-  RestartPending --> RestartInitiated: janela permitida
-  RestartInitiated --> RestartCompleted: novo kernel confirmado
-  RestartInitiated --> Warning: sem confirmação em 10 min, ou 3 min quando o usuário pediu
-  RestartCompleted --> Monitoring
+  RestartPending --> RestartInitiated: prazo, ninguém conectado
+  RestartPending --> FinalWarning: fim do intervalo, nova contagem
+  RestartInitiated --> RestartPending: sem confirmação em 10 min
+  RestartInitiated --> Warning: sem confirmação em 3 min, pedido do usuário
+  RestartInitiated --> Monitoring: novo kernel confirmado
   Monitoring --> AuditOnly: modo de auditoria
   Monitoring --> PolicyError: política inválida
-  Monitoring --> Recovery: arquivo de estado ilegível
-  Recovery --> Monitoring
   Monitoring --> Disabled: Enabled = 0
 ```
+
+O código tem mais dois estados, `RestartCompleted` e `Recovery`. Eles só existem dentro de uma avaliação e nunca são publicados; os
+eventos 1601 e 1700 os informam.
 
 ### Regras do prazo
 
@@ -143,8 +147,9 @@ stateDiagram-v2
 * A **contagem final** (`FinalCountdownMinutes`) termina no prazo. Sem ninguém conectado não há contagem, e a reinicialização vem no
   prazo.
 * Pisos valem nos dois casos e protegem quem acabou de conhecer o produto: a reinicialização vem pelo menos
-  `max(MinimumNoticeHours, FinalCountdownMinutes)` depois do primeiro lembrete que realmente apareceu; depois da instalação ou da
-  recuperação do estado vale `FirstInstallGraceHours`, também através de boots; depois de retomar ou entrar na conta,
+  `max(MinimumNoticeHours, FinalCountdownMinutes)` depois do momento em que o primeiro lembrete era devido, também quando não havia
+  ninguém conectado ou uma reunião o segurou (um fim de semana sem lembretes e uma reinicialização agendada pelo usuário não contam);
+  depois da instalação ou da recuperação do estado vale `FirstInstallGraceHours`, também através de boots; depois de retomar ou entrar na conta,
   `PostResumeGraceMinutes` / `PostLogonGraceMinutes` adiam a reinicialização (no máximo três vezes por ciclo; uma retomada e o logon
   logo depois dela são uma só).
 * Os lembretes de um ciclo recomeçam, com o aviso inteiro e todos os adiamentos, quando a política passa a reiniciar o dispositivo
@@ -159,7 +164,8 @@ stateDiagram-v2
 * Uma contagem que ninguém pôde ver (o dispositivo dormia, ninguém estava conectado) é mostrada de novo por pelo menos cinco minutos.
   Depois de uma hora de interrupções assim, um minuto precisa bastar, para que a reinicialização venha no fim.
 * Uma contagem em andamento termina quando a reinicialização não é mais devida, por exemplo porque a política agora dá mais tempo
-  (evento 1502). Uma reinicialização agendada pelo usuário continua.
+  (evento 1502). Uma reinicialização agendada pelo usuário continua, a menos que a política agora ative a auditoria ou desative o
+  produto (evento 1304).
 * O usuário pode agendar a reinicialização para um horário até o prazo e cancelar o agendamento até ela começar. Até a contagem não há
   lembretes. O serviço cancela o agendamento quando o prazo passa a vir antes do horário escolhido.
 
@@ -184,12 +190,12 @@ stateDiagram-v2
    nova contagem vem depois de `RestartRetryCooldownMinutes`, sem contar como tentativa. 24 horas depois da primeira recusa, e na hora
    quando um usuário pediu a reinicialização, a chamada é repetida com `SHUTDOWN_GRACE_OVERRIDE` e toma o lugar daquele desligamento.
    `InitiateSystemShutdownExW` não tem essa opção: com vários usuários e sem forçar aplicativos, essas recusas passam então a contar
-   como tentativas. Cada chamada e a resposta ficam no log (eventos 1600 e 1602).
+   como tentativas. Cada chamada e a resposta ficam no log do serviço (IDs 1600 e 1602).
 5. A reinicialização só é **confirmada** por um novo kernel. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa
    conta como falha; novas tentativas seguem `RestartRetryLimit` e `RestartRetryCooldownMinutes`. Tentativas que falharam são
    esquecidas quando a política muda o modo efetivo e depois de uma atualização do produto.
-6. **Proteção contra loop**: seis reinicializações automáticas em 24 h, ou duas seguidas menos de 60 minutos após o boot, bloqueiam
-   novas reinicializações automáticas por 24 h.
+6. **Proteção contra loop**: depois de seis reinicializações automáticas em 24 h a próxima é bloqueada, e depois de duas seguidas a
+   menos de 60 minutos do boot, uma terceira que também seria tão cedo. As reinicializações automáticas esperam então 24 h.
 
 `AbortSystemShutdown` nunca é chamado: reinicializações do Windows Update, do Intune e do Configuration Manager nunca são canceladas,
 e o Windows Update nunca é desativado.
@@ -199,7 +205,7 @@ e o Windows Update nunca é desativado.
 * O serviço inicia o agente em cada sessão elegível com o token do usuário conectado (`WTSQueryUserToken`, `CreateProcessAsUser`):
   todas as sessões interativas, ou só a do console com `SharedDeviceBehavior = NotifyConsoleOnly`.
 * O agente só roda enquanto há algo a mostrar: um estágio de lembrete ou uma reinicialização agendada, em um modo que fala com o
-  usuário. Em auditoria, desativado ou com política inválida, nenhum agente roda.
+  usuário. Em auditoria e com `Enabled = 0` nenhum agente roda.
 * Há um agente por sessão. Quando ele termina e ainda é necessário, o serviço o inicia de novo, no máximo a cada dois minutos.
 * Quando nenhum agente responde em uma sessão durante a contagem final, por exemplo porque outro software o bloqueia, o próprio Windows
   avisa o usuário depois de um minuto a que horas o computador reinicia (`WTSSendMessage`, evento 2101). Quando o Windows não informa

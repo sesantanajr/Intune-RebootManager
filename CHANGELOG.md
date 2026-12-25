@@ -6,17 +6,18 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [2.0.0] - 2026-12-25
 
 The largest update so far: the whole solution was reviewed, and the service, the window, the policies, the installer and the Intune
-scripts were corrected and rewritten where necessary. The rules of the product and all policy values are the same as in version 1.0.
+scripts were corrected and rewritten where necessary. Version 2.0 reads every policy value of version 1.0 and adds one; some rules for
+the deadline, the notice and the reminders were corrected (see *Fixed*).
 
 ### Read before you upgrade
 
 * **Automatic restarts now really happen.** Version 1.0 asked Windows for the restart in a way that Windows refuses while a user is
   signed in (error 1191); only `RestartBehavior` = 2, which closes apps by force, worked. Where `ManagementMode` = 2,
   `MandatoryRestart` = 1 and `AuditMode` = 0 are set, computers that are over the limit restart after the upgrade. Where version 1.0
-  had tried without success, the users first get the minimum notice of the policy again (`MinimumNoticeHours`, 4 hours by default),
-  then the visible countdown. Tell your users first, or go back to notify-only for the first days.
+  had tried without success, the reminders start over with the minimum notice of the policy (`MinimumNoticeHours`, 4 hours by default);
+  the visible countdown is the last part of it. Tell your users first, or go back to notify-only for the first days.
 * **The upgrade is in place.** In Intune, let version 2.0.0 supersede version 1.0.0 with *Uninstall previous version* = No. The cycle,
-  the used snoozes, the logs and the policy are kept.
+  the used snoozes, the logs and the policy are kept; the snoozes start over only where automatic restarts of version 1.0 had failed.
 * **The policies stay as they are.** Version 2.0 reads every value of version 1.0. The new ADMX has a namespace of its own and is
   imported next to the old one; import it when you want the new setting or the corrected texts.
 * **Requirements:** Windows 10 version 1809 or later, or Windows 11, on x64; Windows 11 on ARM64.
@@ -37,6 +38,8 @@ scripts were corrected and rewritten where necessary. The rules of the product a
   event 1074 is only used when they are missing, so the display language of Windows does not matter any more.
 * The namespace of the ADMX has a version (`Jornada365.Policies.RebootManager.V2`), so that a new version can be imported in Intune
   while the old one is in use. The help texts were reviewed against the code.
+* The policy *Configure Restart Deadline* is now called *Configure Minimum Notice*: that is what it always set (`MinimumNoticeHours`).
+  Its registry value and its technical name have not changed.
 * The reminder program looks at the presentation, full-screen and microphone signals only when your policy uses them.
 * The health remediation asks the service itself whether it works; the uptime scripts use its live answer. The scripts for detection,
   health and compliance work in the 32-bit and the 64-bit PowerShell, and without a signature where App Control or AppLocker
@@ -54,8 +57,9 @@ scripts were corrected and rewritten where necessary. The rules of the product a
 * *Restart now* always asks first when other people are signed in to the same computer, and says that their sessions end too.
 * `status` shows the version of the service, the last evaluation, the validity of the policy, the compliance, and says in words whether
   this computer will be restarted automatically and, if not, which setting prevents it. `preview --stage Scheduled`.
-* Events 1002 (the service has a problem) and 1304 (scheduled restart cancelled). Events 1600 and 1602 say who asked Windows for the
-  restart, how, and what Windows answered.
+* Events 1002 (the service has a problem) and 1304 (scheduled restart cancelled).
+* The service log says what holds an automatic restart that is due (calendar, protection against restart loops, nobody signed in), which
+  signs of a pending update were found, who asked Windows for the restart, how, and what Windows answered.
 * Attestation of the release files (`gh attestation verify`), and optional code signing in `Build-IntunePackage.ps1`.
 * Tests of the installer, of the upgrade from version 1.0.0 and of the reminders in a real user session on Windows Server 2022, Windows
   Server 2025 and Windows 11 for ARM64, for every change. In addition 400 simulated computers with random policies, users and accidents,
@@ -94,6 +98,8 @@ Restart
 Reminders
 
 * The first notification of a user was never sent: the state of the notifications can only be read after the first one.
+* The reminders stopped while the policy was invalid. They now go on with the last valid policy; automatic restarts still wait until the
+  policy is corrected.
 * The window took the keyboard away from the app in use.
 * The window of the final countdown could come up to a minute late and without a sound.
 * A reminder could promise a restart at a time that was already over.

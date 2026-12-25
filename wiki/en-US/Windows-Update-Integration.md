@@ -23,7 +23,7 @@ The service checks, at most every 5 minutes:
 | `Microsoft.Update.SystemInfo` `RebootRequired` (Windows Update Agent API) | Pending restart (named source `WindowsUpdateAgent`) |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` key exists | Pending restart (`WindowsUpdateRebootRequiredKey`) |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` key exists | Pending restart (`ComponentBasedServicing`) |
-| `PendingFileRenameOperations` in `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` | Recorded as a **heuristic** only; it never triggers anything alone |
+| `PendingFileRenameOperations` in `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` | A hint only: written to the service log, it never triggers anything |
 
 Only the Windows Update Agent API is an official signal. The registry keys are conventions that Microsoft does not document as an API contract, so treat them as best effort ([Known limitations](Known-Limitations)). When a pending restart is detected, the dialog adds the note "Windows updates are waiting for this restart.", and the status key publishes `PendingUpdateRestart = 1`.
 
@@ -64,4 +64,4 @@ The product never calls `AbortSystemShutdown`. A Windows Update, Intune or Confi
 | Make devices with pending updates restart sooner | `PendingRestartNotification = 1` with a `PendingRestartDeadlineHours` that fits your SLA |
 | Restart without installing updates | `CoordinateRestartRequests = 0` |
 
-You can see detection results in the status key and the Verbose log ([Logs](Logs), [Status and reporting](Status-and-Reporting)).
+The status key shows the result (`PendingUpdateRestart`), and a line in the service log names the signs whenever they change ([Status and reporting](Status-and-Reporting), [Logs](Logs)).

@@ -83,10 +83,10 @@ Todas recebem os lembretes e veem a contagem. No fim, o computador reinicia para
 Os aplicativos podem perguntar, e o Windows espera. Um aplicativo que não responde pode segurar a reinicialização; o serviço então tenta de novo. Só `RestartBehavior = 2` fecha os aplicativos à força, e aí o trabalho não salvo se perde ([Modos de reinicialização](Modos-de-Reinicializacao)).
 
 **Ele reinicia durante uma reunião ou apresentação?**
-Apresentações e reuniões (reconhecidas por um aplicativo de reunião conhecido que usa o microfone) seguram a reinicialização, por padrão por até 120 minutos em cada ciclo ([Exceções e adiamentos automáticos](Excecoes)).
+Apresentações e reuniões (reconhecidas por um aplicativo de reunião conhecido que usa o microfone) seguram a reinicialização que vem depois do último adiamento, por padrão por até 120 minutos em cada ciclo. O prazo absoluto (168 horas por padrão) não espera por elas, a menos que você defina `DeadlinePrecedence = 1` ([Exceções e adiamentos automáticos](Excecoes)).
 
 **Posso limitar as reinicializações à noite?**
-Sim, com uma janela de manutenção. Por padrão, o prazo é mais forte que a janela; `DeadlinePrecedence = 1` muda isso ([Janelas de manutenção](Janelas-de-Manutencao)).
+Sim, com uma janela de manutenção. Por padrão, o prazo absoluto é mais forte que a janela; `DeadlinePrecedence = 1` muda isso ([Janelas de manutenção](Janelas-de-Manutencao)).
 
 **Ele cancela reinicializações do Windows Update?**
 Não. Nunca cancela uma reinicialização do Windows Update, do Intune ou do Configuration Manager ([Integração com o Windows Update](Integracao-com-Windows-Update)).
@@ -95,7 +95,7 @@ Não. Nunca cancela uma reinicialização do Windows Update, do Intune ou do Con
 Não por muito tempo. Enquanto há outro desligamento agendado, o Windows pode recusar o serviço (erro 1190). O serviço espera até 24 horas por esse desligamento e depois toma o lugar dele. Só um computador com várias pessoas conectadas é exceção ([Limitações conhecidas](Limitacoes-Conhecidas)).
 
 **O que acontece quando a política é inválida?**
-A última política válida continua em uso para exibição, `PolicyValid` fica em 0 e nada reinicia automaticamente até a correção ([Solução de problemas](Solucao-de-Problemas)).
+Os lembretes continuam com a última política válida, `PolicyValid` fica em 0 e nada reinicia automaticamente até a correção. Sem uma política válida anterior valem os padrões: o produto só observa ([Solução de problemas](Solucao-de-Problemas)).
 
 **Como paro tudo rapidamente?**
 Defina `AuditMode = 1` ou `Enabled = 0`. O serviço aplica cerca de dez segundos depois que o dispositivo recebe a política e interrompe uma contagem em andamento ([Estratégia de implantação](Estrategia-de-Implantacao)).
@@ -112,7 +112,7 @@ A janela aceita teclado, leitores de tela, alto contraste, tema claro e escuro e
 `Get-Status.ps1`, `RebootManager.Diagnostics.exe status` ou a chave de status no registro ([Status e relatórios](Status-e-Relatorios)).
 
 **Por que um computador não reiniciou?**
-O `RebootManager.Diagnostics.exe status` diz em palavras, na linha *Automatic restart*. Os eventos 1600 e 1602 dizem o que o Windows respondeu ([Solução de problemas](Solucao-de-Problemas)).
+O `RebootManager.Diagnostics.exe status` diz em palavras: a linha *Automatic restart* conta o que a política permite, e a linha *Deferral*, o que segura a reinicialização agora. O evento 1602 traz a resposta do Windows quando ele recusou ([Solução de problemas](Solucao-de-Problemas)).
 
 **Onde ficam os logs?**
 `J365-RebootManager-*.log`, junto dos logs do Intune ou na pasta `Logs` do produto, e o log de eventos de Aplicativo ([Registros de log](Registros-de-Log), [IDs de evento](IDs-de-Evento)).

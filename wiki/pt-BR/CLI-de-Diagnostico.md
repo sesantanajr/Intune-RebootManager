@@ -41,7 +41,7 @@ Uma opção digitada errada é um erro e mostra os valores aceitos. Ela nunca é
 
 Pede o status ao serviço pelo pipe nomeado. A saída em texto tem uma linha para cada item: versão do serviço, última avaliação, política (válida ou INVALID), conformidade, estado, modo, reinicialização automática, estágio, ciclo, uptime do ciclo, último boot válido, prazo, fim da contagem, fim do adiamento, reinicialização agendada, adiamentos usados e restantes, reinicialização pendente do Windows Update e o motivo pelo qual uma reinicialização está em espera (*Deferral*). Os horários são locais.
 
-A linha **Automatic restart** responde à pergunta mais frequente. Ela diz `yes, from 168 h without a restart, always after a visible countdown of 15 min` ou `no`, seguido das configurações que impedem a reinicialização.
+A linha **Automatic restart** responde à pergunta mais frequente. Ela diz `yes, after 168 h without a restart, or earlier after the last snooze; signed-in users see a countdown of 15 min` ou `no`, seguido das configurações que impedem a reinicialização.
 
 Com `--json`, os mesmos dados saem em JSON, sem as configurações da interface. Se o serviço não responde (parado, não instalado, conexão recusada), a ferramenta mostra os valores da chave de status do registro como último status publicado e termina com 2. A saída em JSON é então um objeto com `ServiceReachable = false`, `Error` e `LastPublished`. Veja [Status e relatórios](Status-e-Relatorios).
 

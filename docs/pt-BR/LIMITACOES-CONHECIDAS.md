@@ -13,16 +13,16 @@ automáticas. O que foi testado em cada sistema está no [VALIDATION.md](../../V
    trabalho não salvo se perde ([modos de reinicialização](../../wiki/pt-BR/Modos-de-Reinicializacao.md)).
 2. **Várias pessoas conectadas ao mesmo tempo não decidem juntas.** O *Reiniciar agora* avisa que há outras pessoas conectadas, mas
    quem confirma reinicia o computador para todas. A reinicialização automática também não espera por elas, a menos que você escolha
-   *DeferWhileMultipleUsers*, como faz o perfil SharedDevices; ela então espera por até duas horas
-   ([dispositivos compartilhados](../../wiki/pt-BR/Dispositivos-Compartilhados.md)).
+   *DeferWhileMultipleUsers*, como faz o perfil SharedDevices; ela então espera por até duas horas, no prazo absoluto só com
+   `DeadlinePrecedence = 1`, que esse perfil define ([dispositivos compartilhados](../../wiki/pt-BR/Dispositivos-Compartilhados.md)).
 3. **Reinicializações do Windows Update, do Intune e do Configuration Manager nunca são canceladas.** Elas podem vir antes do prazo do
    Reboot Manager. Uma reinicialização assim conta e começa um novo ciclo
    ([integração com o Windows Update](../../wiki/pt-BR/Integracao-com-Windows-Update.md)).
 4. **Um ciclo por computador.** Prazo e adiamentos pertencem ao computador, não ao usuário.
 5. **No Modern Standby, uma contagem pode terminar com a tela desligada.** Nesse tipo de suspensão, o Windows deixa os serviços
    trabalharem por instantes. A contagem só é mostrada de novo quando o serviço ficou parado por mais de dois minutos ou o Windows avisa
-   que voltou da suspensão. Computadores bloqueados estão cobertos: por padrão a contagem espera por eles, por no máximo
-   `MaximumExceptionMinutes` ([exceções](../../wiki/pt-BR/Excecoes.md)).
+   que voltou da suspensão. Com o computador bloqueado a contagem espera, por no máximo `MaximumExceptionMinutes`, mas no prazo absoluto
+   só com `DeadlinePrecedence = 1` ([exceções](../../wiki/pt-BR/Excecoes.md)).
 6. **Um desligamento que outra pessoa ou programa agendou pode segurar a reinicialização automática por um dia.** O Windows recusa o
    serviço enquanto há outro desligamento agendado (erro 1190). O serviço espera até 24 horas por ele e depois toma o lugar dele. Com
    várias pessoas conectadas, o Windows só permite isso a uma reinicialização que fecha os aplicativos à força. Com Graceful e Mandatory,

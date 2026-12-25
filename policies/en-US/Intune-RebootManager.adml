@@ -270,8 +270,8 @@ Dependencies: None.
 Operational impact: Users can lose unsaved work if Force Apps After Countdown is selected.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
-      <string id="RestartDeadline">Configure Restart Deadline</string>
-      <string id="RestartDeadline_Help">Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before.
+      <string id="RestartDeadline">Configure Minimum Notice</string>
+      <string id="RestartDeadline_Help">Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before. The final countdown is its last part. The deadline itself is set by Configure Maximum Uptime. Version 1.0 called this policy Restart Deadline.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -363,7 +363,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
       <string id="NoUserBehavior_RestartAtDeadline">Restart at the deadline</string>
       <string id="NoUserBehavior_WaitForUser">Wait for a user session</string>
       <string id="OverdueDeviceBehavior">Configure Overdue Device Behavior</string>
-      <string id="OverdueDeviceBehavior_Help">Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
+      <string id="OverdueDeviceBehavior_Help">Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the time of Configure Minimum Notice, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -526,7 +526,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="MinimumSnoozeDuration">Configure Minimum Snooze Duration</string>
-      <string id="MinimumSnoozeDuration_Help">When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered and the final phase starts instead.
+      <string id="MinimumSnoozeDuration_Help">When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered; the reminders go on until the final countdown starts.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -1433,7 +1433,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="MinimumBatteryLevel">Configure Minimum Battery Level</string>
-      <string id="MinimumBatteryLevel_Help">When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration). 0 turns the check off. Used when Defer When Running On Battery is disabled.
+      <string id="MinimumBatteryLevel_Help">When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration and, by default, by the absolute deadline). 0 turns the check off. Used when Defer When Running On Battery is disabled.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -1485,7 +1485,7 @@ Dependencies: Defer During Critical Applications must be enabled.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="MaximumExceptionDuration">Configure Maximum Exception Duration</string>
-      <string id="MaximumExceptionDuration_Help">Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. 0 disables all exceptions.
+      <string id="MaximumExceptionDuration_Help">Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. At the absolute deadline they count only when Configure Deadline Precedence is set to windows and exceptions first. 0 disables all exceptions.
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -1502,7 +1502,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="LockedSessionBehavior">Configure Locked Session Behavior</string>
-      <string id="LockedSessionBehavior_Help">ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration).
+      <string id="LockedSessionBehavior_Help">ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration and, by default, by the absolute deadline).
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -1521,7 +1521,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
       <string id="LockedSessionBehavior_ContinueCountdown">Continue the countdown</string>
       <string id="LockedSessionBehavior_DeferWhileLocked">Defer while locked</string>
       <string id="SharedDeviceBehavior">Configure Shared Device Behavior</string>
-      <string id="SharedDeviceBehavior_Help">A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration).
+      <string id="SharedDeviceBehavior_Help">A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration and, by default, by the absolute deadline).
 
 If you enable this policy setting: the values below are written to the registry and applied at the next evaluation (within seconds).
 
@@ -1597,7 +1597,7 @@ Dependencies: None.
 
 Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootManager 1.0 or later</string>
       <string id="DetectPendingRestart">Detect Windows Update Pending Restart</string>
-      <string id="DetectPendingRestart_Help">Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is recorded only as a heuristic and never triggers anything alone.
+      <string id="DetectPendingRestart_Help">Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is only written to the service log and never counts.
 
 If you enable this policy setting: The pending state is detected, shown in messages and used by Configure Pending Restart Notification.
 

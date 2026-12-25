@@ -30,11 +30,11 @@ The seven reference profiles differ only in the values below (Critical and Share
 |---|---|---|---|---|---|---|---|---|---|
 | Audit | Nothing: logs only | **Enabled** | Audit only | Not configured | 168 | 120 | | | |
 | NotificationOnly | Reminders, never an automatic restart | Disabled | Notify only | Disabled | 168 | 120 | 480,240,120,60,30 | 5 | |
-| Relaxed | Restart after 14 days | Disabled | Enforce | Enabled | 336 | 240 | 1440,720,480,240,120,60 | 6 | 30 |
-| **Balanced** | Restart after 7 days | Disabled | Enforce | Enabled | 168 | 120 | 480,240,120,60,30 | 5 | 15 |
-| Strict | Restart after 5 days | Disabled | Enforce | Enabled | 120 | 96 | 240,120,60,30 | 4 | 15 |
-| Critical | Restart after 3 days | Disabled | Enforce | Enabled | 72 | 48 | 120,60,30 | 3 | 10 |
-| SharedDevices | Restart after 7 days, in a night window | Disabled | Enforce | Enabled | 168 | 120 | 240,120,60 | 3 | 15 |
+| Relaxed | Restart after 14 days, or after the last snooze | Disabled | Enforce | Enabled | 336 | 240 | 1440,720,480,240,120,60 | 6 | 30 |
+| **Balanced** | Restart after 7 days, or after the last snooze | Disabled | Enforce | Enabled | 168 | 120 | 480,240,120,60,30 | 5 | 15 |
+| Strict | Restart after 5 days, or after the last snooze | Disabled | Enforce | Enabled | 120 | 96 | 240,120,60,30 | 4 | 15 |
+| Critical | Restart after 3 days, or after the last snooze | Disabled | Enforce | Enabled | 72 | 48 | 120,60,30 | 3 | 10 |
+| SharedDevices | The same as Balanced, in a night window | Disabled | Enforce | Enabled | 168 | 120 | 240,120,60 | 3 | 15 |
 
 **Suggested pilot:** one week with **Audit** (check the logs: who would have been reminded), one week with
 **NotificationOnly** (users see reminders, nothing restarts), then **Balanced**. You edit the same configuration profile
@@ -107,8 +107,8 @@ Balanced profile:
 | Configure Maximum Snoozes | Enabled | 5 | `MaximumSnoozes` |
 | Configure Final Countdown | Enabled | 15 | `FinalCountdownMinutes` |
 
-Automatic restarts need all three: Audit Mode disabled, Management Mode = Enforce and Mandatory Restart enabled. With any
-one of them missing the product only notifies.
+Automatic restarts need all three: Audit Mode disabled, Management Mode = Enforce and Mandatory Restart enabled. While Audit Mode
+is not disabled, users see nothing at all; with one of the other two missing, the product only notifies.
 For the first pilot week, use the **Audit** row of [Choose a profile](#choose-a-profile) instead.
 
 ![Select Management Mode set to Enforce](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/07-profile-management-mode-enforce.png)
@@ -284,15 +284,16 @@ Logs (CMTrace format): `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs`
 
 ## What the user sees
 
-With NotificationOnly or a restart profile, the user gets Windows notifications and, from the warning stage on, this
-window (pictures rendered by the real application in preview mode with sample data). More stages, themes and Portuguese:
+With NotificationOnly or a restart profile, the user gets Windows notifications. This window opens from the notification or from the
+icon in the notification area, by itself when a notification cannot be shown, and always for the final countdown. The pictures were
+rendered by the real application in preview mode, with sample data. More stages, themes and Portuguese:
 [Notifications](Notifications).
 
 | Reminder (warning stage) | Final countdown |
 |---|---|
 | ![Reminder window, warning stage](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-Warning-light.png) | ![Final countdown window](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-FinalCountdown-light.png) |
 
-Closing the window never grants a snooze. When the snoozes run out, the final countdown starts and the device restarts at
+Closing the window never grants a snooze. When the last snooze has ended, the final countdown starts and the device restarts at
 its end (restart profiles only).
 
 ## Upgrade from version 1.0
@@ -314,8 +315,8 @@ If the values are missing for a moment between the two profiles, the product ret
 
 **Before you upgrade devices with automatic restarts:** version 1.0 could not restart a device while a user was signed in, unless
 apps were forced to close (Windows refused the request with error 1191). Version 2.0 does restart it. Where version 1.0 had tried
-without success, the reminders start over: first the minimum notice of your policy (4 hours by default), then the visible countdown,
-then the restart. Tell your users.
+without success, the reminders start over with the minimum notice of your policy (4 hours by default). The visible countdown is the
+last part of it, and then the device restarts. Tell your users.
 
 ## What has not been tested yet
 

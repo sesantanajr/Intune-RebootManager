@@ -16,8 +16,8 @@ The message and title policies accept variables written as `{Name}`. The agent r
 | `{UptimeHours}` | Total hours since the last valid boot, truncated |
 | `{UptimeMinutes}` | Total minutes since the last valid boot, truncated |
 | `{LastBootDate}` | Date and time of the last valid boot, localized |
-| `{Deadline}` | Restart deadline, localized date and time; "No automatic restart" when none applies |
-| `{RemainingTime}` | Time until the deadline; empty when there is no deadline |
+| `{Deadline}` | The deadline, localized date and time. It is always there, also in notification-only mode, in which nothing restarts by itself |
+| `{RemainingTime}` | Time until the deadline |
 | `{RemainingSnoozes}` | Postponements left; "No limit" when unlimited |
 | `{NextSnooze}` | Duration of the next snooze; empty when no snooze is available |
 | `{Countdown}` | Final countdown remaining, as `m:ss` under 10 minutes; empty when no countdown is running |

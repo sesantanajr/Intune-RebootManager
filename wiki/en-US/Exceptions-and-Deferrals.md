@@ -2,7 +2,7 @@
 
 Português (Brasil): [Exceções e adiamentos automáticos](Excecoes)
 
-Some situations make a restart a bad idea even at the deadline: a presentation, a meeting, a low battery. This page explains the two separate mechanisms that respect them, how each exception is detected, the per-cycle budget that keeps exceptions from postponing a restart forever, and how deferrals are reported. Exceptions never cancel Windows Update, Intune or Configuration Manager restarts.
+Some situations make a restart a bad idea: a presentation, a meeting, a low battery. They hold the restart that follows the last postponement; at the absolute deadline the restart comes anyway, unless you set `DeadlinePrecedence = 1`. This page explains the two separate mechanisms that respect them, how each exception is detected, the per-cycle budget that keeps exceptions from postponing a restart forever, and how deferrals are reported. Exceptions never cancel Windows Update, Intune or Configuration Manager restarts.
 
 ## Two mechanisms
 

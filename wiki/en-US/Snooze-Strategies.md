@@ -36,7 +36,7 @@ Examples use the default sequence `480,240,120,60,30` and `MaximumSnoozes = 5`.
 
 1. The nominal duration comes from the strategy (see above).
 2. It is shortened so that the snooze ends no later than the start of the final countdown: `deadline - FinalCountdownMinutes`.
-3. If the shortened duration is below `MinimumSnoozeMinutes`, no snooze is offered and the final phase begins instead.
+3. If the shortened duration is below `MinimumSnoozeMinutes`, no snooze is offered; the reminders go on until the final countdown starts.
 4. When the snooze ends, the next reminder is due immediately.
 
 With the last snooze the deadline in the reminder changes: in the automatic restart modes the restart follows that snooze, so the deadline is now its end plus the final countdown. The window and the notification say so before the click: "This is the last postponement. When it ends, your computer restarts after a countdown." The floors still hold ([Deadlines and final countdown](Deadlines-and-Final-Countdown#floors)): the minimum notice or the time after a sign-in can put the restart later, and reminders fill the time in between.

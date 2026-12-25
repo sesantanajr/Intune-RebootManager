@@ -13,12 +13,12 @@ Start with the first checks: they name the cause in most cases. Then look up the
 
 | What you see | What it means |
 |---|---|
-| `Automatic restart: yes, …` | This computer will be restarted at its deadline |
+| `Automatic restart: yes, …` | This computer will be restarted at its deadline, or earlier, after the last snooze |
 | `Automatic restart: no (AuditMode = 1, …)` | The settings in parentheses prevent it |
 | `Mode: AuditOnly` | The product only observes: no reminders, no restarts. This is the default |
 | `Deferral: …` | What is holding the restart now (table [below](#the-computer-did-not-restart)) |
 | `Service not reachable`, exit code 2 | The service is stopped, starting or hanging. The last known status is shown |
-| `Result: INVALID` | A value is wrong. The lines above name it; nothing restarts automatically |
+| `Result: INVALID` | A value is wrong. The lines above name it. The reminders go on with the last valid policy; nothing restarts automatically |
 
 More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in the Application event log, source `Jornada365-RebootManager` ([Event IDs](Event-IDs)).
 
@@ -51,8 +51,8 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | Symptom | Cause | What to do |
 |---|---|---|
 | `Get-Configuration.ps1` lists nothing | The profile has not arrived, or it is assigned to users | Assign it to **devices** and synchronize ([Intune ADMX import](Intune-ADMX-Import)) |
-| State `PolicyError`, `PolicyValid = 0`, event 1101 | A value has the wrong type or is out of range, or values contradict each other (for example the warning threshold is not below the maximum uptime) | `validate-policy` names it. Correct the profile |
-| Mode `AuditOnly` although you want restarts | `AuditMode` is still 1. *Not configured* does not turn it off: set *Enable Audit Mode* to **Disabled** | [Restart modes](Restart-Modes) |
+| `PolicyValid = 0`, event 1101; state `PolicyError`, or `AuditOnly` when there was no valid policy before | A value has the wrong type or is out of range, or values contradict each other (for example the warning threshold is not below the maximum uptime) | `validate-policy` names it. Correct the profile |
+| Mode `AuditOnly` although you want restarts, `PolicyValid = 1` | `AuditMode` is still 1. *Not configured* does not turn it off: set *Enable Audit Mode* to **Disabled** | [Restart modes](Restart-Modes) |
 | Mode `NotifyOnly` although `ManagementMode = 2` | `MandatoryRestart` is not 1 | Enable *Enable Mandatory Restart* |
 | A setting has no effect | Wrong name or type. Unknown values are ignored with a warning in `J365-RebootManager-Policy.log` | Compare with the [Policy reference](Policy-Reference) |
 | The ADMX import fails | Portuguese ADML, or the namespace is in use | [Intune ADMX import](Intune-ADMX-Import#problems) |
@@ -64,13 +64,13 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | Nothing at all, mode `AuditOnly` or `Disabled` | By design | Move on to *Remind* ([Rollout strategy](Rollout-Strategy)) |
 | Nothing yet, state `Monitoring` or `Snoozed` | The first reminder comes after 120 hours by default, or a snooze is running | Expected |
 | The notification is only in the notification center | *Do not disturb* is on. Windows does not tell programs about it | `NotificationMode` 1 or 2 also opens the window. The final countdown always does ([Notifications](Notifications)) |
-| The reminder waits during a presentation, a full-screen app or a meeting | By design, until the last four hours before the deadline | [Exceptions and deferrals](Exceptions-and-Deferrals) |
+| The reminder waits during a presentation, a meeting or a full-screen app (the last one only with `DeferDuringFullScreen = 1`) | By design, until the last four hours before the deadline | [Exceptions and deferrals](Exceptions-and-Deferrals) |
 | No reminders on Saturday and Sunday | `WeekendBehavior = 1` | [Maintenance windows](Maintenance-Windows) |
 | Event 2101 | The agent could not be started in the session, or it does not answer | *Repair:* `Repair.ps1`. The service tries again every two minutes. Look also whether other security software blocks `RebootManager.UI.exe` |
 | A plain message of Windows with an OK button says when the computer restarts | No agent answered during the final countdown, so Windows told the user instead (event 2101) | The same as for event 2101 |
 | Only one of several users sees reminders | `SharedDeviceBehavior = 1`: only the person at the screen | [Shared and multi-user devices](Shared-and-Multi-User-Devices) |
 | The window says *The service is busy and did nothing* | The click had to wait for more than ten seconds, for example because the computer is very busy. Nothing happens later either | Try again in a minute. If it stays, *repair:* `Repair.ps1` |
-| The restart that the user had scheduled is gone, event 1304 | The deadline comes before that time now, for example because of a new policy or of an update that waits for a restart | Expected. The reminders are back, and an earlier time can be chosen |
+| The restart that the user had scheduled is gone, event 1304 | The deadline comes before that time now, for example because of a new policy or of an update that waits for a restart. Or the policy now sets audit mode or disables the product | Expected. In the first case the reminders are back, and an earlier time can be chosen |
 | The window closes by itself | Nobody answered for 10 minutes (`IgnoredNotificationTimeoutMinutes`) | Expected; it comes back. The final countdown stays |
 
 ## The computer did not restart
@@ -88,7 +88,7 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 |---|---|
 | The product must not restart this computer | `Automatic restart: no (…)` |
 | **An app holds the restart** | Event 1600 says *accepted by Windows*, but the computer stays on. Windows waits for an app with unsaved work. After 10 minutes event 1602 follows and, by default, a new countdown. `RestartBehavior = 2` closes apps by force ([Restart modes](Restart-Modes)) |
-| Windows refused the request | Event 1602 with the error code and the calls that were tried. Error 1191 in the list is normal when several people are signed in: the service then uses another call |
+| Windows refused the request | Event 1602 with the last error code. The line with *Calls:* in `J365-RebootManager-Service.log` names every call that was tried. Error 1191 in it is normal when several people are signed in: the service then uses another call |
 | Another program or user has scheduled a shutdown | Event 1602 with error 1190. The service tries again after the cooldown (30 minutes by default) and does not count it as an attempt. 24 hours after the first refusal the restart takes the place of that shutdown ([exception](Known-Limitations): several people signed in). Event 1074 in the **System** log names the program and the user. If people schedule shutdowns to avoid the restart, you can take away the user right *Shut down the system*: the Start menu then offers no restart, but *Restart now* of the reminder still works |
 | Windows is already shutting down | Event 1604 |
 | All retries are used | State `RestartPending`. Reminders go on until the next restart. Automatic restarts begin again earlier when the policy allows more attempts (`RestartRetryLimit`) or another behavior (`RestartBehavior`) |

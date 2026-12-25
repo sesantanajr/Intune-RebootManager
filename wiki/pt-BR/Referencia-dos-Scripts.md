@@ -78,7 +78,7 @@ Veja [Intune: Correções](Intune-Correcoes) e [Intune: Conformidade personaliza
 
 ## Logs
 
-Os scripts de instalação e as ferramentas que mudam algo gravam logs em formato CMTrace na pasta do Intune Management Extension, quando ela existe, ou na pasta `Logs` do produto. Um log maior que 2 MB é renomeado na execução seguinte e três arquivos antigos são mantidos. Instalação e desinstalação usam `J365-RebootManager-Install.log`; reparo e reset, `J365-RebootManager-Repair.log`; a exportação, `J365-RebootManager-Diagnostics.log` ([Registros de log](Registros-de-Log)).
+Os scripts de instalação e as ferramentas que mudam algo gravam logs em formato CMTrace na pasta do Intune Management Extension, quando ela existe, ou na pasta `Logs` do produto. Um log maior que 2 MB é renomeado na execução seguinte e três arquivos antigos são mantidos. Instalação e desinstalação usam `J365-RebootManager-Install.log`; reparo e reset, `J365-RebootManager-Repair.log`. A exportação não grava log ([Registros de log](Registros-de-Log)).
 
 ## Módulos
 

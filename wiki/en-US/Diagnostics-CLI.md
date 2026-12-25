@@ -41,7 +41,7 @@ A mistyped option is an error and names the accepted values. It is never ignored
 
 Asks the service over the named pipe. The text output has one line for each of these: service version, last evaluation, policy (valid or INVALID), compliance, state, mode, automatic restart, stage, cycle, uptime of the cycle, last valid boot, deadline, end of the countdown, end of the snooze, scheduled restart, snoozes used and left, pending Windows Update restart, and the reason why a restart is on hold (*Deferral*). Times are local.
 
-The line **Automatic restart** answers the most frequent question. It says either `yes, from 168 h without a restart, always after a visible countdown of 15 min` or `no`, followed by the settings that prevent it.
+The line **Automatic restart** answers the most frequent question. It says either `yes, after 168 h without a restart, or earlier after the last snooze; signed-in users see a countdown of 15 min` or `no`, followed by the settings that prevent it.
 
 With `--json` the same data is printed as JSON, without the interface settings. If the service does not answer (stopped, not installed, connection refused), the tool prints the values of the status registry key as the last published status and ends with 2. The JSON output is then an object with `ServiceReachable = false`, `Error` and `LastPublished`. See [Status and reporting](Status-and-Reporting).
 

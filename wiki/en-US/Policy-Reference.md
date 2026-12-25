@@ -12,7 +12,7 @@ Every policy at a glance: **102 policies** in 13 categories, which write **115 r
 * **Not configured means the default** of the tables below. The defaults only observe: no reminders, no restarts.
 * An automatic restart needs three settings together: `ManagementMode` = 2, `MandatoryRestart` = 1 and `AuditMode` = 0 ([Restart modes](Restart-Modes)).
 * Numbers are `REG_DWORD`, texts are `REG_SZ`. For numbers with names, the default is shown with its text in the editor.
-* A value outside its range makes the policy invalid. The product then keeps the last valid policy and never restarts the computer by itself until the value is corrected.
+* A value outside its range makes the policy invalid. The reminders then go on with the last valid policy, and the product never restarts the computer by itself until the value is corrected.
 * `RebootManager.Diagnostics.exe validate-policy` checks a computer, `effective-policy` shows what applies there ([Diagnostics CLI](Diagnostics-CLI)).
 * Ready-made combinations: [Reference profiles](Reference-Profiles).
 
@@ -61,7 +61,7 @@ Every policy at a glance: **102 policies** in 13 categories, which write **115 r
 | Policy | Value | Default | Range |
 |---|---|---|---|
 | Enable Mandatory Restart | `MandatoryRestart` | Disabled (0) | 0-1 |
-| Configure Restart Deadline | `MinimumNoticeHours` | 4 | 0-168 |
+| Configure Minimum Notice | `MinimumNoticeHours` | 4 | 0-168 |
 | Configure Final Countdown | `FinalCountdownMinutes` | 15 | 5-240 |
 | Configure Restart Behavior | `RestartBehavior` | Mandatory (retry, apps may block) (1) | 0 = Graceful, 1 = Mandatory, 2 = ForceAppsAfterCountdown |
 | Reopen Applications After Restart | `ReopenAppsAfterRestart` | Enabled (1) | 0-1 |

@@ -48,7 +48,7 @@ Use o `gpupdate` sem `/boot`: essa opção pode reiniciar o computador. O servi�
 
 ## Atualizar os modelos da versão 1.0
 
-Copie os arquivos novos sobre os antigos: os nomes são os mesmos. As configurações nos seus objetos de Política de Grupo permanecem, porque os valores de registro não mudaram. No editor, elas passam a ficar na categoria *Intune Reboot Manager 2*. Isso não precisa ser feito antes de atualizar o produto ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
+Copie os arquivos novos sobre os antigos: os nomes são os mesmos. As configurações nos seus objetos de Política de Grupo permanecem, porque os valores de registro não mudaram. No editor, elas passam a ficar na categoria *Intune Reboot Manager 2*, e *Configurar o Prazo da Reinicialização* agora se chama *Configurar o Aviso Mínimo*, que é o que essa política sempre definiu. Isso não precisa ser feito antes de atualizar o produto ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
 
 ## Política de Grupo e Intune juntos
 
@@ -61,4 +61,5 @@ Os dois gravam na mesma chave, `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`
 | Nenhum *Jornada 365* no editor | O arquivo ADMX não está na pasta que o editor usa. Com um Repositório Central, ele ignora a pasta local |
 | Um erro sobre recurso ou cadeia de caracteres | O arquivo ADML não corresponde ao ADMX, ou está na pasta de idioma errada |
 | Os valores não chegam ao computador | O objeto está vinculado a usuários em vez de computadores, ou filtrado |
-| O modo continua *AuditOnly* | Falta uma das três chaves da reinicialização: `RebootManager.Diagnostics.exe status` diz qual |
+| O modo continua *AuditOnly* | *Habilitar o Modo de Auditoria* precisa estar **Desabilitado** (*Não configurado* significa auditoria), e *Selecionar o Modo de Gerenciamento* não pode estar em *Somente auditoria* |
+| O modo é *NotifyOnly*, mas você quer reinicializações automáticas | *Selecionar o Modo de Gerenciamento* precisa estar em *Impor (reiniciar no prazo)* e *Habilitar Reinicialização Obrigatória* precisa estar **Habilitado**. `RebootManager.Diagnostics.exe status` diz qual falta |

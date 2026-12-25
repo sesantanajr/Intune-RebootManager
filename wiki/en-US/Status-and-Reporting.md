@@ -26,18 +26,18 @@ Written by the service while `ComplianceReporting = 1` (default). With `Complian
 
 | Value | Meaning |
 |---|---|
-| `State` | Engine state: `Disabled`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated`, `RestartCompleted`, `PolicyError`, `Recovery`, `AuditOnly` ([How the restart cycle works](How-the-Restart-Cycle-Works)) |
+| `State` | Engine state: `Disabled`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated`, `PolicyError`, `AuditOnly` ([How the restart cycle works](How-the-Restart-Cycle-Works)) |
 | `Mode` | Effective mode: `Disabled`, `AuditOnly`, `NotifyOnly`, `GracefulRestart`, `MandatoryRestart`, `ForceRestartAfterCountdown` ([Restart modes](Restart-Modes)) |
 | `Stage` | `None`, `Normal`, `Warning`, `Critical`, `FinalCountdown` |
 | `Compliance` | `Compliant` (uptime below the warning threshold), `WarningPeriod` (between the warning threshold and the maximum uptime), `Overdue` (at or beyond the maximum uptime) |
 | `UptimeHours` | Cycle uptime in hours with two decimals (a string; the dot is the decimal separator) |
 | `LastValidBootUtc` | Start of the current cycle (UTC, ISO 8601) |
 | `LastValidBootKind` | `FirstObservation`, `StateRecovery`, `ColdBootAfterRestart`, `ColdBootAfterShutdown`, `ColdBootUnexpected`, `ColdBootUnknownCause` or `HybridBoot` ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)) |
-| `DeadlineUtc` | Moment of the automatic restart (UTC), as the reminders show it ([definition](Deadlines-and-Final-Countdown#definitions)); empty when there is none |
+| `DeadlineUtc` | The deadline (UTC), as the reminders show it ([definition](Deadlines-and-Final-Countdown#definitions)). It is always there; the computer restarts at that moment only in the modes with automatic restarts (`Mode`) |
 | `SnoozesUsed`, `SnoozesRemaining` | Snooze counters; `SnoozesRemaining` is `unlimited` when there is no limit |
 | `PendingUpdateRestart` | 1 when Windows reports a pending restart ([Windows Update integration](Windows-Update-Integration)) |
 | `PolicyValid` | 1 when the policy is valid; 0 means an invalid policy and no automatic restart |
-| `PolicyHash` | Hash of the policy values as read, to compare configurations across devices |
+| `PolicyHash` | Hash of the effective policy values, defaults included, to compare configurations across devices |
 | `CycleId` | Identifier of the current cycle |
 | `LastEvaluationUtc` | Time of the last evaluation. The health Remediation reports a device whose service has not evaluated for more than five hours (the longest interval that the policy allows is four). |
 | `Version` | Product version reported by the service |
@@ -48,7 +48,7 @@ Written by the service while `ComplianceReporting = 1` (default). With `Complian
 |---|---|
 | `Compliant` | None |
 | `WarningPeriod` | Users receive reminders (when not in audit mode); no action needed |
-| `Overdue` | The device is past the maximum uptime. In enforce mode the final countdown has run or is running; check events 1400, 1401, 1500, 1602, 1603 ([Troubleshooting](Troubleshooting)). In audit mode nothing happens by design. |
+| `Overdue` | The device is past the maximum uptime. In enforce mode the restart is due, but the minimum notice, the 24 hours after the first installation, a grace period, the calendar or an exception can still hold it: the line *Deferral* of `status` and events 1400, 1401, 1500, 1602, 1603 say why ([Troubleshooting](Troubleshooting)). In audit mode nothing happens by design. |
 
 The state `AuditOnly` with `Compliance = Overdue` means the device would have been restarted in enforcement mode; it is the data you use to size a rollout ([Rollout strategy](Rollout-Strategy)).
 
@@ -66,7 +66,7 @@ Intune is the only reporting channel; the product itself sends nothing. For a fl
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' status
 ```
 
-The output adds the version of the running service, whether the policy restarts the computer automatically and why not, the end of the countdown and of the snooze, the scheduled restart and the reason of a deferral, which are not in the status key ([Diagnostics CLI](Diagnostics-CLI)). With `DiagnosticMode = 1` the service also writes the latest decision, including the reasons, to `C:\ProgramData\Jornada365\RebootManager\Diagnostics\last-decision.json`.
+The output adds whether the policy restarts the computer automatically and why not, the end of the countdown and of the snooze, the scheduled restart and the reason of a deferral, which are not in the status key ([Diagnostics CLI](Diagnostics-CLI)). With `DiagnosticMode = 1` the service also writes the latest decision, including the reasons, to `C:\ProgramData\Jornada365\RebootManager\Diagnostics\last-decision.json`.
 
 ## Limits
 

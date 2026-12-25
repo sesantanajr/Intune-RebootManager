@@ -85,7 +85,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
 & "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" effective-policy
 ```
 
-O serviço passa a usar uma política alterada assim que ela fica dez segundos sem mudar, sem reiniciar o serviço nem o computador (evento 1102). Um valor inválido torna a política inteira inválida: a última política válida continua em uso para exibição, e nada reinicia automaticamente (evento 1101).
+O serviço passa a usar uma política alterada assim que ela fica dez segundos sem mudar, sem reiniciar o serviço nem o computador (evento 1102). Um valor inválido torna a política inteira inválida: os lembretes continuam com a última política válida, e nada reinicia automaticamente (evento 1101).
 
 ## Problemas
 

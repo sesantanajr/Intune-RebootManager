@@ -23,7 +23,7 @@ Get-Content 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\J365-Reboot
 ```
 
 ```text
-<![LOG[[1500] Deadline reached at 168.0 h of uptime (mode MandatoryRestart).]LOG]!><time="09:41:07.512+180" date="12-12-2026" component="RebootManager.Service" context="" type="2" thread="12" file="">
+<![LOG[[1500] Deadline reached at 167.8 h of uptime (mode MandatoryRestart).]LOG]!><time="09:41:07.512+180" date="12-12-2026" component="RebootManager.Service" context="" type="2" thread="12" file="">
 ```
 
 * O número entre colchetes é o evento; a página [IDs de evento](IDs-de-Evento) explica todos.
@@ -33,8 +33,9 @@ Get-Content 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\J365-Reboot
 | Pergunta | Procure |
 |---|---|
 | Uma partida do Windows foi aceita como reinicialização? | 1010 sim, 1011 não |
-| Quem adiou, por quanto tempo? | 1301, 1302 |
-| Por que a reinicialização está esperando? | 1400, 1401 |
+| Quem adiou, por quanto tempo? | 1300 quem, 1301 por quanto tempo, 1302 recusado |
+| Por que a reinicialização está esperando? | 1400, 1401 para exceções; *The automatic restart waits* para o calendário e todo o resto. A linha *Deferral* do `status` traz o motivo que vale agora |
+| Uma atualização aguarda reinicialização, e como isso foi reconhecido? | *Signs of an update that waits for a restart* |
 | A reinicialização foi pedida, e o que o Windows respondeu? | 1600, 1602; a linha com *Calls:* traz cada chamada e a sua resposta |
 | Alguém viu o lembrete? | 1201 a 1204 |
 

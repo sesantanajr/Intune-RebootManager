@@ -28,7 +28,7 @@ O `Install.ps1` funciona como uma transação. A versão instalada continua func
 
 **Quando a instalação é interrompida** na etapa 3 ou 4, por exemplo por falta de energia, a anotação do caminho de volta fica ao lado da instalação (`C:\Program Files\Jornada365\RebootManager.undo`). A próxima instalação primeiro traz a versão anterior de volta e depois recomeça. A [correção de saúde](Intune-Correcoes) e o `Repair.ps1` também a trazem de volta. Até lá, o Intune não detecta o app e o instala de novo.
 
-O `State\state.json`, os logs e a política não são tocados. O serviço registra o evento 1800 (*Application updated from … to …; the cycle continues*). Adiamentos, prazos e o orçamento de exceções continuam.
+O `State\state.json`, os logs e a política não são tocados. O serviço registra o evento 1800 (*Application updated from … to …; the cycle continues*). Adiamentos, prazos e o orçamento de exceções continuam, a menos que reinicializações automáticas da versão anterior tenham falhado no computador: nesse caso os lembretes recomeçam com todos os adiamentos e o aviso mínimo inteiro, e um segundo evento 1800 diz isso.
 
 ```powershell
 # Só confere o pacote e este computador; nada é mudado

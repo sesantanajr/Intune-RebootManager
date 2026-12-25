@@ -48,7 +48,7 @@ Use `gpupdate` without `/boot`: that option may restart the computer. The servic
 
 ## Upgrade the templates from version 1.0
 
-Copy the new files over the old ones: they have the same names. The settings in your Group Policy objects stay, because the registry values have not changed. In the editor they are now in the category *Intune Reboot Manager 2*. You do not have to do this before you upgrade the product ([Upgrade and uninstall](Upgrade-and-Uninstall)).
+Copy the new files over the old ones: they have the same names. The settings in your Group Policy objects stay, because the registry values have not changed. In the editor they are now in the category *Intune Reboot Manager 2*, and *Configure Restart Deadline* is now called *Configure Minimum Notice*, because that is what it always set. You do not have to do this before you upgrade the product ([Upgrade and uninstall](Upgrade-and-Uninstall)).
 
 ## Group Policy and Intune together
 
@@ -61,4 +61,5 @@ Both write into the same key, `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`,
 | No *Jornada 365* in the editor | The ADMX file is not in the folder that the editor uses. With a Central Store it ignores the local folder |
 | An error about a resource or string | The ADML file does not belong to the ADMX file, or it is in the wrong language folder |
 | The values do not reach the computer | The object is linked to users instead of computers, or filtered |
-| The mode stays *AuditOnly* | One of the three keys for restarts is missing: `RebootManager.Diagnostics.exe status` says which one |
+| The mode stays *AuditOnly* | *Enable Audit Mode* must be **Disabled** (*Not configured* means audit), and *Select Management Mode* must not be *Audit only* |
+| The mode is *NotifyOnly*, but you want automatic restarts | *Select Management Mode* must be *Enforce (restart at the deadline)* and *Enable Mandatory Restart* must be **Enabled**. `RebootManager.Diagnostics.exe status` says which one is missing |

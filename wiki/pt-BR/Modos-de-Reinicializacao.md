@@ -2,7 +2,7 @@
 
 English: [Restart Modes](Restart-Modes)
 
-O modo efetivo resulta da combinação de cinco políticas e define o que o produto pode fazer quando um dispositivo ultrapassa os limites. Esta página explica a trava de três chaves, cada modo, como a reinicialização é executada e quais proteções existem. **O padrão só audita.**
+O modo efetivo resulta da combinação de seis políticas e define o que o produto pode fazer quando um dispositivo ultrapassa os limites. Esta página explica a trava de três chaves, cada modo, como a reinicialização é executada e quais proteções existem. **O padrão só audita.**
 
 ## A trava de três chaves
 
@@ -34,7 +34,7 @@ A avaliação segue esta ordem; a primeira condição verdadeira vence.
 | Desativado | Não | Não | Parada de emergência para toda a frota. Uma contagem em andamento é cancelada (evento 1502) e nenhum agente é iniciado. |
 | Somente auditoria | Não | Não | Calcula prazos e grava logs, eventos e status. Registra os marcos com o prefixo `[Audit]` (eventos 1200 e 1500). Nenhum agente é iniciado. |
 | Somente notificar | Sim | Não | Mostra lembretes até o estágio crítico, com repetição; não há contagem final automática. O usuário ainda pode reiniciar agora ou agendar. |
-| Graceful | Sim | Sim | Solicita a reinicialização **uma vez**; aplicativos com trabalho não salvo podem bloquear. |
+| Graceful | Sim | Sim | Uma única tentativa aceita pelo Windows; aplicativos com trabalho não salvo podem bloquear. |
 | Mandatory (padrão da reinicialização automática) | Sim | Sim | Como Graceful, mas tenta de novo após o intervalo, até `RestartRetryLimit`. Aplicativos podem bloquear. |
 | ForceAppsAfterCountdown | Sim | Sim | Fecha os aplicativos mesmo com trabalho não salvo (`SHUTDOWN_FORCE_OTHERS`). **Risco de perda de dados**; precisa ser escolhido explicitamente. |
 
@@ -53,7 +53,7 @@ A mensagem crítica padrão muda conforme o modo. Em modo automático: "O comput
    * `SHUTDOWN_INSTALL_UPDATES` entra quando `CoordinateRestartRequests` e `DetectPendingRestart` estão habilitadas e há reinicialização pendente do Windows Update. Se o Windows rejeitar as opções (erro 87), a chamada é repetida sem elas.
 5. A reinicialização só é **confirmada** por um novo boot de kernel (evento 1601). Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa conta como falha (evento 1602).
 
-Cada chamada e a resposta do Windows ficam no log do serviço e nos eventos 1600 e 1602.
+Cada chamada e a resposta do Windows ficam no `J365-RebootManager-Service.log` (IDs 1600 e 1602). Os eventos do log Aplicativo têm o motivo, as opções e o último erro.
 
 Em Graceful e Mandatory, um aplicativo com trabalho não salvo pode segurar a reinicialização. O Windows mostra então a própria tela, *Este aplicativo está impedindo a reinicialização*, e a pessoa decide ali. Só ForceAppsAfterCountdown garante a reinicialização, ao preço do trabalho não salvo.
 
@@ -63,14 +63,14 @@ Em Graceful e Mandatory, um aplicativo com trabalho não salvo pode segurar a re
 
 | Política | Padrão | Efeito |
 |---|---|---|
-| `RestartRetryLimit` | 3 (faixa 0 a 10) | Novas tentativas automáticas em um ciclo, além da primeira. Em Graceful há uma única tentativa. |
+| `RestartRetryLimit` | 3 (faixa 0 a 10) | Novas tentativas automáticas em um ciclo, além da primeira. Em Graceful há uma única tentativa aceita pelo Windows; um pedido que ele recusou é repetido como no Mandatory. |
 | `RestartRetryCooldownMinutes` | 30 (faixa 5 a 1440) | Espera depois de uma tentativa que não ocorreu, antes de nova contagem. |
 
 Esgotadas as tentativas, o estado passa a `RestartPending`, a reinicialização automática fica suspensa até o próximo ciclo e os lembretes críticos continuam. A suspensão termina antes quando a política permite mais tentativas ou muda o modo efetivo, e depois de uma atualização do produto. Reinicializações iniciadas pelo usuário não consomem tentativas automáticas.
 
 ## Proteção contra loop de reinicialização
 
-Seis reinicializações automáticas em 24 horas, **ou** duas reinicializações automáticas seguidas menos de 60 minutos após o boot, bloqueiam novas reinicializações automáticas por 24 horas. O evento 1603 (Erro) registra o bloqueio, o motivo de deferimento passa a `RebootLoopProtection` e o histórico guarda os últimos pedidos (máximo de 50 registros, com retenção de 7 dias).
+Depois de seis reinicializações automáticas em 24 horas, **ou** de duas seguidas a menos de 60 minutos do boot quando a próxima também seria tão cedo, as reinicializações automáticas esperam 24 horas. O evento 1603 (Erro) registra o bloqueio, a linha *Deferral* do `status` passa a mostrar `RebootLoopProtection` e o histórico guarda os últimos pedidos (máximo de 50 registros, com retenção de 7 dias).
 
 ## Comportamento do botão *Reiniciar agora*
 

@@ -15,7 +15,7 @@ Colunas em horas, minutos e quantidades; "Modo" mostra o que o perfil faz quando
 | Balanced | Reinicialização automática | 120 h (5 dias) | 168 h (7 dias) | `480,240,120,60,30` | 5 | 15 min |
 | Strict | Reinicialização automática | 96 h (4 dias) | 120 h (5 dias) | `240,120,60,30` | 4 | 15 min |
 | Critical | Reinicialização automática | 48 h (2 dias) | 72 h (3 dias) | `120,60,30` | 3 | 10 min |
-| NotificationOnly | Somente notificar | 120 h (5 dias) | 168 h (7 dias) | `480,240,120,60,30` | 5 | padrão |
+| NotificationOnly | Somente notificar | 120 h (5 dias) | 168 h (7 dias) | `480,240,120,60,30` | 5 | padrão, só para uma reinicialização que o usuário agenda |
 | SharedDevices | Reinicialização automática em janela noturna | 120 h (5 dias) | 168 h (7 dias) | `240,120,60` | 3 | 15 min |
 
 "Padrão" significa que o perfil não define o valor e vale o padrão do produto (veja [Referência de políticas](Referencia-de-Politicas)).

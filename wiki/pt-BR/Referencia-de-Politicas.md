@@ -12,7 +12,7 @@ Todas as políticas em uma página: **102 políticas** em 13 categorias, que gra
 * **Não configurada significa o padrão** das tabelas abaixo. Os padrões só observam: sem lembretes e sem reinicializações.
 * Uma reinicialização automática exige três configurações juntas: `ManagementMode` = 2, `MandatoryRestart` = 1 e `AuditMode` = 0 ([Modos de reinicialização](Modos-de-Reinicializacao)).
 * Números são `REG_DWORD`, textos são `REG_SZ`. Nos números com nome, o padrão aparece com o texto do editor.
-* Um valor fora da faixa torna a política inválida. O produto então mantém a última política válida e nunca reinicia o computador por conta própria até o valor ser corrigido.
+* Um valor fora da faixa torna a política inválida. Os lembretes então continuam com a última política válida, e o produto nunca reinicia o computador por conta própria até o valor ser corrigido.
 * `RebootManager.Diagnostics.exe validate-policy` confere um computador, e `effective-policy` mostra o que vale nele ([CLI de diagnóstico](CLI-de-Diagnostico)).
 * Combinações prontas: [Perfis de referência](Perfis-de-Referencia).
 
@@ -61,7 +61,7 @@ Todas as políticas em uma página: **102 políticas** em 13 categorias, que gra
 | Política | Valor | Padrão | Faixa |
 |---|---|---|---|
 | Habilitar Reinicialização Obrigatória | `MandatoryRestart` | Desabilitado (0) | 0-1 |
-| Configurar o Prazo da Reinicialização | `MinimumNoticeHours` | 4 | 0-168 |
+| Configurar o Aviso Mínimo | `MinimumNoticeHours` | 4 | 0-168 |
 | Configurar a Contagem Regressiva Final | `FinalCountdownMinutes` | 15 | 5-240 |
 | Configurar o Comportamento da Reinicialização | `RestartBehavior` | Mandatory (novas tentativas, apps podem bloquear) (1) | 0 = Graceful, 1 = Mandatory, 2 = ForceAppsAfterCountdown |
 | Reabrir Aplicativos Após a Reinicialização | `ReopenAppsAfterRestart` | Habilitado (1) | 0-1 |

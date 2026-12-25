@@ -12,19 +12,19 @@ stateDiagram-v2
   Monitoring --> Warning: limite de aviso
   Warning --> Snoozed: usuário adia
   Snoozed --> Warning: adiamento termina
-  Warning --> DeferredByException: apresentação, reunião, bateria, aplicativo crítico...
-  DeferredByException --> Warning: exceção termina ou orçamento esgotado
   Warning --> FinalWarning: prazo menos contagem, ou adiamentos esgotados
-  FinalWarning --> RestartPending: contagem termina (espera de calendário)
-  FinalWarning --> RestartInitiated: contagem termina
-  RestartPending --> RestartInitiated: janela permitida
-  RestartInitiated --> RestartCompleted: novo boot de kernel confirmado
-  RestartInitiated --> Warning: sem confirmação em 10 min, ou 3 min quando o usuário pediu
-  RestartCompleted --> Monitoring
+  Warning --> DeferredByException: contagem devida, calendário ou exceção segura
+  Warning --> RestartPending: contagem devida, ninguém conectado
+  DeferredByException --> FinalWarning: permitido de novo, nova contagem
+  FinalWarning --> DeferredByException: fim da contagem, calendário ou exceção segura
+  FinalWarning --> RestartInitiated: fim da contagem
+  RestartPending --> RestartInitiated: prazo, ninguém conectado
+  RestartPending --> FinalWarning: fim do intervalo, nova contagem
+  RestartInitiated --> RestartPending: sem confirmação em 10 min
+  RestartInitiated --> Warning: sem confirmação em 3 min, pedido do usuário
+  RestartInitiated --> Monitoring: novo boot de kernel confirmado
   Monitoring --> AuditOnly: modo de auditoria
   Monitoring --> PolicyError: política inválida
-  Monitoring --> Recovery: estado ilegível
-  Recovery --> Monitoring
   Monitoring --> Disabled: Enabled = 0
 ```
 
@@ -49,14 +49,14 @@ O tempo do ciclo é medido com relógio monotônico: mudanças de relógio, fuso
 | `Monitoring` | Abaixo do limite de aviso. |
 | `Warning` | Acima do limite de aviso; lembretes ativos e nenhum adiamento em curso. |
 | `Snoozed` | Um adiamento está em curso. |
-| `DeferredByException` | A reinicialização automática está em espera por uma exceção, pelo calendário de manutenção, por proteção contra loop ou por falta de usuário (quando configurado para esperar). O motivo vai para o campo de deferimento. |
+| `DeferredByException` | A reinicialização automática está em espera por uma exceção, pelo calendário de manutenção, por proteção contra loop ou por falta de usuário (quando configurado para esperar). O motivo aparece na linha *Deferral* do `status`. |
 | `FinalWarning` | A contagem final está em andamento. |
 | `RestartPending` | A reinicialização automática está suspensa (limite de tentativas ou intervalo após falha), não pôde ser criada (proteção contra loop) ou espera os últimos minutos até o prazo sem ninguém conectado. Lembretes críticos continuam. |
 | `RestartInitiated` | O pedido foi enviado; aguarda a confirmação por novo boot. |
-| `RestartCompleted` | Primeiro estado do ciclo aberto após uma reinicialização solicitada e confirmada. |
-| `PolicyError` | A política atual é inválida; vale a última política válida e não há reinicialização automática. |
-| `Recovery` | O estado foi recuperado de arquivo ausente ou corrompido; novo ciclo com carência. |
-| `AuditOnly` | Modo de auditoria: tudo é calculado e registrado, nada é exibido ou reiniciado. |
+| `PolicyError` | A política atual é inválida: os lembretes continuam com a última válida, e não há reinicialização automática. |
+| `AuditOnly` | Modo de auditoria: tudo é calculado e registrado, nada é exibido ou reiniciado. Também uma política inválida em um dispositivo que nunca teve uma válida. |
+
+Uma reinicialização confirmada e um arquivo de estado ilegível não são estados próprios: os eventos 1601 e 1700 os informam.
 
 ## Estágios visuais
 
@@ -95,7 +95,7 @@ Veja [Notificações](Notificacoes) e [Variáveis de mensagem](Variaveis-de-Mens
 | O que | Onde |
 |---|---|
 | Estado, modo, estágio, prazo | `HKLM\SOFTWARE\Jornada365\RebootManager\Status` — veja [Status e relatórios](Status-e-Relatorios) |
-| Cada transição | Log `J365-RebootManager-Service.log` e Log de Eventos — veja [Registros de log](Registros-de-Log) e [IDs de evento](IDs-de-Evento) |
+| Os eventos de cada decisão | Log `J365-RebootManager-Service.log` e Log de Eventos — veja [Registros de log](Registros-de-Log) e [IDs de evento](IDs-de-Evento) |
 | Comportamento sem tocar em dispositivos | `RebootManager.Diagnostics.exe simulate` — veja [Testes e simulação](Testes-e-Simulacao) |
 
 ## Veja também

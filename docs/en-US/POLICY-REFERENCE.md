@@ -379,9 +379,9 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 </details>
 
-### Configure Restart Deadline
+### Configure Minimum Notice
 
-`RestartDeadline` - Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before.
+`RestartDeadline` - Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before. The final countdown is its last part. The deadline itself is set by Configure Maximum Uptime. Version 1.0 called this policy Restart Deadline.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -518,7 +518,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Overdue Device Behavior
 
-`OverdueDeviceBehavior` - Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the minimum notice of Configure Restart Deadline, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
+`OverdueDeviceBehavior` - Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the time of Configure Minimum Notice, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -766,7 +766,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Minimum Snooze Duration
 
-`MinimumSnoozeDuration` - When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered and the final phase starts instead.
+`MinimumSnoozeDuration` - When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered; the reminders go on until the final countdown starts.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2170,7 +2170,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Minimum Battery Level
 
-`MinimumBatteryLevel` - When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration). 0 turns the check off. Used when Defer When Running On Battery is disabled.
+`MinimumBatteryLevel` - When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration and, by default, by the absolute deadline). 0 turns the check off. Used when Defer When Running On Battery is disabled.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2252,7 +2252,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Maximum Exception Duration
 
-`MaximumExceptionDuration` - Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. 0 disables all exceptions.
+`MaximumExceptionDuration` - Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. At the absolute deadline they count only when Configure Deadline Precedence is set to windows and exceptions first. 0 disables all exceptions.
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2279,7 +2279,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Locked Session Behavior
 
-`LockedSessionBehavior` - ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration).
+`LockedSessionBehavior` - ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration and, by default, by the absolute deadline).
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2306,7 +2306,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Configure Shared Device Behavior
 
-`SharedDeviceBehavior` - A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration).
+`SharedDeviceBehavior` - A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration and, by default, by the absolute deadline).
 
 | Value | Type | Default | Range |
 |---|---|---|---|
@@ -2428,7 +2428,7 @@ Supported on: Windows 10 version 1809 or later and Windows 11; Intune-RebootMana
 
 ### Detect Windows Update Pending Restart
 
-`DetectPendingRestart` - Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is recorded only as a heuristic and never triggers anything alone.
+`DetectPendingRestart` - Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is only written to the service log and never counts.
 
 | Value | Type | Default | Range |
 |---|---|---|---|

@@ -24,12 +24,12 @@ Three calendar rules can move an automatic restart to a convenient time: a maint
 * **Active hours**: the restart is blocked when the local hour is inside the active hours. If start is greater than end, the range wraps over midnight (for example 22 to 6). Start and end must differ.
 * **Weekend**: with `PauseReminders`, no reminders are issued on Saturday and Sunday (reminders during a running final countdown are not paused), and the weekend counts as a block for starting the countdown and for the restart. A deadline that passes on the weekend is then handled on Monday, unless the deadline wins (see below). When the warning threshold passes on a weekend, the first reminder comes on Monday at 00:00, and the minimum notice counts from there. So a device whose user got no reminder before the weekend is not restarted on that weekend, even when the deadline wins.
 * The first rule that blocks is reported as the reason, in this order: `Weekend`, `ActiveHours`, `MaintenanceWindow`.
-* When a rule blocks, the service finds the next allowed time (checked in 5-minute steps, up to 8 days ahead) and waits for it; the state is `DeferredByException` and the reason is logged and shown to the user in automatic modes.
+* When a rule blocks, the service finds the next allowed time (checked in 5-minute steps, up to 8 days ahead) and waits for it; the state is `DeferredByException`, and the reason is shown to the user, on the line *Deferral* of `status` and in the service log.
 * These are the product's own active hours. Windows Update active hours are not changed.
 
 ## The deadline and the calendar
 
-With the default `DeadlinePrecedence = 0` (DeadlineWins), at the **absolute deadline** the countdown runs even outside the maintenance window, during active hours and on weekends. The window then only shapes restarts that start before the absolute deadline, for example when the snoozes are exhausted. To make the window binding even at the deadline, set `DeadlinePrecedence = 1`. The SharedDevices profile does this together with a 22:00-05:00 window ([Reference profiles](Reference-Profiles)).
+With the default `DeadlinePrecedence = 0` (DeadlineWins), at the **absolute deadline** (`MaximumUptimeHours`) the countdown runs even outside the maintenance window, during active hours and on weekends. The window then only shapes restarts that start before the absolute deadline, for example when the snoozes are exhausted. To make the window binding even at the deadline, set `DeadlinePrecedence = 1`. The SharedDevices profile does this together with a 22:00-05:00 window ([Reference profiles](Reference-Profiles)).
 
 With `WindowsAndExceptionsFirst` a device can stay unrestarted past the nominal deadline while the window is closed. Exceptions are still limited by `MaximumExceptionMinutes`, but the calendar itself has no budget, so design the window to open regularly. See [Deadlines and final countdown](Deadlines-and-Final-Countdown).
 

@@ -2,11 +2,11 @@
 
 Português (Brasil): [Novidades](Novidades)
 
-Version 2.0.0 is the largest update so far. Service, window, policies, installer and Intune scripts were reviewed and corrected, and rewritten where necessary. The rules of the product and all policy values are the same as in version 1.0. The complete list is in the [changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md). **[Download](Download)**
+Version 2.0.0 is the largest update so far. Service, window, policies, installer and Intune scripts were reviewed and corrected, and rewritten where necessary. Version 2.0 reads every policy value of version 1.0 and adds one; some rules for the deadline, the notice and the reminders were corrected. The complete list is in the [changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md). **[Download](Download)**
 
 ## Read before you upgrade
 
-**Automatic restarts now really happen.** Version 1.0 asked Windows for the restart in a way that Windows refuses while a user is signed in (error 1191). Only `RestartBehavior = 2`, which closes apps by force, worked. If you use automatic restarts (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`), computers over the limit restart after the upgrade. Where version 1.0 had tried without success, the users first get the minimum notice of your policy again (`MinimumNoticeHours`, 4 hours by default); then come the visible countdown and the restart.
+**Automatic restarts now really happen.** Version 1.0 asked Windows for the restart in a way that Windows refuses while a user is signed in (error 1191). Only `RestartBehavior = 2`, which closes apps by force, worked. If you use automatic restarts (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`), computers over the limit restart after the upgrade. Where version 1.0 had tried without success, the reminders start over with the minimum notice of your policy (`MinimumNoticeHours`, 4 hours by default). The visible countdown is the last part of it, and then the computer restarts.
 
 So tell your users first, or set `ManagementMode = 1` (notify only) for the first days and see in the reports how many devices are overdue ([Rollout strategy](Rollout-Strategy)).
 
@@ -39,7 +39,7 @@ Why C# on the .NET Framework, and not Rust or a newer .NET, is explained in [ADR
 * **One package** for x64 and ARM64, 1 MB.
 * **An installer that works like a transaction**: checks first, replaces the files, waits until the service answers, and goes back when something fails or when it was interrupted. It returns codes that Intune understands and never replaces a newer version by accident ([Upgrade and uninstall](Upgrade-and-Uninstall)).
 * **Settings > Apps** lists the product.
-* **Better answers**: `status` says in words whether this computer will be restarted automatically and, if not, which setting prevents it. The event log says who asked Windows for the restart, how, and what Windows answered ([Diagnostics CLI](Diagnostics-CLI), [Event IDs](Event-IDs)).
+* **Better answers**: `status` says in words whether this computer will be restarted automatically and, if not, which setting prevents it. The service log says what holds a restart that is due, who asked Windows for it, how, and what Windows answered ([Diagnostics CLI](Diagnostics-CLI), [Logs](Logs)).
 * **Remediations that ask the service itself** whether it works, and repair it when it does not answer ([Intune Remediations](Intune-Remediations)).
 * **A policy counts only when it is complete**: a changed one is used after it has stayed the same for ten seconds, and it ends a running countdown when it gives more time ([Deadlines and final countdown](Deadlines-and-Final-Countdown#when-the-policy-changes-during-a-countdown)).
 * **Files you can verify**: checksums and a build attestation for every release ([Download](Download)).
@@ -48,6 +48,7 @@ Why C# on the .NET Framework, and not Rust or a newer .NET, is explained in [ADR
 
 * New: *Reopen Applications After Restart* (`ReopenAppsAfterRestart`), on by default.
 * The ADMX has a namespace with a version (`Jornada365.Policies.RebootManager.V2`) and the category *Intune Reboot Manager 2*. You can import it in Intune next to the old one and move at your own pace.
+* *Configure Restart Deadline* is now called *Configure Minimum Notice*, because that is what it always set (`MinimumNoticeHours`). The deadline itself is *Configure Maximum Uptime*.
 * Help texts were compared with the code and corrected in both languages.
 
 **You do not have to change anything**: version 2.0 reads every value of version 1.0. How to move to the new templates: [Intune ADMX import](Intune-ADMX-Import#from-version-10).
@@ -59,4 +60,4 @@ Why C# on the .NET Framework, and not Rust or a newer .NET, is explained in [ADR
 
 ## How to upgrade
 
-In Intune, add version 2.0.0 as a new Win32 app that supersedes version 1.0.0 with *Uninstall previous version* = **No**. The cycle, the used snoozes, the logs and the policy are kept. Step by step: [Upgrade and uninstall](Upgrade-and-Uninstall).
+In Intune, add version 2.0.0 as a new Win32 app that supersedes version 1.0.0 with *Uninstall previous version* = **No**. The cycle, the used snoozes, the logs and the policy are kept; the snoozes start over only where automatic restarts of version 1.0 had failed. Step by step: [Upgrade and uninstall](Upgrade-and-Uninstall).

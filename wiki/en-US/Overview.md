@@ -16,8 +16,8 @@ Computers that are never restarted keep pending updates, old drivers and memory 
 flowchart LR
   A[Last restart] --> B[Observe]
   B -->|after 120 h| C[Reminders and postponements]
-  C -->|deadline at 168 h, or postponements used up| D[Countdown, 15 min]
-  D -->|only if you enabled it| E[Restart]
+  C -->|"only if you enabled restarts: 15 min before 168 h, or after the last postponement"| D[Countdown, 15 min]
+  D --> E[Restart]
   E --> A
 ```
 
@@ -28,7 +28,7 @@ The numbers are the defaults, and all of them can be changed. The full story: [H
 * **Measures the time since the last real restart.** Sleep, hibernation, signing out and shutdowns with Fast Startup do not reset it, and changing the clock moves nothing ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
 * **Reminds progressively.** Notification, window and tray icon. The postponements get shorter: 8 h, 4 h, 2 h, 1 h, 30 min ([Snooze strategies](Snooze-Strategies), [Notifications](Notifications)).
 * **Enforces a deadline, if you ask for it** ([Deadlines and final countdown](Deadlines-and-Final-Countdown), [Restart modes](Restart-Modes)).
-* **Respects the situation.** Presentations, full-screen apps, meetings, remote sessions, battery, critical apps, maintenance windows, active hours and weekends can hold the restart within a budget ([Exceptions and deferrals](Exceptions-and-Deferrals), [Maintenance windows](Maintenance-Windows)).
+* **Respects the situation.** Presentations, full-screen apps, meetings, remote sessions, battery and critical apps can hold the restart within a budget; maintenance windows, active hours and weekends move it to an allowed time. At the absolute deadline the restart comes anyway, unless you decide otherwise ([Exceptions and deferrals](Exceptions-and-Deferrals), [Maintenance windows](Maintenance-Windows)).
 * **Looks like your organization.** Names, colors, logo, banner, icon and texts are yours to change ([Branding](Branding)).
 * **Reports.** Logs, events, a status that Intune can read and a tool that explains in words what will happen and why ([Status and reporting](Status-and-Reporting), [Diagnostics CLI](Diagnostics-CLI)).
 
@@ -48,7 +48,7 @@ The numbers are the defaults, and all of them can be changed. The full story: [H
 | Remind | Reminders and postponements, no countdown | Only when the user chooses it | `AuditMode = 0`, `ManagementMode = 1` |
 | Restart | Reminders, postponements, countdown | Yes, after the countdown | `AuditMode = 0`, `ManagementMode = 2` **and** `MandatoryRestart = 1` |
 
-If one of the three settings is missing, the product only reminds, and `status` says which one it is ([Restart modes](Restart-Modes)).
+Without `AuditMode = 0` nothing is shown at all; if one of the other two is missing, the product only reminds. `status` says which one it is ([Restart modes](Restart-Modes)).
 
 ## The parts
 

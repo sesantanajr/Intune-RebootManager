@@ -16,8 +16,8 @@ Computadores que nunca são reiniciados acumulam atualizações pendentes, drive
 flowchart LR
   A[Última reinicialização] --> B[Observar]
   B -->|após 120 h| C[Lembretes e adiamentos]
-  C -->|prazo de 168 h, ou adiamentos esgotados| D[Contagem, 15 min]
-  D -->|só se você habilitou| E[Reinicialização]
+  C -->|"só se você habilitou reinicializações: 15 min antes de 168 h, ou depois do último adiamento"| D[Contagem, 15 min]
+  D --> E[Reinicialização]
   E --> A
 ```
 
@@ -28,7 +28,7 @@ Os números são os padrões, e todos podem ser mudados. A história completa: [
 * **Mede o tempo desde a última reinicialização de verdade.** Suspender, hibernar, sair da conta e desligar com a Inicialização Rápida não zeram a contagem, e mudar o relógio não muda nada ([Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup)).
 * **Lembra de forma progressiva.** Notificação, janela e ícone na bandeja. Os adiamentos ficam cada vez menores: 8 h, 4 h, 2 h, 1 h, 30 min ([Estratégias de adiamento](Estrategias-de-Adiamento), [Notificações](Notificacoes)).
 * **Cumpre um prazo, se você pedir** ([Prazos e contagem final](Prazos-e-Contagem-Final), [Modos de reinicialização](Modos-de-Reinicializacao)).
-* **Respeita a situação.** Apresentações, tela cheia, reuniões, sessões remotas, bateria, aplicativos críticos, janelas de manutenção, horário ativo e fim de semana podem segurar a reinicialização dentro de um limite ([Exceções e adiamentos automáticos](Excecoes), [Janelas de manutenção](Janelas-de-Manutencao)).
+* **Respeita a situação.** Apresentações, tela cheia, reuniões, sessões remotas, bateria e aplicativos críticos podem segurar a reinicialização dentro de um limite; janelas de manutenção, horário ativo e fim de semana a levam para um horário permitido. No prazo absoluto a reinicialização vem de qualquer forma, a menos que você decida diferente ([Exceções e adiamentos automáticos](Excecoes), [Janelas de manutenção](Janelas-de-Manutencao)).
 * **Tem a cara da sua organização.** Nomes, cores, logotipo, banner, ícone e textos são seus para mudar ([Identidade visual](Identidade-Visual)).
 * **Presta contas.** Logs, eventos, um status que o Intune consegue ler e uma ferramenta que explica em palavras o que vai acontecer e por quê ([Status e relatórios](Status-e-Relatorios), [CLI de diagnóstico](CLI-de-Diagnostico)).
 
@@ -48,7 +48,7 @@ Os números são os padrões, e todos podem ser mudados. A história completa: [
 | Lembrar | Lembretes e adiamentos, sem contagem | Só quando o usuário escolhe | `AuditMode = 0`, `ManagementMode = 1` |
 | Reiniciar | Lembretes, adiamentos, contagem | Sim, depois da contagem | `AuditMode = 0`, `ManagementMode = 2` **e** `MandatoryRestart = 1` |
 
-Se faltar uma das três configurações, o produto só lembra, e o `status` diz qual falta ([Modos de reinicialização](Modos-de-Reinicializacao)).
+Sem `AuditMode = 0` nada é mostrado; se faltar uma das outras duas, o produto só lembra. O `status` diz qual falta ([Modos de reinicialização](Modos-de-Reinicializacao)).
 
 ## As partes
 

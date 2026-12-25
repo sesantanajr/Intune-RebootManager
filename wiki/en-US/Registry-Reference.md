@@ -22,7 +22,7 @@ Every registry key that the product reads or writes. All keys of `HKLM` are in t
 * A missing value means *not configured*: the default applies. An empty or missing key means that the product only observes.
 * A changed policy is used as soon as it has stayed the same for ten seconds, so a half-written one never counts. If Windows does not report the change, the service finds it at the next evaluation (15 minutes by default).
 * Numbers are expected as `REG_DWORD`. `REG_QWORD` and a whole number as text are accepted as well. Environment variables in texts are not expanded.
-* A value of the wrong type or outside its range makes the policy invalid. The product keeps the last valid policy and never restarts the computer by itself until the value is corrected. Unknown values are ignored with a warning in the log.
+* A value of the wrong type or outside its range makes the policy invalid. The reminders go on with the last valid policy, and the product never restarts the computer by itself until the value is corrected. Unknown values are ignored with a warning in the log.
 
 What applies on a computer: `RebootManager.Diagnostics.exe effective-policy` ([Diagnostics CLI](Diagnostics-CLI)).
 
@@ -47,14 +47,14 @@ The service writes these values at every evaluation. With `ComplianceReporting` 
 
 | Value | Type | Content |
 |---|---|---|
-| `State` | REG_SZ | `Disabled`, `AuditOnly`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated`, `RestartCompleted`, `Recovery` or `PolicyError` |
+| `State` | REG_SZ | `Disabled`, `AuditOnly`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated` or `PolicyError` |
 | `Mode` | REG_SZ | `Disabled`, `AuditOnly`, `NotifyOnly`, `GracefulRestart`, `MandatoryRestart` or `ForceRestartAfterCountdown` |
 | `Stage` | REG_SZ | `None`, `Normal`, `Warning`, `Critical` or `FinalCountdown` |
 | `Compliance` | REG_SZ | `Compliant`, `WarningPeriod` or `Overdue` |
 | `UptimeHours` | REG_SZ | Hours since the last restart that counts, for example `42.35` |
 | `LastValidBootUtc` | REG_SZ | Time of that restart |
 | `LastValidBootKind` | REG_SZ | How that start was classified, for example `ColdBootAfterRestart` |
-| `DeadlineUtc` | REG_SZ | Moment of the automatic restart, or empty |
+| `DeadlineUtc` | REG_SZ | The deadline. The computer restarts at that moment only in the modes with automatic restarts |
 | `SnoozesUsed` | REG_DWORD | Postponements used |
 | `SnoozesRemaining` | REG_SZ | Postponements left, or `unlimited` |
 | `PendingUpdateRestart` | REG_DWORD | 1 when Windows waits for a restart |
@@ -94,7 +94,7 @@ The usual values: `DisplayName` (*Jornada 365 Reboot Manager*), `DisplayVersion`
 |---|---|
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` | Pending restart of Windows Update ([Windows Update integration](Windows-Update-Integration)) |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` | Pending restart of Windows components |
-| `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`, `PendingFileRenameOperations` | Hint that files wait for a restart |
+| `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`, `PendingFileRenameOperations` | Hint that files wait for a restart. Only written to the service log |
 | `HKCU\…\CapabilityAccessManager\ConsentStore\microphone` | Microphone in use, a sign of a meeting ([Exceptions and deferrals](Exceptions-and-Deferrals)) |
 | `HKCU\…\Themes\Personalize` | Light or dark theme of the user |
 

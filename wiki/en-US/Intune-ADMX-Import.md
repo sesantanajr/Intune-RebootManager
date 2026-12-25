@@ -85,7 +85,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
 & "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" effective-policy
 ```
 
-The service uses a changed policy as soon as it has stayed the same for ten seconds, without a restart of the service or of the computer (event 1102). An invalid value makes the whole policy invalid: the last valid policy stays in use for the display, and nothing restarts automatically (event 1101).
+The service uses a changed policy as soon as it has stayed the same for ten seconds, without a restart of the service or of the computer (event 1102). An invalid value makes the whole policy invalid: the reminders go on with the last valid policy, and nothing restarts automatically (event 1101).
 
 ## Problems
 

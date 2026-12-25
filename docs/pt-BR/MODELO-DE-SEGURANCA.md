@@ -22,17 +22,18 @@ Para relatar uma vulnerabilidade, use o [formulário privado](../../SECURITY.md#
 
 * Sem política, o produto só observa.
 * Reinicializações automáticas precisam de três configurações ao mesmo tempo: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`.
-* Uma política inválida nunca reinicia um computador. A última válida é usada para os lembretes até a correção.
+* Uma política inválida nunca reinicia um computador. Os lembretes continuam com a última válida até a correção.
 * O serviço lê a política antes de cada decisão. Uma reinicialização automática que a política não permite mais não acontece, nem no
   último segundo da contagem.
-* Seis reinicializações automáticas em 24 horas, ou duas seguidas logo após uma partida do Windows, bloqueiam outras por 24 horas.
+* Depois de seis reinicializações automáticas em 24 horas, ou de duas seguidas logo após uma partida do Windows quando a próxima viria
+  tão cedo quanto elas, o produto espera 24 horas.
 
 ## Fronteiras
 
 | Fronteira | Proteção |
 |---|---|
 | Política, `HKLM\SOFTWARE\Policies` | Só administradores e SYSTEM gravam ali. Cada valor é conferido quanto a tipo e faixa |
-| Pipe entre o serviço e os lembretes | Só chamadas locais. A identidade vem do Windows, não da mensagem. Uma lista fixa de comandos, sem caminhos, linhas de comando ou scripts. 64 KB por mensagem, 10 segundos, 64 conexões, um limite de pedidos por programa. Um segundo programa não consegue tomar o nome do pipe, e os clientes recusam um servidor que não seja um serviço |
+| Pipe entre o serviço e os lembretes | Só chamadas locais. A identidade vem do Windows, não da mensagem. Uma lista fixa de comandos, sem caminhos, linhas de comando ou scripts. 64 KB por mensagem, 10 segundos, 16 conexões por sessão, um limite de pedidos por programa. Um segundo programa não consegue tomar o nome do pipe, e os clientes recusam um servidor que não seja um serviço |
 | Programa de lembretes | Iniciado pelo serviço com os direitos da pessoa conectada, nunca elevado. O serviço em si não mostra nada na tela |
 | Dados, `C:\ProgramData\Jornada365\RebootManager` | Só SYSTEM e administradores; os usuários leem `Assets` e `Cache`. A pasta, e a pasta `Jornada365` acima dela, só são usadas se pertencerem ao SYSTEM ou aos administradores e não forem links, então ninguém consegue prepará-las antes da instalação. A instalação remove links e permissões estranhas que estiverem dentro |
 | Programas, `C:\Program Files\Jornada365\RebootManager` | Só administradores gravam ali. O instalador compara cada arquivo com o SHA-256 do `manifest.json`, recusa arquivos desconhecidos e registra o caminho do serviço entre aspas |

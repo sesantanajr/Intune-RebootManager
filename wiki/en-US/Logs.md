@@ -23,7 +23,7 @@ Get-Content 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\J365-Reboot
 ```
 
 ```text
-<![LOG[[1500] Deadline reached at 168.0 h of uptime (mode MandatoryRestart).]LOG]!><time="09:41:07.512+180" date="12-12-2026" component="RebootManager.Service" context="" type="2" thread="12" file="">
+<![LOG[[1500] Deadline reached at 167.8 h of uptime (mode MandatoryRestart).]LOG]!><time="09:41:07.512+180" date="12-12-2026" component="RebootManager.Service" context="" type="2" thread="12" file="">
 ```
 
 * The number in square brackets is the event; [Event IDs](Event-IDs) explains all of them.
@@ -33,8 +33,9 @@ Get-Content 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\J365-Reboot
 | Question | Look for |
 |---|---|
 | Was a start of Windows accepted as a restart? | 1010 yes, 1011 no |
-| Who postponed, for how long? | 1301, 1302 |
-| Why is the restart waiting? | 1400, 1401 |
+| Who postponed, for how long? | 1300 who, 1301 for how long, 1302 refused |
+| Why is the restart waiting? | 1400, 1401 for exceptions; *The automatic restart waits* for the calendar and everything else. The line *Deferral* of `status` has the reason that counts now |
+| Does an update wait for a restart, and how was that recognized? | *Signs of an update that waits for a restart* |
 | Was the restart requested, and what did Windows answer? | 1600, 1602; the line with *Calls:* names each call and its answer |
 | Did somebody see the reminder? | 1201 to 1204 |
 

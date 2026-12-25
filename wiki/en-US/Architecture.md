@@ -61,8 +61,9 @@ At run time:
 2. `PolicyLoader` normalizes types and ranges (numbers stored as `REG_SZ` are accepted), records unknown values as warnings.
 3. `PolicyValidator` checks semantic rules (warning threshold below maximum uptime, decreasing progressive sequence, valid days,
    times, colors, URLs, image locations...).
-4. A **valid** policy becomes the last-known-good (stored in the state file). An **invalid** policy keeps the last-known-good for
-   display, sets `PolicyValid = false`, and **no automatic restart** happens until the policy is fixed.
+4. A **valid** policy becomes the last-known-good (stored in the state file). With an **invalid** policy the reminders go on with the
+   last-known-good, `PolicyValid` is false, and **no automatic restart** happens until the policy is fixed. Without an earlier valid
+   policy the defaults (audit) apply.
 5. A changed policy is used as soon as it has stayed the same for ten seconds. Intune and Group Policy write value by value, and half
    of a policy must neither cause nor prevent a restart. Until then the previous one applies, and no automatic restart is requested.
 
@@ -74,7 +75,7 @@ AuditMode = 1 or ManagementMode = AuditOnly
   or SnoozeStrategy = AuditOnly                          -> AuditOnly        (log only)
 ManagementMode = NotifyOnly or MandatoryRestart = 0      -> NotifyOnly       (reminders, never restarts)
 otherwise, by RestartBehavior:
-  Graceful                                               -> GracefulRestart  (single attempt, apps may block)
+  Graceful                                               -> GracefulRestart  (one accepted attempt, apps may block)
   Mandatory (default)                                    -> MandatoryRestart (retries, apps may block)
   ForceAppsAfterCountdown                                -> ForceRestartAfterCountdown (closes apps: data loss risk)
 ```
@@ -127,21 +128,23 @@ stateDiagram-v2
   Monitoring --> Warning: warning threshold
   Warning --> Snoozed: user snoozes
   Snoozed --> Warning: snooze ends
-  Warning --> DeferredByException: presentation, meeting, battery, critical app...
-  DeferredByException --> Warning: exception cleared or budget used
   Warning --> FinalWarning: deadline - countdown, or snoozes exhausted
-  FinalWarning --> RestartPending: countdown ends (calendar wait)
+  Warning --> DeferredByException: countdown due, calendar or exception holds
+  Warning --> RestartPending: countdown due, nobody signed in
+  DeferredByException --> FinalWarning: allowed again, new countdown
+  FinalWarning --> DeferredByException: countdown ends, calendar or exception holds
   FinalWarning --> RestartInitiated: countdown ends
-  RestartPending --> RestartInitiated: allowed window
-  RestartInitiated --> RestartCompleted: new kernel boot confirmed
-  RestartInitiated --> Warning: not confirmed in 10 min, or 3 min when the user asked (retry with cooldown)
-  RestartCompleted --> Monitoring
+  RestartPending --> RestartInitiated: deadline, nobody signed in
+  RestartPending --> FinalWarning: cooldown over, new countdown
+  RestartInitiated --> RestartPending: not confirmed in 10 min
+  RestartInitiated --> Warning: not confirmed in 3 min, asked by the user
+  RestartInitiated --> Monitoring: new kernel boot confirmed
   Monitoring --> AuditOnly: audit mode
   Monitoring --> PolicyError: invalid policy
-  Monitoring --> Recovery: state file unreadable
-  Recovery --> Monitoring
   Monitoring --> Disabled: Enabled = 0
 ```
+
+The code has two more states, `RestartCompleted` and `Recovery`. They only exist inside one evaluation and are never published; events 1601 and 1700 report them.
 
 ### Deadline rules
 
@@ -151,8 +154,8 @@ stateDiagram-v2
 * The **final countdown** (`FinalCountdownMinutes`) ends at the deadline. When nobody is signed in there is none, and the restart
   comes at the deadline.
 * Floors hold in both cases and protect users who just met the product: the restart comes at least
-  `max(MinimumNoticeHours, FinalCountdownMinutes)` after the first reminder that was really shown; after installation or state
-  recovery `FirstInstallGraceHours` applies, also across boots; after a resume or a sign-in, `PostResumeGraceMinutes` /
+  `max(MinimumNoticeHours, FinalCountdownMinutes)` after the first reminder was due, also when nobody was signed in or a meeting held
+  it back (a weekend without reminders and a restart scheduled by the user do not count); after installation or state recovery `FirstInstallGraceHours` applies, also across boots; after a resume or a sign-in, `PostResumeGraceMinutes` /
   `PostLogonGraceMinutes` put the restart off (at most three times per cycle; a resume and the sign-in right after it are one).
 * The reminders of a cycle start over, with the whole notice and all snoozes, when the policy begins to restart the device by
   itself, when the uptime is below the warning threshold again, and after an update of the product that follows failed restarts.
@@ -164,7 +167,7 @@ stateDiagram-v2
 * A countdown that nobody could see (the device was asleep, nobody was signed in) is shown again for at least five minutes. After
   an hour of such interruptions one minute has to do, so that the restart comes in the end.
 * A running countdown ends when the restart is not due any more, for example because the policy now gives more time (event 1502). A
-  restart that the user scheduled stays.
+  restart that the user scheduled stays, unless the policy now sets audit mode or disables the product (event 1304).
 * A user can schedule the restart for a time up to the deadline, and cancel that schedule until the restart begins. Until its
   countdown there are no reminders. The service cancels the schedule when the deadline moves before the chosen time.
 
@@ -189,12 +192,12 @@ stateDiagram-v2
    signed-in user. A new countdown follows after `RestartRetryCooldownMinutes`, and it does not count as an attempt. 24 hours after
    the first refusal, and at once when a user asked for the restart, the call is repeated with `SHUTDOWN_GRACE_OVERRIDE` and takes
    the place of that shutdown. `InitiateSystemShutdownExW` has no such option: with several users and no forced applications these
-   refusals then count as attempts. Every call and its answer is in the log (events 1600 and 1602).
+   refusals then count as attempts. Every call and its answer is in the service log (IDs 1600 and 1602).
 5. The restart is **confirmed** only by a new kernel boot. Without it after 10 minutes (3 minutes when the user asked) the
    attempt counts as failed; retries follow `RestartRetryLimit` and `RestartRetryCooldownMinutes`. Failed attempts are forgotten when
    the policy changes the effective mode and after an update of the product.
-6. **Reboot-loop protection**: six automatic restarts in 24 hours, or two consecutive automatic restarts less than 60 minutes
-   after boot, block automatic restarts for 24 hours.
+6. **Reboot-loop protection**: after six automatic restarts in 24 hours the next one is blocked, and after two in a row less than 60
+   minutes after boot a third one that would also be so early. Automatic restarts then wait for 24 hours.
 
 `AbortSystemShutdown` is never called: Windows Update, Intune and Configuration Manager restarts are never cancelled, and
 Windows Update is never disabled.
@@ -203,8 +206,8 @@ Windows Update is never disabled.
 
 * The service starts the agent in every eligible session with the token of the signed-in user (`WTSQueryUserToken`,
   `CreateProcessAsUser`): all interactive sessions, or only the console session with `SharedDeviceBehavior = NotifyConsoleOnly`.
-* The agent runs only while there is something to show: a reminder stage or a scheduled restart, in a mode that talks to users. With
-  an audit, disabled or invalid policy no agent runs.
+* The agent runs only while there is something to show: a reminder stage or a scheduled restart, in a mode that talks to users. In
+  audit mode and with `Enabled = 0` no agent runs.
 * There is one agent per session. When it ends while it is needed, the service starts it again, at most every two minutes.
 * When no agent answers in a session during a final countdown, for example because other software blocks it, Windows itself tells the
   user after one minute when the computer restarts (`WTSSendMessage`, event 2101). When Windows does not name the sessions, the

@@ -54,8 +54,8 @@ Send a message before step 2. A text to start from, with the values of Balanced:
 >
 > Windows needs a restart from time to time, to finish updates and to keep running well. From *date*, your computer reminds you when the last restart was more than five days ago.
 >
-> * You choose the moment: *Restart now*, *Schedule* or *Postpone*. Closing the reminder does not postpone it.
-> * After seven days the computer restarts by itself. You see a countdown of 15 minutes before that. Save your work when it appears.
+> * You choose the moment: *Restart now*, *Schedule* or *Postpone* (up to five times). Closing the reminder does not postpone it.
+> * After seven days the computer restarts by itself, or earlier: after your last postponement. You see a countdown of 15 minutes before that. Save your work when it appears.
 > * Use *Restart*, not *Shut down*: after *Shut down*, Windows often only continues where it was.
 >
 > Questions? *Service desk, phone, address*

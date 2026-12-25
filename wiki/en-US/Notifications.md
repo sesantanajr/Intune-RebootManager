@@ -89,7 +89,7 @@ How a reminder is delivered, as the agent implements it:
 
 ## Toasts
 
-* Toasts are Windows app notifications sent through the AppUserModelID `Jornada365.RebootManager`. The installer creates a Start menu shortcut with that ID; without it Windows does not deliver desktop toasts. The agent also writes `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` ([Registry reference](Registry-Reference)).
+* Toasts are Windows app notifications sent through the AppUserModelID `Jornada365.RebootManager`. The service creates a Start menu shortcut with that ID; without it Windows does not deliver desktop toasts. The agent also writes `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` ([Registry reference](Registry-Reference)).
 * A toast contains the title, the message, the company name as attribution, the logo (the banner is not used in toasts), a progress bar (uptime relative to the deadline) and the actions **Snooze** (only when snoozing is possible and never in the final countdown) and **Open**.
 * The final countdown, and any stage when `NotificationPriority` is High, use the Windows toast scenario *reminder*, which stays on screen until the user acts. The toast priority is High for those settings and for the Critical stage and above.
 * `NotificationPriority = 2` (Urgent) uses the scenario *urgent* on Windows 11 version 22H2 and later. Such a notification can be shown although Do not disturb is on. Windows lets the user allow or disallow that for each app, and the answer can be changed in the notification settings. Older versions of Windows do not know this scenario and get *reminder*.

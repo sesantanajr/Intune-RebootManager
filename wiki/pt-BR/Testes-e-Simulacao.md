@@ -28,7 +28,7 @@ Use uma máquina virtual com snapshot, nunca um computador de produção.
 
 1. **Instale sem política.** O `status` mostra `AuditOnly`: o produto observa.
 2. **Atribua a política do jeito que fará depois**, pelo Intune ou por Política de Grupo, e confira com `effective-policy`.
-3. **Encurte os tempos.** Por exemplo, `MaximumUptimeHours` = 4, `WarningThresholdHours` = 1, `FirstInstallGraceHours` = 0 e `SnoozeSequence` = `30,15`, no modo que só lembra.
+3. **Encurte os tempos.** Por exemplo, `MaximumUptimeHours` = 4, `WarningThresholdHours` = 1, `FirstInstallGraceHours` = 0, `MinimumNoticeHours` = 0 e `SnoozeSequence` = `30,15`, no modo que só lembra. Com o aviso padrão, a reinicialização viria no mínimo quatro horas depois do passo 5.
 4. **Olhe os lembretes:** notificação, janela, adiar, agendar. *Reiniciar agora* reinicia mesmo o computador.
 5. **Depois habilite as reinicializações** com `AuditMode` = 0, `ManagementMode` = 2 e `MandatoryRestart` = 1, e espere a contagem. Deixe um documento sem salvar para ver o que significa a sua escolha de [`RestartBehavior`](Modos-de-Reinicializacao).
 6. **Experimente o que dá errado:** um valor inválido, o serviço parado, uma apresentação durante o lembrete, suspender e retomar, um desligamento com a Inicialização Rápida, um segundo usuário.
