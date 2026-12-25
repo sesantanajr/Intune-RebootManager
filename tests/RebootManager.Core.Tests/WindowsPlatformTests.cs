@@ -75,6 +75,11 @@ public sealed class WindowsPlatformTests
             {
                 var rules = Directory.GetAccessControl(path).GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Where(r => !r.IdentityReference.Equals(me)).ToList();
                 var name = Path.GetFileName(path);
+                if (path == plan[0].Path)
+                {
+                    // What the folder of the publisher passes on to other products is as in ProgramData; the folder itself is closed.
+                    rules.RemoveAll(r => r.PropagationFlags.HasFlag(PropagationFlags.InheritOnly));
+                }
 
                 foreach (var admin in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
                 {
