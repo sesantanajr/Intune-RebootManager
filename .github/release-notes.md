@@ -1,10 +1,9 @@
-Intune Reboot Manager reminds people to restart Windows, lets them postpone it within your limits and, only if you enable it, restarts
-the computer at the deadline after a visible countdown. Managed by Microsoft Intune or Group Policy.
+<!-- One line for each paragraph: in the text of a release GitHub shows every line break. -->
+
+Intune Reboot Manager reminds people to restart Windows, lets them postpone it within your limits and, only if you enable it, restarts the computer at the deadline after a visible countdown. Managed by Microsoft Intune or Group Policy.
 
 > [!IMPORTANT]
-> **Upgrading from 1.0 with automatic restarts enabled?** Version 1.0 could not restart a computer while a user was signed in, unless
-> apps were closed by force. Version 2.0 does restart it. Read the
-> [upgrade notes](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md#read-before-you-upgrade) first.
+> **Upgrading from 1.0 with automatic restarts enabled?** Version 1.0 could not restart a computer while a user was signed in, unless apps were closed by force. Version 2.0 does restart it. Read the [upgrade notes](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md#read-before-you-upgrade) first.
 
 ## Download
 
@@ -28,21 +27,14 @@ For Intune you need the first two. **[Deployment guide, step by step](https://gi
 * ADMX that can be imported next to the old one, with corrected help texts in English and Portuguese and one new setting.
 * More than 40 corrections: [changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md).
 
-A new installation only observes. What was tested on which system, and what was not, is in
-[VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md): start with a pilot group. The programs are
-not code-signed; `gh attestation verify <file> --repo sesantanajr/Intune-RebootManager` proves where the files come from.
+A new installation only observes. What was tested on which system, and what was not, is in [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md): start with a pilot group. The programs are not code-signed; `gh attestation verify <file> --repo sesantanajr/Intune-RebootManager` proves where the files come from.
 
 ---
 
 ## Em português
 
-O Intune Reboot Manager lembra as pessoas de reiniciar o Windows, deixa adiar dentro dos seus limites e, somente se você habilitar,
-reinicia o computador no prazo final, depois de uma contagem regressiva visível.
+O Intune Reboot Manager lembra as pessoas de reiniciar o Windows, deixa adiar dentro dos seus limites e, somente se você habilitar, reinicia o computador no prazo final, depois de uma contagem regressiva visível.
 
-**Vai atualizar da versão 1.0 com reinicialização automática habilitada?** A 1.0 não conseguia reiniciar um computador com usuário
-conectado, a menos que os aplicativos fossem fechados à força. A 2.0 reinicia de verdade. Leia antes o
-[guia de atualização](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/GUIA-DE-IMPLANTACAO.md#atualizar-da-versão-10).
+**Vai atualizar da versão 1.0 com reinicialização automática habilitada?** A 1.0 não conseguia reiniciar um computador com usuário conectado, a menos que os aplicativos fossem fechados à força. A 2.0 reinicia de verdade. Leia antes o [guia de atualização](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/GUIA-DE-IMPLANTACAO.md#atualizar-da-versão-10).
 
-Para o Intune, baixe o `.intunewin` (um só arquivo para x64 e ARM64) e o `Intune-files.zip` (modelos ADMX/ADML e scripts), e siga o
-**[guia de implantação passo a passo](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/GUIA-DE-IMPLANTACAO.md)**.
-O `Package.zip` é o mesmo aplicativo em arquivos comuns, para Configuration Manager, Group Policy ou instalação manual.
+Para o Intune, baixe o `.intunewin` (um só arquivo para x64 e ARM64) e o `Intune-files.zip` (modelos ADMX/ADML e scripts), e siga o **[guia de implantação passo a passo](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/GUIA-DE-IMPLANTACAO.md)**. O `Package.zip` é o mesmo aplicativo em arquivos comuns, para Configuration Manager, Group Policy ou instalação manual.

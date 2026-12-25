@@ -74,11 +74,12 @@ It writes the ADMX and ADML files, the catalog in C#, the [policy reference](Pol
 
 ## Publish a release
 
-1. Set `RmVersion` in `Directory.Build.props` and add a section to `CHANGELOG.md`.
+1. Set `RmVersion` in `Directory.Build.props`, add a section to `CHANGELOG.md` and describe the version in `.github/release-notes.md`, with one line for each paragraph. `python tools/check_links.py` names the download links that still have the old number.
 2. Merge into `main` and wait until its CI is green.
 3. Push a tag such as `v2.0.0` on that commit. GitHub does not let the workflow release a commit whose workflow files differ from those of `main`.
+4. Publish the wiki with Git Bash: `tools/publish-wiki.sh` shows what would change, `tools/publish-wiki.sh --push` publishes it.
 
-GitHub then checks that the three versions agree, builds the package once, runs [all tests](Testing-and-Simulation) with it and publishes exactly the files that were tested, with checksums and a proof of origin (attestation). If the workflow is started by hand, it creates a draft instead.
+After step 3 GitHub checks that the three versions agree, builds the package once, runs [all tests](Testing-and-Simulation) with it and publishes exactly the files that were tested, with checksums and a proof of origin (attestation). If the workflow is started by hand, it creates a draft instead.
 
 ## The code
 
