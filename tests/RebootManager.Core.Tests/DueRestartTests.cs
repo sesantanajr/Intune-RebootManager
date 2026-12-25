@@ -705,6 +705,25 @@ public sealed class DueRestartTests
         Assert.False(first.ReplaceScheduledShutdown);
     }
 
+    /// <summary>A click on "Restart now" that an application blocks, and then the same shutdown for next year: that must not buy another day.</summary>
+    [Fact]
+    public void Day_of_waiting_does_not_begin_again_with_a_restart_that_the_user_asked_for()
+    {
+        var m = Counting();
+        var request = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2)).Restart!;
+        var since = m.Now;
+        while (!request.ReplaceScheduledShutdown)
+        {
+            Assert.True(m.Now < since.AddHours(25), "not replaced after a day");
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, request.Id, false, "(1190)", temporary: true);
+            var click = m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision.Restart!;
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, click.Id, true, null);
+            request = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2)).Restart!;
+        }
+
+        Assert.False(request.UserInitiated);
+    }
+
     /// <summary>While several people are signed in Windows has no graceful call that replaces a shutdown. The countdowns that promise a restart
     /// must end at some point.</summary>
     [Fact]

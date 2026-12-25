@@ -153,7 +153,7 @@ internal static class Program
 
         var blockers = RebootEngine.AutomaticRestartBlockers(p);
         return blockers.Count == 0
-            ? $"yes, from {p.MaximumUptimeHours} h without a restart, always after a visible countdown of {p.FinalCountdownMinutes} min"
+            ? $"yes, after {p.MaximumUptimeHours} h without a restart, or earlier after the last snooze; signed-in users see a countdown of {p.FinalCountdownMinutes} min"
             : $"no ({string.Join(", ", blockers)})";
     }
 

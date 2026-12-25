@@ -124,6 +124,22 @@ public sealed class BootIdentityTests
         }
     }
 
+    /// <summary>Version 1.0 also wrote down a first reminder when a weekend without reminders kept it back.</summary>
+    [Fact]
+    public void Reminder_that_version_1_0_did_not_show_does_not_begin_the_notice()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { WeekendBehavior = WeekendBehavior.PauseReminders }), TimeSpan.FromHours(170)); // a Monday
+        var c = m.State.Cycle!;
+        c.Clock = null;
+        c.FirstNotificationElapsedMs = (long)TimeSpan.FromHours(120).TotalMilliseconds;
+        c.FirstNotificationUtc = m.Now.AddHours(-50);
+
+        var d = m.Eval();
+
+        Assert.True(d.NotificationDue);
+        Assert.Equal(m.Now.AddHours(m.Policy.MinimumNoticeHours), d.DeadlineUtc!.Value, TimeSpan.FromSeconds(1));
+    }
+
     /// <summary>Version 1.0 could not restart a computer with a user signed in (error 1191): it gave up after its last attempt.</summary>
     [Fact]
     public void Computer_that_version_1_0_could_not_restart_starts_over_with_the_notice_of_the_policy()

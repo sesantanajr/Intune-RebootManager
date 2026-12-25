@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Principal;
 using System.ServiceProcess;
 using RebootManager.Core.Engine;
@@ -20,6 +21,7 @@ public sealed class WorkerTests
     private static readonly Dictionary<string, object?> Enforce = new()
     {
         ["AuditMode"] = 0, ["ManagementMode"] = 2, ["MandatoryRestart"] = 1, ["FirstInstallGraceHours"] = 0, ["MinimumNoticeHours"] = 0,
+        ["LogLocation"] = (int)LogLocation.ProductFolder,
     };
 
     [Fact]
@@ -63,6 +65,51 @@ public sealed class WorkerTests
         Assert.Equal("Overdue", later.Compliance);
         Assert.False(later.PolicyValid);
         Assert.Equal(pc.UtcNow, later.LastEvaluationUtc);
+    }
+
+    /// <summary>A wrong value in a policy does not take the reminders away, nor the restart that the user has chosen.</summary>
+    [Fact]
+    public async Task Reminders_go_on_with_the_last_valid_policy()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+
+        pc.Policy["MaximumUptimeHours"] = 1; // out of range
+        await service.UsePolicyAsync();
+
+        var s = (await service.AskAsync(IpcCommand.GetStatus)).Status!;
+        Assert.Equal(("PolicyError", false), (s.State, s.PolicyValid));
+        Assert.Equal((true, false), (s.NotifyThisSession, s.AgentShouldExit));
+        Assert.Contains("reminders go on", Assert.Single(pc.Events, e => e.Id == EventIds.PolicyInvalid).Message);
+    }
+
+    /// <summary>The first question of support: the computer is due, why does it not restart?</summary>
+    [Fact]
+    public async Task Log_says_once_why_the_automatic_restart_waits()
+    {
+        using var pc = new Computer(uptimeHours: 167.8);
+        pc.Policy["DeadlinePrecedence"] = (int)DeadlinePrecedence.WindowsAndExceptionsFirst;
+        pc.Policy["MaintenanceWindowEnabled"] = 1;
+        pc.Policy["AllowedDays"] = DateTime.Now.AddDays(3).ToString("ddd", CultureInfo.InvariantCulture);
+        await using var service = new Running(pc);
+        await service.SettleAsync();
+        Assert.Equal("DeferredByException", (await service.AskAsync(IpcCommand.GetStatus)).Status!.State);
+
+        Assert.Single(pc.ServiceLog(), line => line.Contains("MaintenanceWindow"));
+    }
+
+    [Fact]
+    public async Task Log_names_once_the_signs_of_an_update_that_waits_for_a_restart()
+    {
+        using var pc = new Computer(uptimeHours: 20);
+        pc.Pending = new PendingRestartInfo(true, ["ComponentBasedServicing"], ["PendingFileRenameOperations"]);
+        await using var service = new Running(pc);
+        pc.Pass(TimeSpan.FromMinutes(6));
+        await service.SettleAsync();
+        Assert.True(pc.PendingReads > 1);
+
+        var line = Assert.Single(pc.ServiceLog(), line => line.Contains("ComponentBasedServicing"));
+        Assert.Contains("PendingFileRenameOperations", line);
     }
 
     [Fact]
@@ -883,6 +930,12 @@ public sealed class WorkerTests
         }
 
         public void MoveClock(TimeSpan by) => _now += by;
+
+        public string[] ServiceLog()
+        {
+            using var file = new FileStream(Path.Combine(ProductPaths.LogsDir, ProductPaths.LogFiles.Service), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return new StreamReader(file).ReadToEnd().Split('\n');
+        }
 
         public override void EnsureDataFolders()
         {

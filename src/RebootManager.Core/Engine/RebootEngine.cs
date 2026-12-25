@@ -307,13 +307,9 @@ public sealed class RebootEngine(DeviceState state)
             return;
         }
 
-        if (!temporary)
+        if (!c.RestartRequestUserInitiated) // a restart that the user asked for and an application blocked must not buy another day
         {
-            c.ShutdownScheduledSinceMs = null;
-        }
-        else if (!c.RestartRequestUserInitiated)
-        {
-            c.ShutdownScheduledSinceMs ??= c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs);
+            c.ShutdownScheduledSinceMs = temporary ? c.ShutdownScheduledSinceMs ?? c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs) : null;
         }
 
         if (success)
@@ -371,8 +367,12 @@ public sealed class RebootEngine(DeviceState state)
 
         if (c.Clock is null)
         {
-            // Version 1.0 kept the time that the user chose on the clock of the uptime.
+            // Version 1.0 kept the time that the user chose on the clock of the uptime, and it counted a first reminder that a weekend had kept back.
             c.ScheduledRestartElapsedMs += c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs) - elapsed;
+            if (c.FirstNotificationElapsedMs is not null && c.LastNotificationElapsedMs is null)
+            {
+                c.StartOver();
+            }
         }
 
         c.Clock = p.UptimeCalculation;
@@ -620,7 +620,11 @@ public sealed class RebootEngine(DeviceState state)
             if (ctx.PolicySettled)
             {
                 CancelCountdown(c, ev, reason);
-                c.ScheduledRestartElapsedMs = null;
+                if (c.ScheduledRestartElapsedMs is not null)
+                {
+                    c.ScheduledRestartElapsedMs = null;
+                    ev.Add(new EngineEvent(EventIds.ScheduleCancelled, EventLevel.Information, $"Scheduled restart cancelled: {reason}."));
+                }
             }
         }
     }

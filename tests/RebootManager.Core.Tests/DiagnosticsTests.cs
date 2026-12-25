@@ -145,7 +145,7 @@ public sealed class DiagnosticsTests : IDisposable
             _text.GetStringBuilder().Clear();
             File.WriteAllText(file, """{ "values": { "AuditMode": 0, "ManagementMode": 2, "MandatoryRestart": 1, "MaximumUptimeHours": 96, "WarningThresholdHours": 72 } }""");
             Assert.Equal(0, await Tool.Main(["validate-policy", "--file", file]));
-            Assert.Contains("Automatic restart: yes, from 96 h", _text.ToString());
+            Assert.Contains("Automatic restart: yes, after 96 h without a restart, or earlier after the last snooze; signed-in users see a countdown of 15 min", _text.ToString());
 
             _text.GetStringBuilder().Clear();
             File.WriteAllText(file, """{ "values": { "AuditMode": 0, "ManagementMode": 2, "MandatoryRestart": 1, "MaximumUptimeHours": 1 } }""");

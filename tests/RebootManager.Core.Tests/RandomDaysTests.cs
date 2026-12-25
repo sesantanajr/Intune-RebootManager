@@ -199,7 +199,7 @@ internal sealed class RandomDays
         var blocked = _anotherShutdown && !accepted; // the last call of the plan is always answered with that shutdown
         Note($"restart ({restart.Reason}) after {cause}: {(accepted ? "accepted" : blocked ? "another shutdown is scheduled" : "refused")}");
         _m.Engine.OnRestartRequestResult(_m.Policy, _m.Ctx, restart.Id, accepted, "refused", temporary: blocked);
-        _blockedSince = !blocked ? null : _blockedSince ?? (restart.UserInitiated ? null : _total);
+        _blockedSince = restart.UserInitiated ? _blockedSince : blocked ? _blockedSince ?? _total : null;
         _attempts -= blocked && !restart.UserInitiated && _total - _blockedSince < RebootEngine.ScheduledShutdownPatienceMs ? 1 : 0;
         if (!accepted)
         {

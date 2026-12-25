@@ -152,7 +152,7 @@ public sealed class CycleState
     /// <summary>Windows refused the last request before the suspension: no application was asked.</summary>
     public bool SuspendedByRefusal { get; set; }
 
-    /// <summary>Since when Windows refuses every request because something else has scheduled a shutdown. Counted with sleep.</summary>
+    /// <summary>Since when Windows refuses every automatic request because something else has scheduled a shutdown. Counted with sleep.</summary>
     public long? ShutdownScheduledSinceMs { get; set; }
 
     public bool AuditWarningLogged { get; set; }

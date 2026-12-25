@@ -339,6 +339,21 @@ public sealed class CountdownTests
         Assert.True(!ended || (d.CanSchedule && d.DeadlineUtc < at));
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void Time_chosen_by_the_user_does_not_end_silently_with_the_audit_mode_or_without_the_product(bool enabled, bool audit)
+    {
+        var (m, _) = Scheduled();
+        m.Policy = m.Policy with { Enabled = enabled, AuditMode = audit };
+
+        var d = m.Eval();
+
+        Assert.Null(d.ScheduledRestartUtc);
+        Assert.Single(d.Events, e => e.Id == EventIds.ScheduleCancelled);
+        Assert.DoesNotContain(m.Eval().Events, e => e.Id == EventIds.ScheduleCancelled);
+    }
+
     [Fact]
     public void Time_chosen_by_the_user_stays_when_the_mandatory_countdown_would_end_later()
     {

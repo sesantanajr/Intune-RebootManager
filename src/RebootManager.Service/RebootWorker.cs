@@ -334,6 +334,11 @@ internal sealed class RebootWorker : IDisposable
             return refusal;
         }
 
+        if (d.DeferralReason is { } wait && wait != _last?.Decision.DeferralReason && !wait.StartsWith("Exception:", StringComparison.Ordinal))
+        {
+            _log.Info($"The automatic restart waits: {wait}."); // for exceptions the engine has an event
+        }
+
         _last = new Evaluation(d, ctx.UtcNow);
         PublishStatus(d);
         var key = string.Join("|", d.State, d.Mode, d.Stage, d.CycleId, d.NotificationSeq, d.DeadlineUtc, d.SnoozesUsed, d.SnoozeUntilUtc,
@@ -421,8 +426,18 @@ internal sealed class RebootWorker : IDisposable
         if (_pendingQuery is { IsCompleted: true } query)
         {
             _pendingQuery = null;
-            _pending = (Running, await query.ConfigureAwait(false));
+            var found = await query.ConfigureAwait(false);
+            if (Signs(found) is var signs && signs != Signs(_pending?.Value ?? PendingRestartInfo.None))
+            {
+                _log.Info($"Signs of an update that waits for a restart: {signs}.");
+            }
+
+            _pending = (Running, found);
         }
+
+        static string Signs(PendingRestartInfo p) =>
+            (p.Sources.Count > 0 ? string.Join(", ", p.Sources) : p.Known ? "none" : "unknown") +
+            (p.Heuristics.Count > 0 ? $" (not counted: {string.Join(", ", p.Heuristics)})" : "");
     }
 
     private EvaluationContext BuildContext()
@@ -540,7 +555,7 @@ internal sealed class RebootWorker : IDisposable
         {
             Log(new EngineEvent(EventIds.PolicyInvalid, EventLevel.Error,
                 $"Policy is invalid ({result.Issues.Count(i => i.Severity == PolicyIssueSeverity.Error)} errors, see {ProductPaths.LogFiles.Policy}). " +
-                (state.LastKnownGoodNumbers is null ? "No last-known-good policy: built-in defaults (audit) apply." : "The last-known-good policy is used for display; no automatic restart.")));
+                (state.LastKnownGoodNumbers is null ? "There was no valid policy before: the defaults (audit) apply." : "The reminders go on with the last valid policy; no automatic restart.")));
         }
 
         _ui = BuildUi();
@@ -682,10 +697,9 @@ internal sealed class RebootWorker : IDisposable
         return _settings.SharedDeviceBehavior != SharedDeviceBehavior.NotifyConsoleOnly || s.IsConsole;
     }
 
+    /// <summary>Also with an invalid policy: the reminders of the last valid one go on.</summary>
     private static bool AgentNeeded(EngineDecision d) =>
-        RebootEngine.IsInteractiveMode(d.Mode) &&
-        d.State is not (EngineState.Disabled or EngineState.PolicyError or EngineState.AuditOnly) &&
-        (d.Stage != Stage.None || d.ScheduledRestartUtc is not null);
+        RebootEngine.IsInteractiveMode(d.Mode) && (d.Stage != Stage.None || d.ScheduledRestartUtc is not null);
 
     private void EnsureAgents(EngineDecision d)
     {
