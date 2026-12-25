@@ -46,18 +46,25 @@ jobs:
         shell: powershell
         run: .\build\Build.ps1
       - name: Get the Microsoft Win32 Content Prep Tool
-        # From Microsoft's repository, checked for Microsoft's signature. It is not part of this repository or of the release.
+        # From Microsoft's repository, always the same version. It is not part of this repository or of the release.
+        uses: actions/checkout@v7
+        with:
+          repository: microsoft/Microsoft-Win32-Content-Prep-Tool
+          ref: 1d6cfcbdf8c28edc596337031f74df951f38f718
+          path: out/content-prep-tool
+          sparse-checkout: IntuneWinAppUtil.exe
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check the signature of the tool
         shell: powershell
         run: |
-          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-          $exe = Join-Path $env:RUNNER_TEMP 'IntuneWinAppUtil.exe'
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool/raw/master/IntuneWinAppUtil.exe' -OutFile $exe
+          $exe = 'out\content-prep-tool\IntuneWinAppUtil.exe'
           $signature = Get-AuthenticodeSignature $exe
           Write-Host ('SHA-256 {0}, signature {1}, {2}' -f (Get-FileHash $exe).Hash, $signature.Status, $signature.SignerCertificate.Subject)
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'IntuneWinAppUtil.exe is not signed by Microsoft Corporation.' }
       - name: Package
         shell: powershell
-        run: .\build\Build-IntunePackage.ps1 -IntuneWinAppUtilPath "$env:RUNNER_TEMP\IntuneWinAppUtil.exe"
+        run: .\build\Build-IntunePackage.ps1 -IntuneWinAppUtilPath out\content-prep-tool\IntuneWinAppUtil.exe
       - name: PSScriptAnalyzer
         shell: powershell
         run: .\tests\Invoke-ScriptTests.ps1 -Suite Analyzer
