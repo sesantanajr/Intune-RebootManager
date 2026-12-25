@@ -8,8 +8,8 @@ Every event of the product has a fixed numeric ID. The same ID appears in square
 
 | Path | Events | Destination |
 |---|---|---|
-| Engine and service events passed through the main log method | The engine events (1010-1014, 1103, 1200-1204, 1300-1304, 1400, 1401, 1500-1502, 1600-1604 from the engine, 1700 from the engine, 1900), plus 1000, 1001 (service stopped), 1002, 1101 (policy invalid) and 1800 | Log file **and** Application log (when `EventLogEnabled = 1`; Verbose entries never go to the Application log) |
-| Direct log entries | 1100, 1102 (Policy log), 1700 (service side), 2000, 2100, 2101, 2200, the service-side copies of 1600, 1602 and 1604, and the initialization failure written under 1001 | Log file only |
+| Engine and service events passed through the main log method | The engine events (1010-1014, 1103, 1200-1204, 1300-1304, 1400, 1401, 1500-1502, 1600-1604 from the engine, 1700 from the engine, 1900), plus 1000, 1001 (service stopped), 1002, 1101 (policy invalid), 1800 and 2101 for a final countdown that no agent shows | Log file **and** Application log (when `EventLogEnabled = 1`; Verbose entries never go to the Application log) |
+| Direct log entries | 1100, 1102 (Policy log), 1700 (service side), 2000, 2100, 2101 (all other cases), 2200, the service-side copies of 1600, 1602 and 1604, and the initialization failure written under 1001 | Log file only |
 
 The Application log level (Information, Warning, Error) matches the CMTrace line type (information, warning, error). See [Logs](Logs).
 
@@ -32,7 +32,7 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 |---|---|---|---|
 | 1100 | PolicyLoaded | Information | The policy was loaded for the first time after service start (Policy log, file only). |
 | 1101 | PolicyInvalid | Error (also Warning for individual warnings in the Policy log) | The policy is invalid, or could not be read. The service keeps the last-known-good policy and allows no automatic restart. Each issue is written to the Policy log with its severity. |
-| 1102 | PolicyChanged | Information | The policy changed while the service runs (Policy log, file only). |
+| 1102 | PolicyChanged | Information | A changed policy is in use now, after it had stayed the same for ten seconds (Policy log, file only). |
 | 1103 | ModeChanged | Information | The effective mode changed; the text names the new mode. |
 
 ## Notifications (1200-1299)
@@ -40,7 +40,7 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | ID | Name | Level | Meaning |
 |---|---|---|---|
 | 1200 | WarningThresholdReached | Information | The warning phase began. In audit mode the text starts with `[Audit]` and says that no notification is shown. |
-| 1201 | NotificationShown | Information | A reminder was shown to a user through a channel (toast, dialog or tray). |
+| 1201 | NotificationShown | Information | A reminder was shown to a user through a channel (toast, dialog or tray). The text has the number and the stage of the reminder. |
 | 1202 | NotificationFailed | Warning | A channel failed to show the reminder. |
 | 1203 | NotificationClosed | Information | The user closed the reminder without a choice; the next reminder follows after the repeat interval and no snooze is consumed. |
 | 1204 | NotificationIgnored | Information | The reminder was ignored; the text shows the ignored-notification behavior in force. |
@@ -68,10 +68,10 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 |---|---|---|---|
 | 1500 | DeadlineReached | Warning | The deadline was reached. In audit mode the text starts with `[Audit]` and says that the device would be restarted in enforcement mode. |
 | 1501 | CountdownStarted | Warning | The final countdown started (minutes; also for a restart scheduled by the user). |
-| 1502 | CountdownCancelled | Information or Warning | Information: the final countdown was cancelled (the text gives the reason, for example a gate or the policy). Warning: a requested restart was cancelled because the policy no longer allows automatic restarts. |
+| 1502 | CountdownCancelled | Information | The final countdown ended without a restart. The text gives the reason: the restart is not due any more, the policy no longer allows it, or a gate holds it. |
 | 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the request ID and the mode). Information: Windows accepted the request. The service also writes a file-only entry with every call and its answer, for example "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." If Windows accepts none of the calls, that entry has the ID 1602 and level Error. |
 | 1601 | RestartConfirmed | Information | A new kernel session confirmed the requested restart. |
-| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or there was no new boot within 10 minutes, 3 minutes when the user asked for it); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). |
+| 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or there was no new boot within 10 minutes, 3 minutes when the user asked for it); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). Error 1190 means that another program has scheduled a shutdown: the service waits for it, and that does not count as an attempt. |
 | 1603 | RebootLoopProtection | Error | Automatic restarts are blocked for 24 hours (too many restarts, or restarts shortly after boot). |
 | 1604 | RestartSkippedShutdownInProgress | Information | Windows was already shutting down; no additional restart was sent. |
 
@@ -80,11 +80,11 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | ID | Name | Level | Meaning |
 |---|---|---|---|
 | 1700 | StateRecovered | Warning | The cycle state was restored from the backup, or could not be read or saved ("State could not be saved" is written at level Error to the log file). A new cycle with the first-installation grace period follows when no state is usable. |
-| 1800 | ApplicationUpdated | Information | The product version changed since the last run; the cycle continues. |
+| 1800 | ApplicationUpdated | Information | The product version changed since the last run; the cycle continues. A second entry follows when restarts had failed before the update: they are forgotten, and the reminders start over with the minimum notice. |
 | 1900 | BootInconclusive | Warning | Boot information could not be read; automatic restarts are suspended until it is available. |
 | 2000 | IpcRejected | Warning | A request on the named pipe was denied (identity, rate limit or malformed), with the command and caller. File only. |
 | 2100 | AgentLaunched | Information | The user agent started in a session (session ID, user, process ID). File only. |
-| 2101 | AgentLaunchFailed | Warning or Error | Warning: the agent could not be started in a session. Error: the agent executable was not found (run `Repair.ps1`). File only. |
+| 2101 | AgentLaunchFailed | Warning or Error | Warning: the agent could not be started in a session. Error: the agent executable was not found (run `Repair.ps1`). Both only in the file. Warning in the file and in the Application log: no agent answers during a final countdown, and Windows shows the time of the restart instead. |
 | 2200 | BrandingInvalid | Warning | A branding image was rejected or could not be refreshed; the built-in image is used. File only. |
 
 ## Query examples

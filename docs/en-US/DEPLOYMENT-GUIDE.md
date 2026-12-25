@@ -313,7 +313,9 @@ profiles keep working. To use the new setting (*Reopen Applications After Restar
 If the values are missing for a moment between the two profiles, the product returns to its defaults and only observes.
 
 **Before you upgrade devices with automatic restarts:** version 1.0 could not restart a device while a user was signed in, unless
-apps were forced to close (Windows refused the request with error 1191). Version 2.0 does restart it. Tell your users.
+apps were forced to close (Windows refused the request with error 1191). Version 2.0 does restart it. Where version 1.0 had tried
+without success, the reminders start over: first the minimum notice of your policy (4 hours by default), then the visible countdown,
+then the restart. Tell your users.
 
 ## What has not been tested yet
 

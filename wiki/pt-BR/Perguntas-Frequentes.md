@@ -92,7 +92,7 @@ Não. Nunca cancela uma reinicialização do Windows Update, do Intune ou do Con
 A última política válida continua em uso para exibição, `PolicyValid` fica em 0 e nada reinicia automaticamente até a correção ([Solução de problemas](Solucao-de-Problemas)).
 
 **Como paro tudo rapidamente?**
-Defina `AuditMode = 1` ou `Enabled = 0`. O serviço aplica em segundos, assim que o dispositivo recebe a política, e interrompe uma contagem em andamento ([Estratégia de implantação](Estrategia-de-Implantacao)).
+Defina `AuditMode = 1` ou `Enabled = 0`. O serviço aplica cerca de dez segundos depois que o dispositivo recebe a política e interrompe uma contagem em andamento ([Estratégia de implantação](Estrategia-de-Implantacao)).
 
 **Posso mudar os textos, as cores e o logotipo?**
 Sim: nomes, cores, logotipo, banner, ícone, textos com 15 variáveis e contatos de suporte ([Identidade visual](Identidade-Visual), [Variáveis de mensagem](Variaveis-de-Mensagem)).

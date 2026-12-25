@@ -56,8 +56,8 @@ português do Brasil já vêm incluídos.
   dentro de um limite. Há janela de manutenção, horário ativo e fim de semana. Os aplicativos podem perguntar sobre trabalho não
   salvo, a menos que você escolha forçar o fechamento.
 * **Leve.** 2 MB, sobre o .NET Framework que faz parte do Windows. Nenhum runtime para instalar ou atualizar.
-* **Instalador preciso.** Verifica antes o computador e cada arquivo, troca a versão em um único passo, espera o serviço responder e
-  devolve a versão anterior quando algo falha.
+* **Instalador preciso.** Verifica antes o computador e cada arquivo, troca os arquivos, espera o serviço responder e devolve a versão
+  anterior quando algo falha.
 * **Gestão centralizada.** 102 políticas (ADMX com ADML em inglês e português), detecção, correções e conformidade personalizada.
 * **Observável.** Logs CMTrace junto dos logs do Intune, Log de Eventos de Aplicativo, status ao vivo e diagnóstico anonimizado. Sem
   telemetria.

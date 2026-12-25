@@ -43,8 +43,8 @@ A mensagem crítica padrão muda conforme o modo. Em modo automático: "O comput
 ## Como a reinicialização é executada
 
 1. O motor cria um pedido de reinicialização ao final da contagem (ou quando o usuário escolhe *Reiniciar agora*, ou no horário que o usuário agendou).
-2. Em reinicialização **automática**, o serviço **relê a política** no registro. Se ela não permitir mais (removida, em auditoria ou inválida), o pedido é cancelado e o evento 1502 é registrado.
-3. Se o Windows já estiver desligando, nada é enviado (evento 1604).
+2. O serviço **lê a política** antes de cada decisão, também antes da que encerra a contagem. Se ela não permitir mais a reinicialização **automática** (removida, em auditoria ou inválida), a contagem termina sem reiniciar (evento 1502). Enquanto a política está sendo gravada, a reinicialização automática espera até que ela fique dez segundos sem mudar.
+3. Se o Windows já estiver desligando, nada é enviado (evento 1604). Se outro programa agendou um desligamento para mais tarde, o Windows recusa qualquer pedido até lá (erro 1190): o serviço espera e tenta de novo com uma nova contagem, sem contar uma tentativa.
 4. O serviço pede a reinicialização com `InitiateShutdownW` e período de espera 0, porque a contagem já ocorreu na interface. **Quem pede faz diferença:** o Windows recusa o pedido educado de um serviço enquanto há usuário conectado (erro 1191).
    * Graceful e Mandatory: o pedido é feito com o token do usuário conectado. O Windows pede aos aplicativos que fechem e eles podem se opor por causa de trabalho não salvo.
    * ForceAppsAfterCountdown, em reinicialização automática: o pedido é feito pelo serviço, com os sinalizadores que fecham todos os aplicativos.
@@ -66,7 +66,7 @@ Em Graceful e Mandatory, um aplicativo com trabalho não salvo pode segurar a re
 | `RestartRetryLimit` | 3 (faixa 0 a 10) | Novas tentativas automáticas em um ciclo, além da primeira. Em Graceful há uma única tentativa. |
 | `RestartRetryCooldownMinutes` | 30 (faixa 5 a 1440) | Espera depois de uma tentativa que não ocorreu, antes de nova contagem. |
 
-Esgotadas as tentativas, o estado passa a `RestartPending`, a reinicialização automática fica suspensa até o próximo ciclo e os lembretes críticos continuam. Reinicializações iniciadas pelo usuário não consomem tentativas automáticas.
+Esgotadas as tentativas, o estado passa a `RestartPending`, a reinicialização automática fica suspensa até o próximo ciclo e os lembretes críticos continuam. A suspensão termina antes quando a política permite mais tentativas ou muda o modo efetivo, e depois de uma atualização do produto. Reinicializações iniciadas pelo usuário não consomem tentativas automáticas.
 
 ## Proteção contra loop de reinicialização
 

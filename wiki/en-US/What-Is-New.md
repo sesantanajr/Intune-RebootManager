@@ -6,7 +6,7 @@ Version 2.0.0 is the largest update so far. Service, window, policies, installer
 
 ## Read before you upgrade
 
-**Automatic restarts now really happen.** Version 1.0 asked Windows for the restart in a way that Windows refuses while a user is signed in (error 1191). Only `RestartBehavior = 2`, which closes apps by force, worked. If you use automatic restarts (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`), computers over the limit restart soon after the upgrade, after the visible countdown.
+**Automatic restarts now really happen.** Version 1.0 asked Windows for the restart in a way that Windows refuses while a user is signed in (error 1191). Only `RestartBehavior = 2`, which closes apps by force, worked. If you use automatic restarts (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`), computers over the limit restart after the upgrade. Where version 1.0 had tried without success, the users first get the minimum notice of your policy again (`MinimumNoticeHours`, 4 hours by default); then come the visible countdown and the restart.
 
 So tell your users first, or set `ManagementMode = 1` (notify only) for the first days and see in the reports how many devices are overdue ([Rollout strategy](Rollout-Strategy)).
 
@@ -31,14 +31,16 @@ Why C# on the .NET Framework, and not Rust or a newer .NET, is explained in [ADR
 * After the restart, Windows opens the apps again that support it.
 * If a countdown could not be seen, for example because the computer was asleep, it is shown again for at least five minutes.
 * If a restart, a postponement or a schedule is not possible, the window says why.
+* If other software blocks the reminder program, Windows itself tells the user when the computer restarts.
 
 ## For administrators
 
 * **One package** for x64 and ARM64, 1 MB.
-* **An installer that works like a transaction**: checks first, switches in one step, waits until the service answers, goes back when something fails. It returns codes that Intune understands and never replaces a newer version by accident ([Upgrade and uninstall](Upgrade-and-Uninstall)).
+* **An installer that works like a transaction**: checks first, replaces the files, waits until the service answers, and goes back when something fails or when it was interrupted. It returns codes that Intune understands and never replaces a newer version by accident ([Upgrade and uninstall](Upgrade-and-Uninstall)).
 * **Settings > Apps** lists the product.
 * **Better answers**: `status` says in words whether this computer will be restarted automatically and, if not, which setting prevents it. The event log says who asked Windows for the restart, how, and what Windows answered ([Diagnostics CLI](Diagnostics-CLI), [Event IDs](Event-IDs)).
 * **Remediations that ask the service itself** whether it works, and repair it when it does not answer ([Intune Remediations](Intune-Remediations)).
+* **A policy counts only when it is complete**: a changed one is used after it has stayed the same for ten seconds, and it ends a running countdown when it gives more time ([Deadlines and final countdown](Deadlines-and-Final-Countdown#when-the-policy-changes-during-a-countdown)).
 * **Files you can verify**: checksums and a build attestation for every release ([Download](Download)).
 
 ## Policies

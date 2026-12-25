@@ -12,7 +12,7 @@ O produto traz scripts do Windows PowerShell para instalação, suporte, Correç
 | Instalado: `C:\Program Files\Jornada365\RebootManager\Scripts` | `Uninstall.ps1`, `Repair.ps1`, as ferramentas de suporte, seus dois módulos e `manifest.json` |
 | `Intune-files.zip` de uma release | `Win32-app\Detect.ps1`, `Remediations\` (quatro scripts), `Compliance\` (script e regras), `ADMX\` |
 
-Todos funcionam no Windows PowerShell 5.1. Quando o Intune os inicia em PowerShell de 32 bits, eles se iniciam de novo no de 64 bits ou leem a visão de 64 bits do registro; por isso, a opção "Executar script como processo de 32 bits" não faz diferença.
+Todos funcionam no Windows PowerShell 5.1. Quando o Intune os inicia em PowerShell de 32 bits, eles se iniciam de novo no de 64 bits ou leem a visão de 64 bits do registro; por isso, a opção "Executar script como processo de 32 bits" não faz diferença. Onde o App Control ou o AppLocker restringe o PowerShell, os scripts de detecção, de saúde, de tempo sem reiniciar e de conformidade funcionam sem assinatura. Os scripts de instalação e de suporte, e com eles o reparo feito pela correção de saúde, param com uma mensagem e não mudam nada.
 
 ## Scripts de instalação
 
@@ -30,13 +30,13 @@ Todos funcionam no Windows PowerShell 5.1. Quando o Intune os inicia em PowerShe
 | 2 | Só no `Repair.ps1`: não instalado, ou arquivos danificados. Implante o app de novo | Não se aplica |
 | 1602 | Só no `Uninstall.ps1 -Elevate`: o usuário recusou os direitos de administrador | Não se aplica |
 | 1603 | O pacote está danificado: um arquivo não confere com o `manifest.json` | Falha |
-| 1618 | Outra instalação está em andamento, ou há arquivos em uso | Repetição (código padrão do Intune) |
+| 1618 | Outra instalação está em andamento, ou há arquivos ou o serviço em uso | Repetição (código padrão do Intune) |
 | 1633 | Versão do Windows, arquitetura, .NET Framework ou espaço em disco sem suporte | Falha |
 | 1638 | Há uma versão mais nova instalada | Falha |
 
-* **Install.ps1** confere o pacote e o computador e prepara os arquivos novos enquanto a versão instalada continua funcionando. Só então para o serviço, troca os arquivos e inicia a versão nova. A instalação termina quando o novo serviço responde. Se algo falhar antes disso, a versão anterior volta. As etapas estão em [Intune: app Win32](Intune-App-Win32) e [Atualização e desinstalação](Atualizacao-e-Desinstalacao).
-* **Repair.ps1** compara os arquivos instalados com o `manifest.json`, restaura as permissões, a origem de eventos, o serviço com suas ações de recuperação e a entrada em Configurações > Aplicativos, e inicia o serviço. Um serviço que está em execução mas não responde é reiniciado. O ciclo é mantido.
-* **Uninstall.ps1** remove o serviço, os agentes, os programas, o atalho do menu Iniciar, a chave do produto, o ciclo e o cache de imagens. Nunca toca nos valores de política: eles pertencem ao Intune ou à Política de Grupo.
+* **Install.ps1** confere o pacote e o computador e prepara os arquivos novos enquanto a versão instalada continua funcionando. Só então para o serviço, troca os arquivos e inicia a versão nova. A instalação termina quando o novo serviço responde. Se algo falhar antes disso, a versão anterior volta. Se ela for interrompida, a próxima instalação ou o reparo faz isso primeiro. As etapas estão em [Intune: app Win32](Intune-App-Win32) e [Atualização e desinstalação](Atualizacao-e-Desinstalacao).
+* **Repair.ps1** traz a versão anterior de volta quando a última instalação foi interrompida. Nos outros casos, compara os arquivos instalados com o `manifest.json`, restaura as permissões, a origem de eventos, o serviço com suas ações de recuperação e a entrada em Configurações > Aplicativos, e inicia o serviço. Um serviço que está em execução mas não responde é reiniciado. O ciclo é mantido.
+* **Uninstall.ps1** remove o serviço, os agentes, os programas, o atalho do menu Iniciar, a chave do produto, o ciclo e o cache de imagens. Nunca toca nos valores de política: eles pertencem ao Intune ou à Política de Grupo. Quando outro programa tem um arquivo aberto, todo o resto é removido e o código de saída é 1618.
 
 ## Ferramentas de suporte
 
@@ -68,8 +68,8 @@ Set-Location 'C:\Program Files\Jornada365\RebootManager\Scripts'
 
 | Script | Finalidade | Códigos de saída |
 |---|---|---|
-| `Detect-RebootManagerHealth.ps1` | O produto está instalado, em execução e funcionando? | 0 saudável, 1 problema |
-| `Remediate-RebootManagerHealth.ps1` | Executa o `Repair.ps1` instalado; nunca baixa nada | 0 reparado, 1 não reparado |
+| `Detect-RebootManagerHealth.ps1` | O produto está instalado por completo, em execução e funcionando? | 0 saudável, 1 problema |
+| `Remediate-RebootManagerHealth.ps1` | Executa o `Repair.ps1` que está no computador, também depois de uma instalação interrompida; nunca baixa nada | 0 reparado, 1 não reparado |
 | `Detect-RebootCompliance.ps1` | O dispositivo está há mais tempo sem reiniciar do que a política permite? | 0 dentro do limite ou não conferido, 1 vencido |
 | `Remediate-RebootCompliance.ps1` | Pede ao serviço que avalie agora, para que o usuário receba o lembrete atual; nunca reinicia | 0 pedido feito, 1 não foi possível |
 | `Discovery-RebootCompliance.ps1` | Conformidade personalizada: uma linha de JSON para as regras de `RebootCompliance.json` | 0 |
@@ -82,7 +82,7 @@ Os scripts de instalação e as ferramentas que mudam algo gravam logs em format
 
 ## Módulos
 
-`RebootManager.Common.psm1` (caminhos, log, início em 64 bits, status, anonimização) e `RebootManager.Setup.psm1` (conferência do pacote, preparação, serviço, permissões, retorno à versão anterior) são as peças dos scripts. Não foram feitos para uso direto e podem mudar em qualquer versão.
+`RebootManager.Common.psm1` (caminhos, log, início em 64 bits, status, anonimização) e `RebootManager.Setup.psm1` (conferência do pacote, preparação, anotação do caminho de volta, serviço, permissões, retorno à versão anterior) são as peças dos scripts. Não foram feitos para uso direto e podem mudar em qualquer versão.
 
 ## Assinatura
 

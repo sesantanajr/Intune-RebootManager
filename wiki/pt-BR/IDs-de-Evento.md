@@ -32,7 +32,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 |---|---|---|---|---|
 | 1100 | PolicyLoaded | Informação | Somente arquivo (`Policy.log`) | Política carregada na primeira leitura depois da inicialização do serviço (quantidade de valores e hash). |
 | 1101 | PolicyInvalid | Erro | Arquivo e Log de Eventos | A política é inválida ("Policy is invalid (N errors...)"): nenhuma reinicialização automática. Em `Policy.log`, cada problema também é gravado com este ID (Erro ou Aviso), e "Policy could not be read" (Erro, somente em arquivo no log do serviço) indica falha de leitura da chave. |
-| 1102 | PolicyChanged | Informação | Somente arquivo (`Policy.log`) | A política mudou depois do primeiro carregamento (novo hash). |
+| 1102 | PolicyChanged | Informação | Somente arquivo (`Policy.log`) | Uma política alterada passou a valer, depois de ficar dez segundos sem mudar (novo hash). |
 | 1103 | ModeChanged | Informação | Arquivo e Log de Eventos | O modo efetivo mudou ("Effective mode: X"). Veja [Modos de reinicialização](Modos-de-Reinicializacao). |
 
 ## Notificações (1200 a 1299)
@@ -40,7 +40,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 | ID | Nome | Nível | Onde | Significado |
 |---|---|---|---|---|
 | 1200 | WarningThresholdReached | Informação | Arquivo e Log de Eventos | O limite de aviso (`WarningThresholdHours`) foi atingido. Em auditoria, a mensagem começa com `[Audit]` e nada é exibido. |
-| 1201 | NotificationShown | Informação | Arquivo e Log de Eventos | Um lembrete foi exibido (canal e número da notificação). |
+| 1201 | NotificationShown | Informação | Arquivo e Log de Eventos | Um lembrete foi exibido (canal, número e estágio do lembrete). |
 | 1202 | NotificationFailed | Aviso | Arquivo e Log de Eventos | O canal de notificação falhou (por exemplo, o toast não pôde ser enviado). Veja [Notificações](Notificacoes). |
 | 1203 | NotificationClosed | Informação | Arquivo e Log de Eventos | O usuário fechou o lembrete sem escolher. Nunca concede nem consome adiamento. |
 | 1204 | NotificationIgnored | Informação | Arquivo e Log de Eventos | O lembrete ficou sem interação até o tempo limite (`IgnoredNotificationTimeoutMinutes`). |
@@ -68,7 +68,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 |---|---|---|---|---|
 | 1500 | DeadlineReached | Aviso | Arquivo e Log de Eventos | O prazo foi atingido. Em auditoria, a mensagem começa com `[Audit]` e informa que o dispositivo seria reiniciado em modo de imposição. |
 | 1501 | CountdownStarted | Aviso | Arquivo e Log de Eventos | A contagem final começou. |
-| 1502 | CountdownCancelled | Informação ou Aviso | Arquivo e Log de Eventos | Informação: a contagem final foi cancelada (política desativada, auditoria, exceção etc.). Aviso: um pedido de reinicialização automática foi cancelado porque a política não permite mais. |
+| 1502 | CountdownCancelled | Informação | Arquivo e Log de Eventos | A contagem final terminou sem reinicialização. A mensagem diz o motivo: a reinicialização não é mais devida, a política não a permite mais ou uma condição a segura. |
 
 ## Reinicialização (1600 a 1699)
 
@@ -76,7 +76,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 |---|---|---|---|---|
 | 1600 | RestartRequested | Aviso ou Informação | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | O pedido de reinicialização foi criado (Aviso: "Restart requested...") e aceito pelo Windows (Informação: "accepted by Windows"). O serviço também grava, somente em arquivo, cada chamada e a resposta do Windows, por exemplo "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." |
 | 1601 | RestartConfirmed | Informação | Arquivo e Log de Eventos | Um novo boot confirmou a reinicialização solicitada. |
-| 1602 | RestartFailed | Erro | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | A reinicialização não ocorreu: o Windows recusou o pedido, ou não houve novo boot em 10 minutos (3 minutos quando o usuário pediu), por exemplo porque um aplicativo segurou a reinicialização. A mensagem diz se haverá nova tentativa. Se o Windows recusou, a entrada em arquivo tem cada chamada e o código de erro. |
+| 1602 | RestartFailed | Erro | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | A reinicialização não ocorreu: o Windows recusou o pedido, ou não houve novo boot em 10 minutos (3 minutos quando o usuário pediu), por exemplo porque um aplicativo segurou a reinicialização. A mensagem diz se haverá nova tentativa. Se o Windows recusou, a entrada em arquivo tem cada chamada e o código de erro. O erro 1190 significa que outro programa agendou um desligamento: o serviço espera por ele, e isso não conta como tentativa. |
 | 1603 | RebootLoopProtection | Erro | Arquivo e Log de Eventos | A proteção contra loop bloqueou novas reinicializações automáticas por 24 horas. |
 | 1604 | RestartSkippedShutdownInProgress | Informação | Arquivo e Log de Eventos (e também somente em arquivo no envio) | A reinicialização não foi enviada porque o Windows já está desligando. |
 
@@ -85,7 +85,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 | ID | Nome | Nível | Onde | Significado |
 |---|---|---|---|---|
 | 1700 | StateRecovered | Aviso | Arquivo e Log de Eventos | O estado do ciclo estava corrompido e o motor se recuperou (o ciclo recomeça a partir do boot atual). Somente em arquivo: "estado restaurado do backup" (Aviso) e "estado não pôde ser salvo" (Erro), com o mesmo ID. |
-| 1800 | ApplicationUpdated | Informação | Arquivo e Log de Eventos | A versão do produto mudou; o ciclo continua. Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao). |
+| 1800 | ApplicationUpdated | Informação | Arquivo e Log de Eventos | A versão do produto mudou; o ciclo continua. Uma segunda entrada aparece quando reinicializações tinham falhado antes da atualização: elas são esquecidas, e os lembretes recomeçam com o aviso mínimo. Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao). |
 
 ## Boot (1900 a 1999)
 
@@ -99,7 +99,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 |---|---|---|---|---|
 | 2000 | IpcRejected | Aviso | Somente arquivo | Uma conexão ou um comando do pipe foi recusado (por exemplo, chamador sem permissão para o comando). |
 | 2100 | AgentLaunched | Informação | Somente arquivo | O agente foi iniciado em uma sessão de usuário (sessão, usuário e PID). |
-| 2101 | AgentLaunchFailed | Erro ou Aviso | Somente arquivo | Erro: `RebootManager.UI.exe` não encontrado ("Run Repair.ps1"). Aviso: o agente não pôde ser iniciado em uma sessão. |
+| 2101 | AgentLaunchFailed | Erro ou Aviso | Somente arquivo; o último caso também no Log de Eventos | Erro: `RebootManager.UI.exe` não encontrado ("Run Repair.ps1"). Aviso: o agente não pôde ser iniciado em uma sessão. Aviso: nenhum agente responde durante a contagem final, e o próprio Windows mostra o horário da reinicialização. |
 | 2200 | BrandingInvalid | Aviso | Somente arquivo | Uma imagem de identidade visual foi rejeitada ou não pôde ser atualizada; as imagens internas são usadas. Veja [Identidade visual](Identidade-Visual). |
 
 ## Consultas úteis
@@ -123,7 +123,7 @@ Níveis do Windows: 1 crítico, 2 erro, 3 aviso, 4 informação. O produto não 
 | 1602 e 1603 | Falha ou bloqueio de reinicialização. |
 | 1700 | Estado recuperado; verifique o disco e o ciclo do dispositivo. |
 | 1900 | Boot inconclusivo: reinicialização automática suspensa. |
-| 2101 | Agente não encontrado: execute `Repair.ps1`. |
+| 2101 | Agente não encontrado, bloqueado ou sem resposta: execute `Repair.ps1` e confira outros softwares de segurança. |
 
 Veja [Solução de problemas](Solucao-de-Problemas).
 

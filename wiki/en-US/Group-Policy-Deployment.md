@@ -25,7 +25,7 @@ Copy-Item .\ADMX\pt-BR\Intune-RebootManager.adml $store\pt-BR
 
 If your domain has no Central Store, do not create one only for this: [Microsoft describes](https://learn.microsoft.com/troubleshoot/windows-client/group-policy/create-and-manage-central-store) what else belongs into it. Use `C:\Windows\PolicyDefinitions` on the computer on which you edit the policies instead; the same folder serves `gpedit.msc` on a single test computer.
 
-The templates need no other templates. They have their own namespace (`Jornada365.Policies.RebootManager.V2`) and prefix (`j365rm2`).
+The templates need no other templates. They have their own namespace (`Jornada365.Policies.RebootManager.V2`) and prefix (`j365rm2`). The Local Group Policy Editor of Windows Server 2022, Windows Server 2025 and Windows 11 opens them in both languages without a message, and on the last two all 102 policies were enabled in the editor and wrote the right values. The Central Store of a domain was not tried ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
 ## Create the Group Policy object
 
@@ -46,7 +46,7 @@ gpupdate /target:computer
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' effective-policy
 ```
 
-Use `gpupdate` without `/boot`: that option may restart the computer. The service notices a changed policy within seconds. `gpresult /r /scope computer` shows whether the object reached the computer; [Policy reference](Policy-Reference) and [Registry reference](Registry-Reference) list the values.
+Use `gpupdate` without `/boot`: that option may restart the computer. The service uses a changed policy as soon as it has stayed the same for ten seconds. `gpresult /r /scope computer` shows whether the object reached the computer; [Policy reference](Policy-Reference) and [Registry reference](Registry-Reference) list the values.
 
 ## Upgrade the templates from version 1.0
 

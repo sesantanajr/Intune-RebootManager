@@ -21,7 +21,8 @@ For Intune you need the first two. **[Deployment guide, step by step](https://gi
 
 * 2 MB instead of 182 MB, with nothing to install besides the product; one package for x64 and ARM64.
 * Restarts work while users are signed in, and the log says who asked Windows, how, and what Windows answered.
-* An installer that checks first, switches the version in one step and puts the previous version back when something fails.
+* If other software blocks the reminder window, Windows itself tells the user when the computer restarts.
+* An installer that checks first and puts the previous version back when something fails, also after an interrupted setup.
 * Reminders that do not take the keyboard away, disappear when they are out of date, and can cancel a scheduled restart.
 * ADMX that can be imported next to the old one, with corrected help texts in English and Portuguese and one new setting.
 * More than 40 corrections: [changelog](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md).

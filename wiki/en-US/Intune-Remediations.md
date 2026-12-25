@@ -19,13 +19,14 @@ Two optional pairs of scripts for the *Remediations* of Intune: one keeps the pr
 |---|---|
 | `Reboot Manager is healthy. 2.0.0` | Everything works |
 | `A setup of Reboot Manager is running; checked again next time.` | Not a problem |
+| `Reboot Manager has a problem: the last setup was interrupted` | For example by a power failure. The remediation puts the previous version back; Intune then installs the new one again |
 | `Reboot Manager has a problem: missing RebootManager.UI.exe` | A program file is missing |
 | `… service not installed`, `… service disabled`, `… service Stopped` | The service does not run. A computer that started less than 15 minutes ago is not reported, because Windows starts the service with a delay |
 | `… the service runs but does not answer` | It did not answer twice within a minute |
 | `… no evaluation for 6 hours` | The service answers but has not evaluated for more than 5 hours |
 | `… policy invalid …` | A value of the policy is wrong. No script can repair this: correct the profile |
 
-`Remediate-RebootManagerHealth.ps1` runs the installed `Repair.ps1`: it checks the files, restores permissions, the service and its recovery actions, and starts the service or restarts it when it does not answer. It downloads nothing. When files are missing or damaged, the output says that the Win32 app has to be deployed again.
+`Remediate-RebootManagerHealth.ps1` runs the installed `Repair.ps1`: it undoes a setup that was interrupted, checks the files, restores permissions, the service and its recovery actions, and starts the service or restarts it when it does not answer. It downloads nothing. When files are missing or damaged, the output says that the Win32 app has to be deployed again.
 
 ## Pair 2: time without a restart
 

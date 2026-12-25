@@ -48,13 +48,13 @@ Common to all behaviors:
 * `ReopenAppsAfterRestart` (default 1) lets Windows open the applications again that support it, after the user signs in.
 * `SHUTDOWN_INSTALL_UPDATES` is added when `CoordinateRestartRequests` is on and Windows reports pending updates. If Windows rejects the options (error 87), the request is repeated without them. See [Windows Update integration](Windows-Update-Integration).
 * Every call and the answer of Windows is in the service log and in events 1600 and 1602.
-* If Windows is already shutting down, no additional restart is sent (event 1604).
+* If Windows is already shutting down, no additional restart is sent (event 1604). If another program has scheduled a shutdown for later, Windows refuses every request until then (error 1190): the service waits and tries again with a new countdown, without counting an attempt.
 * The restart is confirmed only by a new kernel boot. See [Deadlines and final countdown](Deadlines-and-Final-Countdown) for failure handling and reboot-loop protection.
 * `AbortSystemShutdown` is never called. Restarts started by Windows Update, Intune or Configuration Manager are never cancelled.
 
 ## Before the restart is sent
 
-For an automatic restart the service re-reads the policy and asks the engine to confirm. If the policy is now invalid, disabled, in audit mode or notify-only, the request is cancelled (event 1502). A user-initiated restart (the user clicked Restart now, optionally after a confirmation prompt, or reached a time they scheduled) skips this check, because the user made the decision.
+The service reads the policy before every decision, also before the one that ends the countdown. If the policy is now invalid, disabled, in audit mode or notify-only, the countdown ends without a restart (event 1502). While the policy is just being written, an automatic restart waits until it has stayed the same for ten seconds. A restart that the user asked for or scheduled does not wait, because the user made the decision.
 
 ## User actions in each mode
 

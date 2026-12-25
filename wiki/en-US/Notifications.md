@@ -139,6 +139,10 @@ The agent holds reminders (it shows them later) while it detects a presentation,
 * The agent exits after 10 minutes without a connection to the service.
 * The agent is single-instance per session.
 
+### If the agent cannot run
+
+Security software may block the agent, or somebody may end it. When it has been silent for one minute of the final countdown, Windows itself shows a plain message with an OK button in the session: the display name of the product and the time of the restart. This happens once per countdown, and event 2101 records it. The other reminders need the agent.
+
 ## Interface language
 
 `Language` is Auto, English (United States) or Portuguese (Brazil). The built-in texts exist in both; your own texts in the message policies are shown as written, in every language. See [Branding](Branding) and [Accessibility](Accessibility).

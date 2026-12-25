@@ -27,10 +27,11 @@ Mais detalhes estão no log `J365-RebootManager-Service.log` ([Registros de log]
 | Sintoma | Causa | O que fazer |
 |---|---|---|
 | Código 1603 | Um arquivo do pacote não confere com o `manifest.json` | Baixe o `.intunewin` de novo, compare com o `SHA256SUMS.txt` e envie outra vez |
-| Código 1618 | Outra instalação do produto está em andamento, ou há um arquivo em uso | Nada: o Intune tenta de novo |
+| Código 1618 | Outra instalação do produto está em andamento, ou há um arquivo ou o serviço em uso | Nada: o Intune tenta de novo |
 | Código 1633 | Windows, arquitetura, .NET Framework ou espaço em disco sem suporte | O log de instalação diz o motivo ([Requisitos](Requisitos)) |
 | Código 1638 | Há uma versão mais nova instalada | Use o pacote mais novo, ou `-AllowDowngrade` de propósito ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)) |
 | Código 1 | Qualquer outra coisa, por exemplo o novo serviço não respondeu | Leia o `J365-RebootManager-Install.log`. A versão anterior está de volta e funcionando |
+| Há um arquivo `RebootManager.undo` ao lado da pasta de instalação | Uma instalação foi interrompida, por exemplo por falta de energia | Nada: a próxima instalação ou a correção de saúde traz a versão anterior de volta ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)) |
 | O Intune diz *not detected* depois de uma instalação bem-sucedida | Script de detecção e pacote de versões diferentes, ou o serviço foi removido | Use o `Detect.ps1` e o `.intunewin` da mesma release ([Intune: app Win32](Intune-App-Win32)) |
 | O Intune diz *Not applicable* | Os requisitos do app excluem o dispositivo | Selecione x64 **e** ARM64, e Windows 10 1809 como mínimo. Um só pacote atende aos dois |
 
@@ -65,7 +66,8 @@ Mais detalhes estão no log `J365-RebootManager-Service.log` ([Registros de log]
 | A notificação aparece só na central de notificações | *Não incomodar* está ligado. O Windows não informa isso aos programas | `NotificationMode` 1 ou 2 também abre a janela. A contagem final sempre abre ([Notificações](Notificacoes)) |
 | O lembrete espera durante uma apresentação, tela cheia ou reunião | É assim por projeto, até as últimas quatro horas antes do prazo | [Exceções e adiamentos automáticos](Excecoes) |
 | Sem lembretes no sábado e no domingo | `WeekendBehavior = 1` | [Janelas de manutenção](Janelas-de-Manutencao) |
-| Evento 2101 | O agente não pôde ser iniciado na sessão | *Reparo:* `Repair.ps1`. O serviço tenta de novo a cada dois minutos |
+| Evento 2101 | O agente não pôde ser iniciado na sessão, ou não responde | *Reparo:* `Repair.ps1`. O serviço tenta de novo a cada dois minutos. Veja também se outro software de segurança bloqueia o `RebootManager.UI.exe` |
+| Uma mensagem simples do Windows, com um botão OK, diz a que horas o computador reinicia | Nenhum agente respondeu durante a contagem final, então o próprio Windows avisou o usuário (evento 2101) | O mesmo que para o evento 2101 |
 | Só um de vários usuários vê os lembretes | `SharedDeviceBehavior = 1`: só quem está na tela do computador | [Dispositivos compartilhados](Dispositivos-Compartilhados) |
 | A janela fecha sozinha | Ninguém respondeu por 10 minutos (`IgnoredNotificationTimeoutMinutes`) | Esperado; ela volta. A contagem final fica |
 
@@ -85,8 +87,9 @@ A linha `Deferral` na saída do `status` diz o que está segurando:
 | O produto não deve reiniciar este computador | `Automatic restart: no (…)` |
 | **Um aplicativo segura a reinicialização** | O evento 1600 diz *accepted by Windows*, mas o computador continua ligado. O Windows espera um aplicativo com trabalho não salvo. Após 10 minutos vem o evento 1602 e, por padrão, uma nova contagem. `RestartBehavior = 2` fecha os aplicativos à força ([Modos de reinicialização](Modos-de-Reinicializacao)) |
 | O Windows recusou o pedido | Evento 1602 com o código do erro e as chamadas tentadas. O erro 1191 na lista é normal quando há várias pessoas conectadas: o serviço usa então outra chamada |
+| Outro programa agendou um desligamento | Evento 1602 com o erro 1190. O Windows recusa qualquer pedido até lá. O serviço tenta de novo depois do intervalo (30 minutos por padrão) e não conta como tentativa. O evento 1074 do log **Sistema** diz qual programa e qual usuário. Se alguém agenda desligamentos para fugir da reinicialização, você pode retirar o direito de usuário *Desligar o sistema*: o menu Iniciar deixa de oferecer a reinicialização, mas o *Reiniciar agora* do lembrete continua funcionando |
 | O Windows já está desligando | Evento 1604 |
-| As tentativas acabaram | Estado `RestartPending`. Os lembretes continuam até a próxima reinicialização |
+| As tentativas acabaram | Estado `RestartPending`. Os lembretes continuam até a próxima reinicialização. As reinicializações automáticas voltam antes se a política permitir mais tentativas (`RestartRetryLimit`) ou outro comportamento (`RestartBehavior`) |
 | Os registros de boot não podem ser lidos | Evento 1900: as reinicializações automáticas esperam até o log Sistema poder ser lido de novo |
 
 A versão 1.0 não conseguia reiniciar um computador com usuário conectado, a menos que os aplicativos fossem fechados à força. Se você vê o evento 1602 com o erro 1191 como única chamada, [atualize](Atualizacao-e-Desinstalacao).

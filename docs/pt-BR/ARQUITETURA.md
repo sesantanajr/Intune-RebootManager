@@ -62,6 +62,9 @@ Em execução:
    cores, URLs, locais das imagens...).
 4. Uma política **válida** vira a última política válida (guardada no estado). Uma política **inválida** mantém a última válida para
    exibição, marca `PolicyValid = false` e **nenhuma reinicialização automática** acontece até a correção.
+5. Uma política alterada passa a valer assim que fica dez segundos sem mudar. O Intune e a Política de Grupo gravam valor por valor, e
+   metade de uma política não pode causar nem impedir uma reinicialização. Até lá vale a anterior, e nenhuma reinicialização
+   automática é pedida.
 
 ## Modo efetivo (três chaves)
 
@@ -147,13 +150,15 @@ stateDiagram-v2
 * O calendário de manutenção (janela, horário ativo, fim de semana) pode levar a reinicialização automática para o próximo horário
   permitido.
 * Uma contagem que ninguém pôde ver (o dispositivo dormia, ninguém estava conectado) é mostrada de novo por pelo menos cinco minutos.
+* Uma contagem em andamento termina quando a reinicialização não é mais devida, por exemplo porque a política agora dá mais tempo
+  (evento 1502). Uma reinicialização agendada pelo usuário continua.
 * O usuário pode agendar a reinicialização para antes do prazo e cancelar o agendamento até ela começar.
 
 ## Execução da reinicialização
 
 1. O motor cria um pedido (`RestartRequest`: identificação, motivo, do usuário ou automático, forçar, instalar atualizações).
-2. Para reinicialização automática, o serviço **relê a política** e chama `ConfirmAutomaticRestart`; se não for mais permitido, o
-   pedido é cancelado.
+2. O pedido vem de uma avaliação, e toda avaliação **lê a política antes**. Enquanto a política está mudando, um pedido automático
+   espera; se ela não permitir mais a reinicialização, a contagem termina sem reiniciar (evento 1502).
 3. Se o Windows já estiver desligando (`SM_SHUTTINGDOWN`), nada é enviado.
 4. `RestartPlan` decide quem pede ao Windows e como. A primeira chamada aceita encerra o plano:
 
@@ -165,10 +170,12 @@ stateDiagram-v2
    | O Windows ainda recusa, por exemplo porque há vários usuários conectados (erro 1191) | `InitiateSystemShutdownExW` como serviço |
 
    Opções: `SHUTDOWN_INSTALL_UPDATES` com `CoordinateRestartRequests` ligado e atualizações pendentes; `SHUTDOWN_RESTARTAPPS` com
-   `ReopenAppsAfterRestart` ligado e usuário conectado. Os erros 1115 e 1190 significam que já há uma reinicialização em andamento:
-   ela é respeitada. Cada chamada e a resposta ficam no log (eventos 1600 e 1602).
+   `ReopenAppsAfterRestart` ligado e usuário conectado. O erro 1115 significa que o Windows já está desligando: isso é respeitado. O
+   erro 1190 significa que outro programa agendou um desligamento, e até lá o Windows recusa qualquer pedido: uma nova contagem vem
+   depois de `RestartRetryCooldownMinutes`, sem contar como tentativa. Cada chamada e a resposta ficam no log (eventos 1600 e 1602).
 5. A reinicialização só é **confirmada** por um novo kernel. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa
-   conta como falha; novas tentativas seguem `RestartRetryLimit` e `RestartRetryCooldownMinutes`.
+   conta como falha; novas tentativas seguem `RestartRetryLimit` e `RestartRetryCooldownMinutes`. Tentativas que falharam são
+   esquecidas quando a política muda o modo efetivo e depois de uma atualização do produto.
 6. **Proteção contra loop**: seis reinicializações automáticas em 24 h, ou duas seguidas menos de 60 minutos após o boot, bloqueiam
    novas reinicializações automáticas por 24 h.
 
@@ -182,6 +189,8 @@ e o Windows Update nunca é desativado.
 * O agente só roda enquanto há algo a mostrar: um estágio de lembrete ou uma reinicialização agendada, em um modo que fala com o
   usuário. Em auditoria, desativado ou com política inválida, nenhum agente roda.
 * Há um agente por sessão. Quando ele termina e ainda é necessário, o serviço o inicia de novo, no máximo a cada dois minutos.
+* Quando nenhum agente responde em uma sessão durante a contagem final, por exemplo porque outro software o bloqueia, o próprio Windows
+  avisa o usuário depois de um minuto a que horas o computador reinicia (`WTSSendMessage`, evento 2101).
 
 ## IPC
 
@@ -238,7 +247,7 @@ sobrevive à atualização.
 | Decisão | Motivo |
 |---|---|
 | Serviço C# + agente WPF sobre o .NET Framework do Windows | Nenhum runtime para instalar ou atualizar, 2 MB em vez de 182 MB, um pacote para x64 e ARM64 ([ADR 0001](../adr/0001-runtime.md)). |
-| Instalador PowerShell que funciona como uma transação | Legível pelo administrador, volta sozinho à versão anterior ([ADR 0002](../adr/0002-installer.md)). |
+| Instalador PowerShell que funciona como uma transação | Legível pelo administrador, volta à versão anterior, também depois de uma interrupção ([ADR 0002](../adr/0002-installer.md)). |
 | Reinicializações educadas são pedidas com o token do usuário | O Windows recusa o pedido educado de um serviço quando há usuário conectado (erro 1191). |
 | `ToastNotificationManager` do WinRT + atalho com AUMID, em vez do Windows App SDK | O App SDK exige um runtime para aplicativos sem pacote. |
 | Agente iniciado pelo serviço em cada sessão | O serviço vê entrada, desbloqueio e troca de console; o usuário não consegue abrir uma segunda cópia. |

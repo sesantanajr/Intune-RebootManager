@@ -12,7 +12,7 @@ The product ships Windows PowerShell scripts for installation, support, Intune R
 | Installed: `C:\Program Files\Jornada365\RebootManager\Scripts` | `Uninstall.ps1`, `Repair.ps1`, the support tools, their two modules and `manifest.json` |
 | `Intune-files.zip` of a release | `Win32-app\Detect.ps1`, `Remediations\` (four scripts), `Compliance\` (script and rules), `ADMX\` |
 
-All scripts work with Windows PowerShell 5.1. When Intune starts them in 32-bit PowerShell they either start themselves again in the 64-bit one or read the 64-bit registry view, so the setting "Run script as 32-bit process" makes no difference.
+All scripts work with Windows PowerShell 5.1. When Intune starts them in 32-bit PowerShell they either start themselves again in the 64-bit one or read the 64-bit registry view, so the setting "Run script as 32-bit process" makes no difference. Where App Control or AppLocker restricts PowerShell, the scripts for detection, health, uptime and compliance work without a signature. The installation and support scripts, and with them the repair by the health remediation, stop with a message and change nothing.
 
 ## Installation scripts
 
@@ -30,13 +30,13 @@ All scripts work with Windows PowerShell 5.1. When Intune starts them in 32-bit 
 | 2 | `Repair.ps1` only: not installed, or files are damaged. Deploy the app again | n/a |
 | 1602 | `Uninstall.ps1 -Elevate` only: the user declined the administrator rights | n/a |
 | 1603 | The package is damaged: a file does not match `manifest.json` | Failed |
-| 1618 | Another setup is running, or files are in use | Retry (a standard return code of Intune) |
+| 1618 | Another setup is running, or files or the service are in use | Retry (a standard return code of Intune) |
 | 1633 | Windows version, architecture, .NET Framework or disk space not supported | Failed |
 | 1638 | A newer version is installed | Failed |
 
-* **Install.ps1** checks the package and the computer and prepares the new files while the installed version keeps running. Only then it stops the service, replaces the files and starts the new version. It is finished when the new service answers. If anything fails before that, it puts the previous version back. The steps are on [Intune Win32 app](Intune-Win32-App) and [Upgrade and uninstall](Upgrade-and-Uninstall).
-* **Repair.ps1** compares the installed files with `manifest.json`, restores the permissions, the event source, the service with its recovery actions and the entry in Settings > Apps, and starts the service. A service that runs but does not answer is restarted. The cycle is kept.
-* **Uninstall.ps1** removes the service, the agents, the programs, the Start menu shortcut, the product key, the cycle and the image cache. It never touches policy values: they belong to Intune or Group Policy.
+* **Install.ps1** checks the package and the computer and prepares the new files while the installed version keeps running. Only then it stops the service, replaces the files and starts the new version. It is finished when the new service answers. If anything fails before that, it puts the previous version back. If it is interrupted, the next setup or repair does that first. The steps are on [Intune Win32 app](Intune-Win32-App) and [Upgrade and uninstall](Upgrade-and-Uninstall).
+* **Repair.ps1** puts the previous version back when the last setup was interrupted. Otherwise it compares the installed files with `manifest.json`, restores the permissions, the event source, the service with its recovery actions and the entry in Settings > Apps, and starts the service. A service that runs but does not answer is restarted. The cycle is kept.
+* **Uninstall.ps1** removes the service, the agents, the programs, the Start menu shortcut, the product key, the cycle and the image cache. It never touches policy values: they belong to Intune or Group Policy. When another program has a file open, everything else is removed and the exit code is 1618.
 
 ## Support tools
 
@@ -68,8 +68,8 @@ Set-Location 'C:\Program Files\Jornada365\RebootManager\Scripts'
 
 | Script | Purpose | Exit codes |
 |---|---|---|
-| `Detect-RebootManagerHealth.ps1` | Is the product installed, running and working? | 0 healthy, 1 issue |
-| `Remediate-RebootManagerHealth.ps1` | Runs the installed `Repair.ps1`; never downloads anything | 0 repaired, 1 not repaired |
+| `Detect-RebootManagerHealth.ps1` | Is the product completely installed, running and working? | 0 healthy, 1 issue |
+| `Remediate-RebootManagerHealth.ps1` | Runs the `Repair.ps1` that is on the computer, also after an interrupted setup; never downloads anything | 0 repaired, 1 not repaired |
 | `Detect-RebootCompliance.ps1` | Has the device gone longer without a restart than the policy allows? | 0 within the limit or not checked, 1 overdue |
 | `Remediate-RebootCompliance.ps1` | Asks the service to evaluate now, so that the user gets the current reminder; never restarts | 0 asked, 1 not possible |
 | `Discovery-RebootCompliance.ps1` | Custom compliance: one line of JSON for the rules in `RebootCompliance.json` | 0 |
@@ -82,7 +82,7 @@ The installation scripts and the support tools that change something write CMTra
 
 ## Modules
 
-`RebootManager.Common.psm1` (paths, log, 64-bit start, status, anonymization) and `RebootManager.Setup.psm1` (package check, staging, service, permissions, rollback) are the building blocks of the scripts. They are not meant to be called directly and may change with any version.
+`RebootManager.Common.psm1` (paths, log, 64-bit start, status, anonymization) and `RebootManager.Setup.psm1` (package check, staging, note about the way back, service, permissions, rollback) are the building blocks of the scripts. They are not meant to be called directly and may change with any version.
 
 ## Signature
 

@@ -86,7 +86,12 @@ Sem confirmação por um novo boot de kernel em 10 minutos (3 minutos quando o u
 
 * `RestartRetryLimit` (padrão 3): número de novas tentativas automáticas além da primeira. No modo Graceful há uma única tentativa.
 * `RestartRetryCooldownMinutes` (padrão 30): espera antes de uma nova contagem.
-* Esgotadas as tentativas, a reinicialização automática fica suspensa no ciclo, o estado é `RestartPending` e os lembretes críticos continuam.
+* Esgotadas as tentativas, a reinicialização automática fica suspensa no ciclo, o estado é `RestartPending` e os lembretes críticos continuam. A suspensão termina antes quando a política permite mais tentativas ou muda o modo efetivo, e depois de uma atualização do produto.
+* Se outro programa agendou um desligamento, o Windows recusa qualquer pedido até lá (erro 1190). Uma nova contagem vem depois do intervalo, e isso não conta como tentativa.
+
+## Quando a política muda durante a contagem
+
+O serviço lê a política antes de cada decisão e passa a usar uma alterada assim que ela fica dez segundos sem mudar, porque o Intune e a Política de Grupo gravam valor por valor. Até lá, nenhuma reinicialização automática começa. Se a política então der mais tempo ou não permitir mais a reinicialização, a contagem termina sem reiniciar (evento 1502). Uma reinicialização agendada pelo usuário continua.
 
 ## Escolhendo os valores
 

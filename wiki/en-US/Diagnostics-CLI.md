@@ -114,7 +114,7 @@ All pictures of the window in this wiki were made with this command (`tools/Save
 & $cli reevaluate
 ```
 
-Asks the service to read the policy again and evaluate at once. The service accepts this only from an administrator or LocalSystem. The tool prints `Re-evaluation requested.` (0), `Refused: <reason>` (1) or `Service not reachable` (2). It does not start a restart; the engine still follows the policy. `Remediate-RebootCompliance.ps1` uses this command ([Intune Remediations](Intune-Remediations)).
+Asks the service to read the policy again and evaluate at once. The service accepts this only from an administrator or LocalSystem. The tool prints `Re-evaluation requested.` (0), `Refused: <reason>` (1) or `Service not reachable` (2). It does not start a restart; the engine still follows the policy. A policy that has just changed is used ten seconds later. `Remediate-RebootCompliance.ps1` uses this command ([Intune Remediations](Intune-Remediations)).
 
 ## Notes
 

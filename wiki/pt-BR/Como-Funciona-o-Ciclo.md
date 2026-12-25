@@ -36,7 +36,7 @@ stateDiagram-v2
 | 2. Monitoramento | O serviço avalia o ciclo, sem mostrar nada ao usuário. | `EvaluationIntervalMinutes` (padrão 15) |
 | 3. Aviso | A partir do limite de aviso, o usuário recebe lembretes e pode adiar. | `WarningThresholdHours` (padrão 120) |
 | 4. Contagem final | Começa em *prazo menos contagem*, ou quando os adiamentos se esgotam. É sempre exibida na janela. | `MaximumUptimeHours` (168), `FinalCountdownMinutes` (15) |
-| 5. Reinicialização | Só em modo de reinicialização automática. O serviço relê a política e envia o pedido. | `ManagementMode`, `MandatoryRestart`, `AuditMode`, `RestartBehavior` |
+| 5. Reinicialização | Só em modo de reinicialização automática, e só se a política ainda permitir. O serviço envia o pedido. | `ManagementMode`, `MandatoryRestart`, `AuditMode`, `RestartBehavior` |
 | 6. Confirmação | Um novo boot de kernel confirma. Sem ele em 10 minutos (3 minutos quando o usuário pediu), a tentativa falha e o usuário é informado. | `RestartRetryLimit` (3), `RestartRetryCooldownMinutes` (30) |
 
 O tempo do ciclo é medido com relógio monotônico: mudanças de relógio, fuso ou horário de verão não movem prazos. Suspensão, hibernação, logoff, bloqueio e troca de usuário não zeram o ciclo.
@@ -86,6 +86,7 @@ Veja [Notificações](Notificacoes) e [Variáveis de mensagem](Variaveis-de-Mens
 * Um adiamento não move o prazo absoluto, e nenhum adiamento é infinito.
 * Uma contagem que ninguém pôde ver, porque o dispositivo dormia ou ninguém estava conectado, não termina em reinicialização: ela é mostrada de novo por pelo menos cinco minutos.
 * Com política inválida, evidência de boot ilegível ou proteção contra loop ativa, nenhuma reinicialização automática é pedida.
+* Uma política gravada só pela metade não causa reinicialização: uma alteração passa a valer depois de ficar dez segundos sem mudar, e até lá vale a anterior.
 * Um erro inesperado não deixa o serviço parado: a avaliação é repetida depois de uma pausa crescente (evento 1002) e, depois de cinco falhas seguidas, o serviço termina para que o Windows o inicie de novo.
 
 ## Onde observar

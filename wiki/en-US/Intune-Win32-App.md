@@ -44,7 +44,7 @@ To add your own images or signature, build the package yourself ([Building from 
 | 0 | Installed; the service runs and answers | Success |
 | 1 | Failed. The previous version is back and runs | Failed |
 | 1603 | The package is damaged | Failed |
-| 1618 | Another setup of the product is running, or files are in use | Retry |
+| 1618 | Another setup of the product is running, or files or the service are in use | Retry |
 | 1633 | Windows version, architecture, .NET Framework or disk space not supported | Failed |
 | 1638 | A newer version is installed | Failed |
 
@@ -54,18 +54,18 @@ To add your own images or signature, build the package yourself ([Building from 
 
 `Detect.ps1` reports the app as installed when all of this is true:
 
-* the service `J365RebootManager` exists and points to the installed program;
-* the service, the reminder window and the diagnostics tool are there and have at least the version of the script;
-* the setup has recorded that version, which it does only when everything else is in place.
+* no setup is unfinished;
+* the service `J365RebootManager` exists, points to the installed program and is not disabled;
+* the service, the reminder window and the diagnostics tool are there and have at least the version of the script.
 
-It then writes `Jornada 365 Reboot Manager 2.0.0 detected.` Otherwise it writes nothing, which Intune takes as *not detected*. A newer version also counts as installed. The script needs neither a signature nor a certain kind of PowerShell, and it does not ask whether the service is running: that is the task of the [health Remediation](Intune-Remediations).
+It then writes `Jornada 365 Reboot Manager 2.0.0 detected.` Otherwise it writes nothing, which Intune takes as *not detected*. A newer version also counts as installed. The script works in the 32-bit and the 64-bit PowerShell, and without a signature also where App Control or AppLocker restricts PowerShell. It does not ask whether the service is running: that is the task of the [health Remediation](Intune-Remediations).
 
 ## What happens on the device
 
 1. The package and the computer are checked: checksums, Windows, .NET Framework, disk space.
 2. The new files are prepared while an installed version keeps running.
-3. The service stops, the files are replaced in one step, and the service is registered with its recovery actions.
-4. The installer waits until the new service answers. If it does not, the previous version is put back.
+3. The service stops, the files are replaced, and the service is registered with its recovery actions.
+4. The installer waits until the new service answers. If it does not, the previous version is put back. If the setup is interrupted, the next one does that first.
 
 Details and the way back: [Upgrade and uninstall](Upgrade-and-Uninstall). The product also appears in *Settings > Apps*.
 

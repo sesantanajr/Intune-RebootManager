@@ -42,10 +42,10 @@ GitHub runs them for every change, and a release publishes exactly the package t
 
 | Tests | What they prove |
 |---|---|
-| Unit tests (more than 300) | The decisions: deadlines, postponements, exceptions, retries, protection against restart loops, policy, state, recognition of restarts from real event logs, the messages between service and agent, the window |
+| Unit tests (more than 400) | The decisions: deadlines, postponements, exceptions, retries, protection against restart loops, policy, state, recognition of restarts from real event logs, the messages between service and agent, the window |
 | ADMX and repository | Both languages have the same texts, names and ranges are right, the values of version 1.0 keep their meaning, every policy is used by the code, generated files and links are up to date |
 | Scripts (Windows PowerShell 5.1) | Behavior in the 32-bit and the 64-bit PowerShell, no forbidden commands, a changed package is refused, PSScriptAnalyzer without findings |
-| End to end | The real product on Windows Server 2022 and 2025 (x64) and Windows 11 (ARM64): installation as Intune does it, policy, Intune scripts, reminder in a user session, a killed and a hanging service, damaged files, update, return to the previous version, a signed package, upgrade from the real version 1.0.0, removal |
+| End to end | The real product on Windows Server 2022 and 2025 (x64) and Windows 11 (ARM64): installation as Intune does it, policy, Intune scripts, reminder in a user session, a killed and a hanging service, damaged files, update, return to the previous version after an error or an interruption, a signed package, upgrade from the real version 1.0.0, removal |
 | Pictures | The window in both languages, both themes and five stages |
 
 These tests never enable the automatic restart. Real restarts were tested separately on disposable machines ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).

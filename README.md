@@ -54,7 +54,7 @@ Portuguese (Brazil) are built in.
   within a budget. Maintenance windows, active hours and weekends are supported. Apps may ask about unsaved work, unless you
   choose to force them.
 * **Light.** 2 MB, on the .NET Framework that is part of Windows. No runtime to install or to update.
-* **A precise installer.** It checks the computer and every file first, replaces the version in one step, waits until the service
+* **A precise installer.** It checks the computer and every file first, replaces the files, waits until the service
   answers, and puts the previous version back when something fails.
 * **Centrally managed.** 102 policies (ADMX with English and Portuguese ADML), detection, remediations and custom compliance.
 * **Observable.** CMTrace logs next to the Intune logs, Application Event Log, live status and anonymized diagnostics. No telemetry.

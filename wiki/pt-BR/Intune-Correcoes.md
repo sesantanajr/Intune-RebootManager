@@ -19,13 +19,14 @@ O `Detect-RebootManagerHealth.ps1` pergunta ao próprio serviço se ele funciona
 |---|---|
 | `Reboot Manager is healthy. 2.0.0` | Tudo funciona |
 | `A setup of Reboot Manager is running; checked again next time.` | Não é um problema |
+| `Reboot Manager has a problem: the last setup was interrupted` | Por exemplo, por falta de energia. A correção traz a versão anterior de volta; depois o Intune instala a nova outra vez |
 | `Reboot Manager has a problem: missing RebootManager.UI.exe` | Falta um arquivo de programa |
 | `… service not installed`, `… service disabled`, `… service Stopped` | O serviço não está em execução. Um computador ligado há menos de 15 minutos não é relatado, porque o Windows inicia o serviço com atraso |
 | `… the service runs but does not answer` | Ele não respondeu duas vezes em um minuto |
 | `… no evaluation for 6 hours` | O serviço responde, mas não avalia há mais de 5 horas |
 | `… policy invalid …` | Um valor da política está errado. Nenhum script conserta isso: corrija o perfil |
 
-O `Remediate-RebootManagerHealth.ps1` executa o `Repair.ps1` instalado: confere os arquivos, restaura as permissões, o serviço e suas ações de recuperação, e inicia o serviço, ou o reinicia quando ele não responde. Não baixa nada. Quando há arquivos ausentes ou danificados, a saída diz que o app Win32 precisa ser implantado de novo.
+O `Remediate-RebootManagerHealth.ps1` executa o `Repair.ps1` instalado: desfaz uma instalação interrompida, confere os arquivos, restaura as permissões, o serviço e suas ações de recuperação, e inicia o serviço, ou o reinicia quando ele não responde. Não baixa nada. Quando há arquivos ausentes ou danificados, a saída diz que o app Win32 precisa ser implantado de novo.
 
 ## Par 2: tempo sem reiniciar
 

@@ -42,10 +42,10 @@ O GitHub os executa a cada alteração, e uma release publica exatamente o pacot
 
 | Testes | O que provam |
 |---|---|
-| Testes unitários (mais de 300) | As decisões: prazos, adiamentos, exceções, novas tentativas, proteção contra ciclos de reinicialização, política, estado, reconhecimento de reinicializações em logs de eventos reais, as mensagens entre serviço e agente, a janela |
+| Testes unitários (mais de 400) | As decisões: prazos, adiamentos, exceções, novas tentativas, proteção contra ciclos de reinicialização, política, estado, reconhecimento de reinicializações em logs de eventos reais, as mensagens entre serviço e agente, a janela |
 | ADMX e repositório | Os dois idiomas têm os mesmos textos, nomes e faixas estão certos, os valores da versão 1.0 mantêm o significado, toda política é usada pelo código, arquivos gerados e links estão em dia |
 | Scripts (Windows PowerShell 5.1) | Comportamento no PowerShell de 32 e de 64 bits, nenhum comando proibido, pacote alterado é recusado, PSScriptAnalyzer sem apontamentos |
-| Ponta a ponta | O produto real no Windows Server 2022 e 2025 (x64) e no Windows 11 (ARM64): instalação como o Intune faz, política, scripts do Intune, lembrete na sessão de um usuário, serviço encerrado à força e serviço travado, arquivos danificados, atualização, volta à versão anterior, pacote assinado, atualização a partir da versão 1.0.0 real, remoção |
+| Ponta a ponta | O produto real no Windows Server 2022 e 2025 (x64) e no Windows 11 (ARM64): instalação como o Intune faz, política, scripts do Intune, lembrete na sessão de um usuário, serviço encerrado à força e serviço travado, arquivos danificados, atualização, volta à versão anterior depois de um erro ou de uma interrupção, pacote assinado, atualização a partir da versão 1.0.0 real, remoção |
 | Imagens | A janela nos dois idiomas, nos dois temas e em cinco estágios |
 
 Esses testes nunca habilitam a reinicialização automática. As reinicializações reais foram testadas à parte, em máquinas descartáveis ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).

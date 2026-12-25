@@ -319,7 +319,8 @@ Se os valores sumirem por um momento entre um perfil e outro, o produto volta ao
 
 **Antes de atualizar dispositivos com reinicialização automática:** a versão 1.0 não conseguia reiniciar um dispositivo com usuário
 conectado, a menos que os aplicativos fossem fechados à força (o Windows recusava o pedido com o erro 1191). A versão 2.0 reinicia
-de verdade. Avise os usuários.
+de verdade. Onde a versão 1.0 tentou sem sucesso, os lembretes recomeçam: primeiro o aviso mínimo da sua política (4 horas por
+padrão), depois a contagem visível e então a reinicialização. Avise os usuários.
 
 ## O que ainda não foi testado
 

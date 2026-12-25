@@ -6,7 +6,7 @@ A versão 2.0.0 é a maior atualização até agora. O serviço, a janela, as po
 
 ## Leia antes de atualizar
 
-**As reinicializações automáticas agora acontecem de verdade.** A versão 1.0 pedia a reinicialização de um jeito que o Windows recusa enquanto há um usuário conectado (erro 1191). Só funcionava `RestartBehavior = 2`, que fecha os aplicativos à força. Se você usa reinicialização automática (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`), os computadores acima do limite reiniciam logo depois da atualização, após a contagem visível.
+**As reinicializações automáticas agora acontecem de verdade.** A versão 1.0 pedia a reinicialização de um jeito que o Windows recusa enquanto há um usuário conectado (erro 1191). Só funcionava `RestartBehavior = 2`, que fecha os aplicativos à força. Se você usa reinicialização automática (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`), os computadores acima do limite reiniciam depois da atualização. Onde a versão 1.0 tentou sem sucesso, os usuários recebem antes, de novo, o aviso mínimo da sua política (`MinimumNoticeHours`, 4 horas por padrão); depois vêm a contagem visível e a reinicialização.
 
 Por isso, avise os usuários antes, ou use `ManagementMode = 1` (somente notificar) nos primeiros dias e veja nos relatórios quantos dispositivos estão vencidos ([Estratégia de implantação](Estrategia-de-Implantacao)).
 
@@ -31,14 +31,16 @@ O motivo de usar C# sobre o .NET Framework, e não Rust ou um .NET mais novo, es
 * Depois da reinicialização, o Windows reabre os aplicativos que permitem isso.
 * Se uma contagem não pôde ser vista, por exemplo porque o computador estava suspenso, ela aparece de novo por pelo menos cinco minutos.
 * Se uma reinicialização, um adiamento ou um agendamento não for possível, a janela diz por quê.
+* Se outro software bloquear o programa de lembretes, o próprio Windows diz a que horas o computador reinicia.
 
 ## Para administradores
 
 * **Um só pacote** para x64 e ARM64, com 1 MB.
-* **Um instalador que funciona como uma transação**: confere antes, troca de uma vez, espera o serviço responder e volta atrás se algo falhar. Ele devolve códigos que o Intune entende e nunca troca uma versão mais nova por acidente ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
+* **Um instalador que funciona como uma transação**: confere antes, troca os arquivos, espera o serviço responder e volta atrás se algo falhar ou se ele for interrompido. Ele devolve códigos que o Intune entende e nunca troca uma versão mais nova por acidente ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
 * **Configurações > Aplicativos** lista o produto.
 * **Respostas melhores**: o `status` diz em palavras se este computador será reiniciado automaticamente e, se não, qual configuração impede. O log de eventos diz quem pediu a reinicialização ao Windows, como, e o que o Windows respondeu ([CLI de diagnóstico](CLI-de-Diagnostico), [IDs de evento](IDs-de-Evento)).
 * **Correções que perguntam ao próprio serviço** se ele funciona, e o reparam quando ele não responde ([Intune: Correções](Intune-Correcoes)).
+* **Uma política só vale quando está completa**: uma alterada é usada depois de ficar dez segundos sem mudar, e encerra uma contagem em andamento quando dá mais tempo ([Prazos e contagem final](Prazos-e-Contagem-Final#quando-a-política-muda-durante-a-contagem)).
 * **Arquivos que você pode conferir**: somas de verificação e atestação de origem em cada release ([Baixar](Baixar)).
 
 ## Políticas

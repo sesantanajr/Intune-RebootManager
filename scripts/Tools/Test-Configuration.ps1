@@ -23,6 +23,9 @@ $ErrorActionPreference = 'Stop'
 $module = Join-Path $PSScriptRoot 'RebootManager.Common.psm1'
 if (-not (Test-Path -LiteralPath $module)) { $module = Join-Path $PSScriptRoot '..\Common\RebootManager.Common.psm1' }
 Import-Module $module -Force
+$exe, $arguments = Get-RmRelaunchCommand -ScriptPath $PSCommandPath -Parameters $PSBoundParameters
+if ($exe) { & $exe @arguments; exit $LASTEXITCODE }
+
 if (-not $DiagnosticsPath) { $DiagnosticsPath = (Get-RmPaths).DiagnosticsExe }
 if (-not (Test-Path -LiteralPath $DiagnosticsPath)) { Write-Error ('Diagnostics tool not found: {0}' -f $DiagnosticsPath) -ErrorAction Continue; exit 1 }
 

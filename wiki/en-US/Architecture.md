@@ -63,6 +63,8 @@ At run time:
    times, colors, URLs, image locations...).
 4. A **valid** policy becomes the last-known-good (stored in the state file). An **invalid** policy keeps the last-known-good for
    display, sets `PolicyValid = false`, and **no automatic restart** happens until the policy is fixed.
+5. A changed policy is used as soon as it has stayed the same for ten seconds. Intune and Group Policy write value by value, and half
+   of a policy must neither cause nor prevent a restart. Until then the previous one applies, and no automatic restart is requested.
 
 ## Effective mode (three-key interlock)
 
@@ -155,13 +157,15 @@ stateDiagram-v2
   DeadlineWins` the absolute deadline is not postponed by exceptions; with `WindowsAndExceptionsFirst` it waits.
 * The maintenance calendar (window, active hours, weekend) can move an automatic restart to the next allowed slot.
 * A countdown that nobody could see (the device was asleep, nobody was signed in) is shown again for at least five minutes.
+* A running countdown ends when the restart is not due any more, for example because the policy now gives more time (event 1502). A
+  restart that the user scheduled stays.
 * A user can schedule the restart for a time before the deadline, and cancel that schedule until the restart begins.
 
 ## Restart execution
 
 1. The engine creates a `RestartRequest` (ID, reason, user-initiated or automatic, force, install updates).
-2. For automatic restarts the service **re-reads the policy** and calls `ConfirmAutomaticRestart`; if the policy no longer
-   allows it, the request is cancelled.
+2. The request comes from an evaluation, and every evaluation **reads the policy first**. While the policy is changing, an automatic
+   request waits; if the policy no longer allows the restart, the countdown ends without one (event 1502).
 3. If Windows is already shutting down (`SM_SHUTTINGDOWN`), nothing is sent.
 4. `RestartPlan` decides who asks Windows and how. The first call that Windows accepts ends the plan:
 
@@ -173,10 +177,13 @@ stateDiagram-v2
    | Windows still refuses, for example because several users are signed in (error 1191) | `InitiateSystemShutdownExW` as the service |
 
    Options: `SHUTDOWN_INSTALL_UPDATES` when `CoordinateRestartRequests` is on and updates are pending; `SHUTDOWN_RESTARTAPPS`
-   when `ReopenAppsAfterRestart` is on and a user is signed in. Error 1115 or 1190 means that a restart is already under way: it
-   is left alone. Every call and its answer is in the log (events 1600 and 1602).
+   when `ReopenAppsAfterRestart` is on and a user is signed in. Error 1115 means that Windows is already shutting down: that is left
+   alone. Error 1190 means that another program has scheduled a shutdown, and Windows refuses every request until then: a new
+   countdown follows after `RestartRetryCooldownMinutes`, and it does not count as an attempt. Every call and its answer is in the
+   log (events 1600 and 1602).
 5. The restart is **confirmed** only by a new kernel boot. Without it after 10 minutes (3 minutes when the user asked) the
-   attempt counts as failed; retries follow `RestartRetryLimit` and `RestartRetryCooldownMinutes`.
+   attempt counts as failed; retries follow `RestartRetryLimit` and `RestartRetryCooldownMinutes`. Failed attempts are forgotten when
+   the policy changes the effective mode and after an update of the product.
 6. **Reboot-loop protection**: six automatic restarts in 24 hours, or two consecutive automatic restarts less than 60 minutes
    after boot, block automatic restarts for 24 hours.
 
@@ -190,6 +197,8 @@ Windows Update is never disabled.
 * The agent runs only while there is something to show: a reminder stage or a scheduled restart, in a mode that talks to users. With
   an audit, disabled or invalid policy no agent runs.
 * There is one agent per session. When it ends while it is needed, the service starts it again, at most every two minutes.
+* When no agent answers in a session during a final countdown, for example because other software blocks it, Windows itself tells the
+  user after one minute when the computer restarts (`WTSSendMessage`, event 2101).
 
 ## IPC
 
@@ -246,7 +255,7 @@ are: the cycle survives the upgrade.
 | Decision | Reason |
 |---|---|
 | C# service + WPF agent on the .NET Framework of Windows | No runtime to install or to update, 2 MB instead of 182 MB, one package for x64 and ARM64 ([ADR 0001](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0001-runtime.md)). |
-| PowerShell installer that works like a transaction | Readable by the administrator, no custom actions, returns to the previous version by itself ([ADR 0002](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0002-installer.md)). |
+| PowerShell installer that works like a transaction | Readable by the administrator, no custom actions, returns to the previous version, also after an interruption ([ADR 0002](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/adr/0002-installer.md)). |
 | Graceful restarts are requested with the token of the user | Windows refuses a graceful request of a service while a user is signed in (error 1191). |
 | WinRT `ToastNotificationManager` + AUMID shortcut instead of Windows App SDK | The App SDK needs a bootstrapper/runtime for unpackaged apps. |
 | Agent started per session by the service | The service sees logon, unlock and console changes; the user cannot start a second copy (single-instance mutex). |

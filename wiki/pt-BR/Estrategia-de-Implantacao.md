@@ -71,7 +71,7 @@ Deixe de fora o segundo ponto durante a etapa 2. Ponha o contato também na pol�
 | Tudo desligado | `Enabled = 0` | Nada é mostrado, contado ou reiniciado |
 | Remover o produto | [Atualização e desinstalação](Atualizacao-e-Desinstalacao) | |
 
-O serviço reage em segundos depois que o computador recebe a política; quanto isso demora depende do Intune ou da Política de Grupo. Só uma reinicialização que o Windows já aceitou não pode mais ser parada.
+O serviço reage cerca de dez segundos depois que o computador recebe a política, e nenhuma reinicialização automática começa nesse meio-tempo; quanto a entrega demora depende do Intune ou da Política de Grupo. Só uma reinicialização que o Windows já aceitou não pode mais ser parada.
 
 ## Depois do piloto
 

@@ -233,6 +233,19 @@ Describe 'Install.ps1, Repair.ps1 and Uninstall.ps1 where App Control or AppLock
     }
 }
 
+Describe 'The support tools where App Control or AppLocker does not trust them' {
+    It '<_> says so and does nothing' -ForEach (Get-ChildItem "$PSScriptRoot\..\..\scripts\Tools\*.ps1").Name {
+        $folder = Join-Path $TestDrive ('tools-' + $_)
+        [void](New-Item -ItemType Directory $folder)
+        Copy-Item (Join-Path $repo "scripts\Tools\$_"), (Join-Path $repo 'scripts\Common\*.psm1') $folder
+        $ErrorActionPreference = 'Continue'
+        $run = "`$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; & '$folder\$_'; exit `$LASTEXITCODE"
+        $out = (& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command $run 2>&1 | Out-String) -replace '\s+', ' '
+        $LASTEXITCODE | Should -Be 1
+        $out | Should -Match 'App Control or AppLocker'
+    }
+}
+
 Describe 'Get-Status.ps1' {
     It 'describes a computer without the product and exits 2' {
         if (Test-Path 'HKLM:\SOFTWARE\Jornada365\RebootManager') { Set-ItResult -Skipped -Because 'the product is installed'; return }

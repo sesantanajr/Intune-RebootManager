@@ -12,8 +12,9 @@ scripts were corrected and rewritten where necessary. The rules of the product a
 
 * **Automatic restarts now really happen.** Version 1.0 asked Windows for the restart in a way that Windows refuses while a user is
   signed in (error 1191); only `RestartBehavior` = 2, which closes apps by force, worked. Where `ManagementMode` = 2,
-  `MandatoryRestart` = 1 and `AuditMode` = 0 are set, computers that are over the limit restart soon after the upgrade, after the
-  visible countdown. Tell your users first, or go back to notify-only for the first days.
+  `MandatoryRestart` = 1 and `AuditMode` = 0 are set, computers that are over the limit restart after the upgrade. Where version 1.0
+  had tried without success, the users first get the minimum notice of the policy again (`MinimumNoticeHours`, 4 hours by default),
+  then the visible countdown. Tell your users first, or go back to notify-only for the first days.
 * **The upgrade is in place.** In Intune, let version 2.0.0 supersede version 1.0.0 with *Uninstall previous version* = No. The cycle,
   the used snoozes, the logs and the policy are kept.
 * **The policies stay as they are.** Version 2.0 reads every value of version 1.0. The new ADMX has a namespace of its own and is
@@ -27,22 +28,27 @@ scripts were corrected and rewritten where necessary. The rules of the product a
   [ADR 0001](docs/adr/0001-runtime.md).
 * **One package for x64 and ARM64**: a single `.intunewin`, native on both.
 * **The installer works like a transaction.** It checks Windows, the .NET Framework, the disk space and the SHA-256 of every file while
-  the old version keeps running, replaces the files in one step and waits until the new service answers. If anything fails, the
-  previous version is put back and started again. It refuses to replace a newer version (`-AllowDowngrade` overrides), only checks with
-  `-WhatIf`, and returns the exit codes that Intune understands (1603, 1618, 1633, 1638). Details: [ADR 0002](docs/adr/0002-installer.md).
+  the old version keeps running, replaces the files and waits until the new service answers. If anything fails, the previous version
+  is put back and started again. After an interruption, for example a power failure, the next setup or the health remediation does that
+  first. It refuses to replace a newer version (`-AllowDowngrade` overrides), only checks with `-WhatIf`, and returns the exit codes
+  that Intune understands (1603, 1618, 1633, 1638). Details: [ADR 0002](docs/adr/0002-installer.md).
 * The product is listed in *Settings > Apps* and can be removed there.
 * Boot detection reads the numbers that Windows records (Kernel-Power 109, 41, Kernel-Boot 27, EventLog 6008). The localized text of
   event 1074 is only used when they are missing, so the display language of Windows does not matter any more.
 * The namespace of the ADMX has a version (`Jornada365.Policies.RebootManager.V2`), so that a new version can be imported in Intune
   while the old one is in use. The help texts were reviewed against the code.
 * The reminder program looks at the presentation, full-screen and microphone signals only when your policy uses them.
-* The health remediation asks the service itself whether it works; the uptime scripts use its live answer. Both work in the 32-bit and
-  the 64-bit PowerShell.
+* The health remediation asks the service itself whether it works; the uptime scripts use its live answer. The scripts for detection,
+  health and compliance work in the 32-bit and the 64-bit PowerShell, and without a signature where App Control or AppLocker
+  restricts PowerShell.
 
 ### Added
 
 * Setting *Reopen Applications After Restart* (`ReopenAppsAfterRestart`, on by default): Windows opens the apps again that support it.
 * Users can cancel a restart that they scheduled, until it begins.
+* When the reminder program does not answer during the final countdown, for example because other software blocks it, Windows itself
+  shows the user a message with the time of the restart.
+* A shutdown that another program has scheduled (error 1190) is waited for and does not use up an attempt.
 * *Restart now* always asks first when other people are signed in to the same computer, and says that their sessions end too.
 * `status` shows the version of the service, the last evaluation, the validity of the policy, the compliance, and says in words whether
   this computer will be restarted automatically and, if not, which setting prevents it. `preview --stage Scheduled`.
@@ -57,9 +63,15 @@ scripts were corrected and rewritten where necessary. The rules of the product a
 Restart
 
 * The restart failed with error 1191 while a user was signed in, and the window said "Restart requested" although Windows had refused.
+* A restart was lost when it became due in the moment in which a message of the reminder program arrived.
+* A countdown went on although the policy now gave more time, and a policy that was only half written could start one. A changed policy
+  is now used when it has stayed the same for ten seconds.
 * A policy that changed while the service missed the notification was used only after the service was started again.
-* The service could stay without any evaluation after an unexpected error. It now tries again, and ends after five failures so that
-  Windows starts it again.
+* When Windows could not say who was signed in, the service took the computer for empty and could restart it without a countdown.
+* Choosing a time for the restart during the last postponement could start the countdown at once.
+* The service could stay without any evaluation after an unexpected error, for example because of a damaged Windows Update Agent. It now
+  tries again, and ends after five failures so that Windows starts it again.
+* When a program ended right after it had connected to the service, the name of the pipe was free for a moment.
 * Boots were recognized twice or not at all in some cases, and a boot that does not count could be reported as "restart confirmed".
 * A countdown that ran while the computer was asleep or while nobody was signed in could be too short to be seen. It is now shown again
   for at least five minutes.
@@ -68,6 +80,8 @@ Reminders
 
 * The first notification of a user was never sent: the state of the notifications can only be read after the first one.
 * The window took the keyboard away from the app in use.
+* The window of the final countdown could come up to a minute late and without a sound.
+* A reminder could promise a restart at a time that was already over.
 * A notification stayed on the screen, with its buttons, after the countdown had started or the reminder had been answered.
 * The agent could stop asking the service for good, or repeat refused requests without a pause.
 * A double click skipped the question before a restart; *Schedule* was offered when there was no time left; a refused snooze or restart
@@ -81,9 +95,11 @@ Reminders
 Installer and scripts
 
 * After an upgrade the path of the service was registered without quotation marks (CWE-428).
-* An upgrade failed while any program or console used the folder, and nothing brought the previous version back.
+* An upgrade failed while any program or console used the folder, and nothing brought the previous version back. An interrupted setup
+  left files of both versions.
 * On ARM64 and in the 32-bit PowerShell some scripts read the wrong part of the registry or did not start.
-* The data folder is only used when SYSTEM or the administrators own it and it is not a link.
+* The data folder and the folder above it are only used when SYSTEM or the administrators own them and they are not links. Links and
+  permissions of others inside are removed.
 * Custom compliance reported devices as not compliant right after every start and during updates, and trusted an old status when the
   service was stopped. The health detection raised false alarms after sleep, with long evaluation intervals and with
   `ComplianceReporting` = 0, and its remediation did not help when the service was running but did not answer.

@@ -113,7 +113,7 @@ Todas as imagens da janela nesta wiki foram feitas com este comando (`tools/Save
 & $cli reevaluate
 ```
 
-Pede ao serviço que releia a política e avalie imediatamente. O serviço aceita isso só de um administrador ou do LocalSystem. A ferramenta mostra `Re-evaluation requested.` (0), `Refused: <motivo>` (1) ou `Service not reachable` (2). O comando não inicia uma reinicialização; o motor continua seguindo a política. O `Remediate-RebootCompliance.ps1` usa este comando ([Intune: Correções](Intune-Correcoes)).
+Pede ao serviço que releia a política e avalie imediatamente. O serviço aceita isso só de um administrador ou do LocalSystem. A ferramenta mostra `Re-evaluation requested.` (0), `Refused: <motivo>` (1) ou `Service not reachable` (2). O comando não inicia uma reinicialização; o motor continua seguindo a política. Uma política que acabou de mudar passa a valer dez segundos depois. O `Remediate-RebootCompliance.ps1` usa este comando ([Intune: Correções](Intune-Correcoes)).
 
 ## Usos comuns
 

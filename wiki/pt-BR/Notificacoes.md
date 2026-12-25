@@ -103,6 +103,10 @@ Aplicativos de área de trabalho não empacotados precisam de um AppUserModelID 
 
 Se o atalho e o registro falharem, o toast falha e a janela de contingência é usada. Processos elevados não conseguem exibir toasts, e o agente nunca é elevado. Veja [Referência do registro](Referencia-do-Registro).
 
+## Se o agente não puder rodar
+
+Um software de segurança pode bloquear o agente, ou alguém pode encerrá-lo. Quando ele fica um minuto em silêncio durante a contagem final, o próprio Windows mostra na sessão uma mensagem simples com um botão OK: o nome de exibição do produto e a hora da reinicialização. Isso acontece uma vez por contagem, e o evento 2101 registra. Os outros lembretes dependem do agente.
+
 ## Limitações do Windows
 
 * **Assistente de foco e Não Incomodar não são detectáveis** por aplicativos de área de trabalho. O Windows reporta o toast como entregue e o envia, em silêncio, à central de notificações. Por isso, no modo padrão, a janela não aparece nesse caso. A contagem final não é afetada, porque usa sempre a janela.

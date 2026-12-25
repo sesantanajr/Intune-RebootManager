@@ -20,7 +20,7 @@ Todas as chaves de registro que o produto lê ou grava. As chaves de `HKLM` fica
 
 * A [referência de políticas](Referencia-de-Politicas) lista os 115 valores com tipo, padrão e faixa.
 * Um valor ausente significa *não configurado*: vale o padrão. Chave vazia ou ausente significa que o produto só observa.
-* O serviço percebe uma alteração em segundos. Se o Windows não avisar, ele lê a política de novo na próxima avaliação (15 minutos por padrão).
+* Uma política alterada passa a valer assim que fica dez segundos sem mudar; por isso, uma gravada só pela metade nunca conta. Se o Windows não avisar da alteração, o serviço a encontra na próxima avaliação (15 minutos por padrão).
 * Números são esperados como `REG_DWORD`. `REG_QWORD` e um número inteiro em texto também são aceitos. Variáveis de ambiente em textos não são expandidas.
 * Um valor de tipo errado ou fora da faixa torna a política inválida. O produto mantém a última política válida e nunca reinicia o computador por conta própria até o valor ser corrigido. Valores desconhecidos são ignorados, com um aviso no log.
 

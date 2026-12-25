@@ -20,7 +20,7 @@ Every registry key that the product reads or writes. All keys of `HKLM` are in t
 
 * The [policy reference](Policy-Reference) lists the 115 values with type, default and range.
 * A missing value means *not configured*: the default applies. An empty or missing key means that the product only observes.
-* The service notices a change within seconds. If Windows does not report it, the service reads the policy again at the next evaluation (15 minutes by default).
+* A changed policy is used as soon as it has stayed the same for ten seconds, so a half-written one never counts. If Windows does not report the change, the service finds it at the next evaluation (15 minutes by default).
 * Numbers are expected as `REG_DWORD`. `REG_QWORD` and a whole number as text are accepted as well. Environment variables in texts are not expanded.
 * A value of the wrong type or outside its range makes the policy invalid. The product keeps the last valid policy and never restarts the computer by itself until the value is corrected. Unknown values are ignored with a warning in the log.
 

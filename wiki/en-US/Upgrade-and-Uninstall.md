@@ -2,7 +2,7 @@
 
 Português (Brasil): [Atualização e desinstalação](Atualizacao-e-Desinstalacao)
 
-An upgrade replaces the installed version in place and keeps the restart cycle. If anything goes wrong, the previous version comes back by itself. Uninstalling removes the programs and the cycle but leaves your policy alone. **None of these operations restarts the computer.**
+An upgrade replaces the installed version in place and keeps the restart cycle. If anything goes wrong, the previous version comes back. Uninstalling removes the programs and the cycle but leaves your policy alone. **None of these operations restarts the computer.**
 
 ## Upgrade with Intune
 
@@ -22,9 +22,11 @@ Coming from version 1.0? Read [What is new in version 2.0](What-Is-New) first: a
 |---|---|---|
 | 1. Check | Administrator rights, no other setup running, SHA-256 of every file in the package, Windows version, architecture, .NET Framework, disk space, no newer version installed | Nothing was changed. Exit code 1603, 1618, 1633, 1638 or 1 |
 | 2. Prepare | The new files are copied to a folder next to the installation and checked again | Nothing was changed |
-| 3. Switch | The service and the agents stop, the files are replaced in one step, the service and the entry in *Settings > Apps* are registered | The previous version is put back and started |
-| 4. Confirm | The new service must start and answer within 90 seconds | The previous version is put back and started |
+| 3. Switch | The way back is written down, the service and the agents stop, the files are replaced and the service is registered | The previous version is put back and started |
+| 4. Confirm | The new service must start and answer within 90 seconds. Then the new version and the entry in *Settings > Apps* are registered | The previous version is put back and started |
 | 5. Clean up | The old files are removed, branding images from the package are copied | Only a warning; the next setup cleans up |
+
+**When the setup is interrupted** in step 3 or 4, for example by a power failure, the note about the way back stays next to the installation (`C:\Program Files\Jornada365\RebootManager.undo`). The next setup first puts the previous version back and then starts again. The [health Remediation](Intune-Remediations) and `Repair.ps1` put it back too. Until then, Intune does not detect the app and installs it again.
 
 `State\state.json`, the logs and the policy are not touched. The service logs event 1800 (*Application updated from … to …; the cycle continues*). Snoozes, deadlines and the exception budget continue.
 
@@ -48,7 +50,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1 -RemoveAllData
 ```
 
-Exit codes: 0 removed (or was not installed), 1 failed, 1602 the user declined the administrator rights (`-Elevate`), 1618 another setup is running or files are in use.
+Exit codes: 0 removed (or was not installed), 1 failed, 1602 the user declined the administrator rights (`-Elevate`), 1618 another setup is running or files are in use. A file that another program has open does not keep the rest: the product is removed, and the file goes when the script runs again.
 
 | Item | Uninstall | With `-RemoveAllData` |
 |---|---|---|
@@ -66,13 +68,13 @@ A later installation starts a new cycle with the first-installation grace period
 
 ## Repair
 
-`Repair.ps1` compares the installed files with the list of the package, restores permissions, event source, service and recovery actions, and starts the service. A service that runs but does not answer is restarted. The cycle is kept.
+`Repair.ps1` puts the previous version back when the last setup was interrupted. Otherwise it compares the installed files with the list of the package, restores permissions, event source, service and recovery actions, and starts the service. A service that runs but does not answer is restarted. The cycle is kept.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Jornada365\RebootManager\Scripts\Repair.ps1"
 ```
 
-Exit codes: 0 the service runs and answers, 1 failed, 2 not installed or files are damaged (deploy the app again), 1618 another setup is running. The health Remediation runs this script ([Intune Remediations](Intune-Remediations)).
+Exit codes: 0 the service runs and answers, 1 failed, 2 not installed or files are damaged (deploy the app again), 1618 another setup is running or files are in use. The health Remediation runs this script ([Intune Remediations](Intune-Remediations)).
 
 ## Reset the cycle
 
@@ -85,4 +87,4 @@ Exit codes: 0 the service runs and answers, 1 failed, 2 not installed or files a
 3. Delete the profile and then the imported ADMX in Intune, if you no longer need them.
 4. Delete the Remediations and the compliance policy, if you created them.
 
-The log of installation and removal is `J365-RebootManager-Install.log` ([Logs](Logs)). The end-to-end tests cover installation, upgrade from version 1.0, a failing upgrade, repair and removal on real Windows computers ([Testing and simulation](Testing-and-Simulation)).
+The log of installation and removal is `J365-RebootManager-Install.log` ([Logs](Logs)). The end-to-end tests cover installation, upgrade from version 1.0, failed and interrupted upgrades, repair and removal on real Windows computers ([Testing and simulation](Testing-and-Simulation)).

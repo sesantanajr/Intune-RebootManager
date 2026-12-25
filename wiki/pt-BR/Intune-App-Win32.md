@@ -46,7 +46,7 @@ Os nomes são os do portal em inglês.
 | 0 | Instalado; o serviço funciona e responde | Sucesso |
 | 1 | Falhou. A versão anterior está de volta e funcionando | Falha |
 | 1603 | O pacote está danificado | Falha |
-| 1618 | Outra instalação do produto em andamento, ou arquivos em uso | Repetição |
+| 1618 | Outra instalação do produto em andamento, ou arquivos ou o serviço em uso | Repetição |
 | 1633 | Versão do Windows, arquitetura, .NET Framework ou espaço em disco sem suporte | Falha |
 | 1638 | Há uma versão mais nova instalada | Falha |
 
@@ -56,18 +56,18 @@ O `Uninstall.ps1` retorna 0, 1 ou 1618. O motivo de uma falha está no `J365-Reb
 
 O `Detect.ps1` informa que o app está instalado quando tudo isto é verdade:
 
-* o serviço `J365RebootManager` existe e aponta para o programa instalado;
-* o serviço, a janela de lembrete e a ferramenta de diagnóstico estão lá e têm pelo menos a versão do script;
-* a instalação registrou essa versão, o que ela só faz quando todo o resto está no lugar.
+* nenhuma instalação ficou pela metade;
+* o serviço `J365RebootManager` existe, aponta para o programa instalado e não está desabilitado;
+* o serviço, a janela de lembrete e a ferramenta de diagnóstico estão lá e têm pelo menos a versão do script.
 
-Nesse caso ele escreve `Jornada 365 Reboot Manager 2.0.0 detected.` Senão, não escreve nada, e o Intune entende como *not detected*. Uma versão mais nova também conta como instalada. O script não exige assinatura nem um tipo específico de PowerShell, e não pergunta se o serviço está em execução: isso é tarefa da [correção de saúde](Intune-Correcoes).
+Nesse caso ele escreve `Jornada 365 Reboot Manager 2.0.0 detected.` Senão, não escreve nada, e o Intune entende como *not detected*. Uma versão mais nova também conta como instalada. O script funciona no PowerShell de 32 e de 64 bits e, sem assinatura, também onde o App Control ou o AppLocker restringe o PowerShell. Ele não pergunta se o serviço está em execução: isso é tarefa da [correção de saúde](Intune-Correcoes).
 
 ## O que acontece no dispositivo
 
 1. O pacote e o computador são conferidos: somas de verificação, Windows, .NET Framework, espaço em disco.
 2. Os arquivos novos são preparados enquanto uma versão instalada continua funcionando.
-3. O serviço para, os arquivos são trocados de uma vez e o serviço é registrado com suas ações de recuperação.
-4. O instalador espera o novo serviço responder. Se ele não responder, a versão anterior volta.
+3. O serviço para, os arquivos são trocados e o serviço é registrado com suas ações de recuperação.
+4. O instalador espera o novo serviço responder. Se ele não responder, a versão anterior volta. Se a instalação for interrompida, a próxima faz isso primeiro.
 
 Detalhes e o caminho de volta: [Atualização e desinstalação](Atualizacao-e-Desinstalacao). O produto também aparece em *Configurações > Aplicativos*.
 

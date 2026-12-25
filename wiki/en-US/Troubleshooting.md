@@ -27,10 +27,11 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | Symptom | Cause | What to do |
 |---|---|---|
 | Exit code 1603 | A file of the package does not match `manifest.json` | Download the `.intunewin` again, compare it with `SHA256SUMS.txt` and upload it again |
-| Exit code 1618 | Another setup of the product is running, or a file is in use | Nothing: Intune tries again |
+| Exit code 1618 | Another setup of the product is running, or a file or the service is in use | Nothing: Intune tries again |
 | Exit code 1633 | Windows, architecture, .NET Framework or disk space not supported | The install log names the reason ([Requirements](Requirements)) |
 | Exit code 1638 | A newer version is installed | Use the newer package, or `-AllowDowngrade` on purpose ([Upgrade and uninstall](Upgrade-and-Uninstall)) |
 | Exit code 1 | Anything else, for example the new service did not answer | Read `J365-RebootManager-Install.log`. The previous version is back and runs |
+| A file `RebootManager.undo` is next to the installation folder | A setup was interrupted, for example by a power failure | Nothing: the next setup or the health Remediation puts the previous version back ([Upgrade and uninstall](Upgrade-and-Uninstall)) |
 | Intune says *not detected* after a successful installation | Detection script and package are from different versions, or the service was removed | Use `Detect.ps1` and `.intunewin` of the same release ([Intune Win32 app](Intune-Win32-App)) |
 | Intune says *Not applicable* | The requirements of the app exclude the device | Select x64 **and** ARM64, and Windows 10 1809 as the minimum. One package serves both |
 
@@ -65,7 +66,8 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | The notification is only in the notification center | *Do not disturb* is on. Windows does not tell programs about it | `NotificationMode` 1 or 2 also opens the window. The final countdown always does ([Notifications](Notifications)) |
 | The reminder waits during a presentation, a full-screen app or a meeting | By design, until the last four hours before the deadline | [Exceptions and deferrals](Exceptions-and-Deferrals) |
 | No reminders on Saturday and Sunday | `WeekendBehavior = 1` | [Maintenance windows](Maintenance-Windows) |
-| Event 2101 | The agent could not be started in the session | *Repair:* `Repair.ps1`. The service tries again every two minutes |
+| Event 2101 | The agent could not be started in the session, or it does not answer | *Repair:* `Repair.ps1`. The service tries again every two minutes. Look also whether other security software blocks `RebootManager.UI.exe` |
+| A plain message of Windows with an OK button says when the computer restarts | No agent answered during the final countdown, so Windows told the user instead (event 2101) | The same as for event 2101 |
 | Only one of several users sees reminders | `SharedDeviceBehavior = 1`: only the person at the screen | [Shared and multi-user devices](Shared-and-Multi-User-Devices) |
 | The window closes by itself | Nobody answered for 10 minutes (`IgnoredNotificationTimeoutMinutes`) | Expected; it comes back. The final countdown stays |
 
@@ -85,8 +87,9 @@ More detail is in the log `J365-RebootManager-Service.log` ([Logs](Logs)) and in
 | The product must not restart this computer | `Automatic restart: no (…)` |
 | **An app holds the restart** | Event 1600 says *accepted by Windows*, but the computer stays on. Windows waits for an app with unsaved work. After 10 minutes event 1602 follows and, by default, a new countdown. `RestartBehavior = 2` closes apps by force ([Restart modes](Restart-Modes)) |
 | Windows refused the request | Event 1602 with the error code and the calls that were tried. Error 1191 in the list is normal when several people are signed in: the service then uses another call |
+| Another program has scheduled a shutdown | Event 1602 with error 1190. Windows refuses every request until then. The service tries again after the cooldown (30 minutes by default) and does not count it as an attempt. Event 1074 in the **System** log names the program and the user. If people schedule shutdowns to avoid the restart, you can take away the user right *Shut down the system*: the Start menu then offers no restart, but *Restart now* of the reminder still works |
 | Windows is already shutting down | Event 1604 |
-| All retries are used | State `RestartPending`. Reminders go on until the next restart |
+| All retries are used | State `RestartPending`. Reminders go on until the next restart. Automatic restarts begin again earlier when the policy allows more attempts (`RestartRetryLimit`) or another behavior (`RestartBehavior`) |
 | The boot records cannot be read | Event 1900: automatic restarts wait until the System log can be read again |
 
 Version 1.0 could not restart a computer while a user was signed in, unless apps were forced to close. If you see event 1602 with error 1191 as the only call, [upgrade](Upgrade-and-Uninstall).

@@ -80,8 +80,12 @@ With `AllowUserScheduledRestart = 1` (default) the dialog shows **Schedule**. Th
 | Confirmation | A restart is confirmed only by a new kernel boot. Without one after **10 minutes** (3 minutes when the user asked for it), the attempt counts as failed (event 1602) and the reminder says so. |
 | Attempts | `RestartRetryLimit` (default 3, range 0-10) retries in addition to the first attempt. In Graceful mode only one attempt is made. |
 | Cooldown | `RestartRetryCooldownMinutes` (default 30, range 5-1440) before a new countdown. |
-| After the limit | Automatic restarts are suspended for the cycle (state `RestartPending`). Critical reminders continue and the failure is reported. |
-| Re-read policy | Before an automatic restart the service reads the policy again. If it no longer allows the restart, the request is cancelled (event 1502). |
+| After the limit | Automatic restarts are suspended for the cycle (state `RestartPending`). Critical reminders continue and the failure is reported. The suspension ends early when the policy allows more attempts or changes the effective mode, and after an update of the product. |
+| Another shutdown is scheduled | Windows refuses every request until then (error 1190). A new countdown follows after the cooldown. It does not count as an attempt. |
+
+## When the policy changes during a countdown
+
+The service reads the policy before every decision and uses a changed one as soon as it has stayed the same for ten seconds, because Intune and Group Policy write value by value. Until then no automatic restart begins. If the policy then gives more time or no longer allows the restart, the countdown ends without one (event 1502). A restart that the user scheduled stays.
 
 ## Reboot-loop protection
 
@@ -94,7 +98,7 @@ User-initiated restarts are not counted. Windows Update, Intune and Configuratio
 
 ## Countdown window
 
-During the countdown the reminder window shows a large timer (minutes and seconds under 10 minutes). A countdown that ran while the device was asleep or while nobody was signed in has warned nobody: it is shown again for at least five minutes before the restart. `FinalCountdownVisibility` decides whether the user can minimize or close it; see [Notifications](Notifications). Screen readers hear the countdown once per minute ([Accessibility](Accessibility)).
+During the countdown the reminder window shows a large timer (minutes and seconds under 10 minutes). A countdown that ran while the device was asleep or while nobody was signed in has warned nobody: it is shown again for at least five minutes before the restart. `FinalCountdownVisibility` decides whether the user can minimize or close it; see [Notifications](Notifications). If the reminder program does not run in a session, for example because other software blocks it, Windows itself shows a message with the time of the restart after one minute (event 2101). Screen readers hear the countdown once per minute ([Accessibility](Accessibility)).
 
 ## Related
 

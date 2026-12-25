@@ -92,7 +92,7 @@ No. It never cancels a restart of Windows Update, Intune or Configuration Manage
 The last valid policy stays in use for the display, `PolicyValid` is 0, and nothing restarts automatically until the policy is corrected ([Troubleshooting](Troubleshooting)).
 
 **How do I stop everything quickly?**
-Set `AuditMode = 1` or `Enabled = 0`. The service applies it within seconds after the device has received the policy, and stops a countdown that is running ([Rollout strategy](Rollout-Strategy)).
+Set `AuditMode = 1` or `Enabled = 0`. The service applies it about ten seconds after the device has received the policy, and stops a countdown that is running ([Rollout strategy](Rollout-Strategy)).
 
 **Can I change the texts, the colors and the logo?**
 Yes: names, colors, logo, banner, icon, texts with 15 variables, and support contacts ([Branding](Branding), [Message variables](Message-Variables)).

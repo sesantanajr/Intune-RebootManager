@@ -18,46 +18,51 @@ which system is in [VALIDATION.md](VALIDATION.md).
 3. **Restarts of Windows Update, Intune and Configuration Manager are never cancelled.** They can come before the deadline of Reboot
    Manager. Such a restart counts and starts a new cycle ([Windows Update integration](wiki/en-US/Windows-Update-Integration.md)).
 4. **One cycle for each computer.** Deadline and postponements belong to the computer, not to the user.
+5. **In Modern Standby a countdown can end with the screen off.** In this kind of sleep Windows lets services go on working for moments.
+   The countdown is shown again only when the service was paused for more than two minutes or Windows reports a resume. Locked computers
+   are covered: by default the countdown waits for them, for at most `MaximumExceptionMinutes`
+   ([exceptions](wiki/en-US/Exceptions-and-Deferrals.md)).
 
 ## Reminders
 
-5. **Do not disturb cannot be detected** by desktop apps. Windows then puts the notification silently into the notification center, and
+6. **Do not disturb cannot be detected** by desktop apps. Windows then puts the notification silently into the notification center, and
    the window does not take over. The final countdown is not affected: it always uses the window. If reminders must not be missed, use
    `ToastAndDialog` or `DialogOnly` ([notifications](wiki/en-US/Notifications.md)).
-6. **Meetings are recognized by a sign, not with certainty**: a known app (Teams, Zoom, Webex) is using the microphone. Other apps and
+7. **Meetings are recognized by a sign, not with certainty**: a known app (Teams, Zoom, Webex) is using the microphone. Other apps and
    meetings without a microphone are not recognized. No content, title, sound or picture is read. Add your apps to the critical apps
    ([exceptions](wiki/en-US/Exceptions-and-Deferrals.md)).
 
 ## Detection
 
-7. **Fast Startup is recognized by an event that Microsoft does not document** (Kernel-Boot 27). Without it, such a start does not count
+8. **Fast Startup is recognized by an event that Microsoft does not document** (Kernel-Boot 27). Without it, such a start does not count
    as a restart, and the cycle goes on ([boot detection](wiki/en-US/Boot-Detection-and-Fast-Startup.md)).
-8. **How Windows was stopped comes from its System log** (Kernel-Power 109 and 41, EventLog 6008). When these entries are missing, the
+9. **How Windows was stopped comes from its System log** (Kernel-Power 109 and 41, EventLog 6008). When these entries are missing, the
    text of event 1074 is used, in English, Portuguese, Spanish, German, French, Italian and Dutch. An unknown cause still counts as a
    restart, because Windows really started again.
-9. **A pending restart of Windows is partly recognized by convention.** The function of Windows Update is official; the registry keys
-   `RebootRequired` and `RebootPending` are widely used but not documented. `PendingFileRenameOperations` is only written to the log.
+10. **A pending restart of Windows is partly recognized by convention.** The function of Windows Update is official; the registry keys
+    `RebootRequired` and `RebootPending` are widely used but not documented. `PendingFileRenameOperations` is only written to the log.
 
 ## Deployment
 
-10. **Intune accepts only the English texts of the policies.** The Portuguese ones work with Group Policy. The reminders of the users
+11. **Intune accepts only the English texts of the policies.** The Portuguese ones work with Group Policy. The reminders of the users
     are not affected: they follow the `Language` policy or the language of Windows.
-11. **The import of ADMX files into Intune is a preview feature** of Microsoft. A file whose namespace the tenant already has is
+12. **The import of ADMX files into Intune is a preview feature** of Microsoft. A file whose namespace the tenant already has is
     refused; therefore the namespace of this ADMX changes with every major version. Only an import proves that a tenant accepts the
     file ([ADMX import](wiki/en-US/Intune-ADMX-Import.md)).
-12. **The programs and scripts are not signed.** An execution policy *AllSigned* set by Group Policy or Intune, App Control for
+13. **The programs and scripts are not signed.** An execution policy *AllSigned* set by Group Policy or Intune, App Control for
     Business, AppLocker and the Defender rule *Block executable files from running unless they meet a prevalence, age, or trusted list
     criterion* can block them. Sign the package with your own certificate ([how](wiki/en-US/Building-from-Source.md#your-signature)) or
-    allow the files by hash.
-13. **ARM64 needs Windows 11.** The installer refuses Windows 10 on ARM64 (exit code 1633).
-14. **Windows Server is not a target**, although the automatic tests run on it. 32-bit Windows and Windows 10 before version 1809 are
+    allow the files by hash. Where App Control or AppLocker only restricts PowerShell, the scripts for detection, health and
+    compliance work without a signature; the installer says that it cannot work there and changes nothing.
+14. **ARM64 needs Windows 11.** The installer refuses Windows 10 on ARM64 (exit code 1633).
+15. **Windows Server is not a target**, although the automatic tests run on it. 32-bit Windows and Windows 10 before version 1809 are
     not supported ([requirements](wiki/en-US/Requirements.md)).
 
 ## Security and reports
 
-15. **A local administrator can switch it off.** They can stop or remove the service and change its values. The product does not hide or
+16. **A local administrator can switch it off.** They can stop or remove the service and change its values. The product does not hide or
     defend itself; Remediations and custom compliance show the gap ([security model](wiki/en-US/Security-Model.md)).
-16. **No telemetry and no dashboard of its own.** Reports come from Intune (Remediations, custom compliance) or from the status, the
+17. **No telemetry and no dashboard of its own.** Reports come from Intune (Remediations, custom compliance) or from the status, the
     logs and the events of each computer ([status and reporting](wiki/en-US/Status-and-Reporting.md)).
 
 ## Not a mistake, but often asked

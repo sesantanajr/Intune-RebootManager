@@ -71,7 +71,7 @@ Leave out the second point during step 2. Put the contact into the policy too (`
 | Everything off | `Enabled = 0` | Nothing is shown, counted down or restarted |
 | Remove the product | [Upgrade and uninstall](Upgrade-and-Uninstall) | |
 
-The service reacts within seconds after the computer has received the policy; Intune or Group Policy decides how long that takes. Only a restart that Windows has already accepted cannot be stopped any more.
+The service reacts about ten seconds after the computer has received the policy, and no automatic restart begins in between; Intune or Group Policy decides how long the delivery takes. Only a restart that Windows has already accepted cannot be stopped any more.
 
 ## After the pilot
 

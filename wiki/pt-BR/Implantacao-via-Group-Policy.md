@@ -25,7 +25,7 @@ Copy-Item .\ADMX\pt-BR\Intune-RebootManager.adml $store\pt-BR
 
 Se o seu domínio não tem Repositório Central, não crie um só para isto: a [Microsoft descreve](https://learn.microsoft.com/troubleshoot/windows-client/group-policy/create-and-manage-central-store) o que mais precisa estar nele. Use `C:\Windows\PolicyDefinitions` no computador em que você edita as políticas; a mesma pasta serve ao `gpedit.msc` em um único computador de teste.
 
-Os modelos não precisam de outros modelos. Eles têm namespace próprio (`Jornada365.Policies.RebootManager.V2`) e prefixo próprio (`j365rm2`).
+Os modelos não precisam de outros modelos. Eles têm namespace próprio (`Jornada365.Policies.RebootManager.V2`) e prefixo próprio (`j365rm2`). O Editor de Política de Grupo Local do Windows Server 2022, do Windows Server 2025 e do Windows 11 os abre nos dois idiomas sem nenhuma mensagem, e nos dois últimos as 102 políticas foram habilitadas no editor e gravaram os valores certos. O Repositório Central de um domínio não foi testado ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
 ## Criar o objeto de Política de Grupo
 
@@ -46,7 +46,7 @@ gpupdate /target:computer
 & 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' effective-policy
 ```
 
-Use o `gpupdate` sem `/boot`: essa opção pode reiniciar o computador. O serviço percebe uma política alterada em segundos. `gpresult /r /scope computer` mostra se o objeto chegou ao computador; a [Referência de políticas](Referencia-de-Politicas) e a [Referência do registro](Referencia-do-Registro) listam os valores.
+Use o `gpupdate` sem `/boot`: essa opção pode reiniciar o computador. O serviço passa a usar uma política alterada assim que ela fica dez segundos sem mudar. `gpresult /r /scope computer` mostra se o objeto chegou ao computador; a [Referência de políticas](Referencia-de-Politicas) e a [Referência do registro](Referencia-do-Registro) listam os valores.
 
 ## Atualizar os modelos da versão 1.0
 

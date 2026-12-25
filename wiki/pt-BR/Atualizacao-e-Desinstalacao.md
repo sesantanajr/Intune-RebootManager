@@ -2,7 +2,7 @@
 
 English: [Upgrade and Uninstall](Upgrade-and-Uninstall)
 
-Uma atualização troca a versão instalada no lugar e mantém o ciclo de reinicialização. Se algo der errado, a versão anterior volta sozinha. A desinstalação remove os programas e o ciclo, mas não toca na sua política. **Nenhuma dessas operações reinicia o computador.**
+Uma atualização troca a versão instalada no lugar e mantém o ciclo de reinicialização. Se algo der errado, a versão anterior volta. A desinstalação remove os programas e o ciclo, mas não toca na sua política. **Nenhuma dessas operações reinicia o computador.**
 
 ## Atualizar pelo Intune
 
@@ -22,9 +22,11 @@ O `Install.ps1` funciona como uma transação. A versão instalada continua func
 |---|---|---|
 | 1. Conferir | Direitos de administrador, nenhuma outra instalação em andamento, SHA-256 de cada arquivo do pacote, versão do Windows, arquitetura, .NET Framework, espaço em disco, nenhuma versão mais nova instalada | Nada foi mudado. Código 1603, 1618, 1633, 1638 ou 1 |
 | 2. Preparar | Os arquivos novos são copiados para uma pasta ao lado da instalação e conferidos de novo | Nada foi mudado |
-| 3. Trocar | O serviço e os agentes param, os arquivos são trocados de uma vez, o serviço e a entrada em *Configurações > Aplicativos* são registrados | A versão anterior volta e é iniciada |
-| 4. Confirmar | O novo serviço precisa iniciar e responder em até 90 segundos | A versão anterior volta e é iniciada |
+| 3. Trocar | O caminho de volta é anotado, o serviço e os agentes param, os arquivos são trocados e o serviço é registrado | A versão anterior volta e é iniciada |
+| 4. Confirmar | O novo serviço precisa iniciar e responder em até 90 segundos. Só então a nova versão e a entrada em *Configurações > Aplicativos* são registradas | A versão anterior volta e é iniciada |
 | 5. Limpar | Os arquivos antigos são removidos e as imagens de identidade visual do pacote são copiadas | Só um aviso; a próxima instalação limpa |
+
+**Quando a instalação é interrompida** na etapa 3 ou 4, por exemplo por falta de energia, a anotação do caminho de volta fica ao lado da instalação (`C:\Program Files\Jornada365\RebootManager.undo`). A próxima instalação primeiro traz a versão anterior de volta e depois recomeça. A [correção de saúde](Intune-Correcoes) e o `Repair.ps1` também a trazem de volta. Até lá, o Intune não detecta o app e o instala de novo.
 
 O `State\state.json`, os logs e a política não são tocados. O serviço registra o evento 1800 (*Application updated from … to …; the cycle continues*). Adiamentos, prazos e o orçamento de exceções continuam.
 
@@ -48,7 +50,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1 -RemoveAllData
 ```
 
-Códigos de saída: 0 removido (ou não estava instalado), 1 falhou, 1602 o usuário recusou os direitos de administrador (`-Elevate`), 1618 outra instalação em andamento ou arquivos em uso.
+Códigos de saída: 0 removido (ou não estava instalado), 1 falhou, 1602 o usuário recusou os direitos de administrador (`-Elevate`), 1618 outra instalação em andamento ou arquivos em uso. Um arquivo aberto por outro programa não segura o resto: o produto é removido, e o arquivo sai quando o script roda de novo.
 
 | Item | Desinstalação | Com `-RemoveAllData` |
 |---|---|---|
@@ -66,13 +68,13 @@ Uma instalação posterior começa um ciclo novo, com a carência da primeira in
 
 ## Reparar
 
-O `Repair.ps1` compara os arquivos instalados com a lista do pacote, restaura permissões, origem de eventos, serviço e ações de recuperação, e inicia o serviço. Um serviço que está em execução mas não responde é reiniciado. O ciclo é mantido.
+O `Repair.ps1` traz a versão anterior de volta quando a última instalação foi interrompida. Nos outros casos, compara os arquivos instalados com a lista do pacote, restaura permissões, origem de eventos, serviço e ações de recuperação, e inicia o serviço. Um serviço que está em execução mas não responde é reiniciado. O ciclo é mantido.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Jornada365\RebootManager\Scripts\Repair.ps1"
 ```
 
-Códigos de saída: 0 o serviço funciona e responde, 1 falhou, 2 não instalado ou arquivos danificados (implante o app de novo), 1618 outra instalação em andamento. A correção de saúde do Intune executa este script ([Intune: Correções](Intune-Correcoes)).
+Códigos de saída: 0 o serviço funciona e responde, 1 falhou, 2 não instalado ou arquivos danificados (implante o app de novo), 1618 outra instalação em andamento ou arquivos em uso. A correção de saúde do Intune executa este script ([Intune: Correções](Intune-Correcoes)).
 
 ## Redefinir o ciclo
 
@@ -85,4 +87,4 @@ O `Reset-State.ps1` é para suporte. Ele para o serviço, move o ciclo para a pa
 3. Exclua o perfil e depois o ADMX importado no Intune, se não precisar mais deles.
 4. Exclua as Correções e a política de conformidade, se você as criou.
 
-O log de instalação e remoção é `J365-RebootManager-Install.log` ([Registros de log](Registros-de-Log)). Os testes de ponta a ponta cobrem instalação, atualização da versão 1.0, atualização que falha, reparo e remoção em computadores Windows reais ([Testes e simulação](Testes-e-Simulacao)).
+O log de instalação e remoção é `J365-RebootManager-Install.log` ([Registros de log](Registros-de-Log)). Os testes de ponta a ponta cobrem instalação, atualização da versão 1.0, atualizações que falham ou são interrompidas, reparo e remoção em computadores Windows reais ([Testes e simulação](Testes-e-Simulacao)).
