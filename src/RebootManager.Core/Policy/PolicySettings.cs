@@ -30,19 +30,34 @@ public sealed partial record PolicySettings
     public IReadOnlyList<int> SnoozeSequenceMinutes => ParseIntList(SnoozeSequence, 1, 10080) ?? [];
 
     /// <summary>Days of the maintenance window; empty when invalid.</summary>
-    public IReadOnlySet<DayOfWeek> AllowedDayOfWeeks => ParseDays(AllowedDays) ?? new HashSet<DayOfWeek>();
+    public HashSet<DayOfWeek> AllowedDayOfWeeks => ParseDays(AllowedDays) ?? [];
 
     public TimeSpan? MaintenanceStart => ParseTime(MaintenanceStartTime);
 
     public TimeSpan? MaintenanceEnd => ParseTime(MaintenanceEndTime);
 
     /// <summary>Critical process names, lower case, without .exe.</summary>
-    public IReadOnlyList<string> CriticalProcessNames => ParseNames(CriticalProcesses, ProcessNameRegex(), stripExe: true) ?? [];
+    public IReadOnlyList<string> CriticalProcessNames => ParseNames(CriticalProcesses, ProcessNamePattern, stripExe: true) ?? [];
 
-    public IReadOnlyList<string> AllowedBrandingHostNames => ParseNames(AllowedBrandingHosts, HostRegex(), stripExe: false) ?? [];
+    public IReadOnlyList<string> AllowedBrandingHostNames => ParseNames(AllowedBrandingHosts, HostPattern, stripExe: false) ?? [];
 
     /// <summary>True when the policy writes ActiveHoursStart/End (element policies have no separate enabled flag).</summary>
     public bool ActiveHoursConfigured { get; init; }
+
+    /// <summary>False when the combination of channels leaves nothing but the icon in the notification area for a reminder.</summary>
+    public bool RemindersHaveAChannel => NotificationMode switch
+    {
+        NotificationMode.DialogOnly => DialogEnabled,
+        NotificationMode.ToastAndDialog => ToastEnabled || DialogEnabled,
+        _ => ToastEnabled || (DialogEnabled && ToastFallback == ToastFallback.OnFailureOrDisabled),
+    };
+
+    /// <summary>Support contacts as they may be shown: empty when the value is not valid.</summary>
+    public string ShownSupportUrl => Uri.TryCreate(SupportUrl, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.UserInfo.Length == 0 ? SupportUrl : "";
+
+    public string ShownSupportEmail => EmailPattern.IsMatch(SupportEmail) ? SupportEmail : "";
+
+    public string ShownSupportPhone => PhonePattern.IsMatch(SupportPhone) ? SupportPhone : "";
 
     public static PolicySettings Default { get; } = new();
 
@@ -54,7 +69,7 @@ public sealed partial record PolicySettings
         }
 
         var list = new List<int>();
-        foreach (var part in text.Split(',', StringSplitOptions.TrimEntries))
+        foreach (var part in text.SplitTrimmed(removeEmpty: false))
         {
             if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < min || n > max)
             {
@@ -75,7 +90,7 @@ public sealed partial record PolicySettings
         }
 
         var set = new HashSet<DayOfWeek>();
-        foreach (var part in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (var part in text.SplitTrimmed(removeEmpty: true))
         {
             DayOfWeek? d = part.ToLowerInvariant() switch
             {
@@ -110,7 +125,7 @@ public sealed partial record PolicySettings
         }
 
         var list = new List<string>();
-        foreach (var part in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (var part in text.SplitTrimmed(removeEmpty: true))
         {
             if (!rx.IsMatch(part))
             {
@@ -129,21 +144,15 @@ public sealed partial record PolicySettings
         return list;
     }
 
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._ \-]{0,99}$")]
-    internal static partial Regex ProcessNameRegex();
+    internal static readonly Regex ProcessNamePattern = new(@"^[A-Za-z0-9][A-Za-z0-9._ \-]{0,99}$", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9\-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9\-]{0,62}))*$")]
-    internal static partial Regex HostRegex();
+    internal static readonly Regex HostPattern = new(@"^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9\-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9\-]{0,62}))*$", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"^#[0-9A-Fa-f]{6}$")]
-    internal static partial Regex ColorRegex();
+    internal static readonly Regex ColorPattern = new(@"^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"^[^@\s<>""]{1,64}@[A-Za-z0-9.\-]{1,189}\.[A-Za-z]{2,}$")]
-    internal static partial Regex EmailRegex();
+    internal static readonly Regex EmailPattern = new(@"^[^@\s<>""]{1,64}@[A-Za-z0-9.\-]{1,189}\.[A-Za-z]{2,}$", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"^[0-9+()\-. ]{3,40}$")]
-    internal static partial Regex PhoneRegex();
+    internal static readonly Regex PhonePattern = new(@"^[0-9+()\-. ]{3,40}$", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"^[0-9A-Fa-f]{64}$")]
-    internal static partial Regex Sha256Regex();
+    internal static readonly Regex Sha256Pattern = new(@"^[0-9A-Fa-f]{64}$", RegexOptions.CultureInvariant);
 }

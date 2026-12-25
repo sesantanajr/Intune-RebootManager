@@ -2,7 +2,6 @@ using System.Text;
 using RebootManager.Core.Engine;
 using RebootManager.Core.Logging;
 using RebootManager.Core.State;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 
@@ -130,5 +129,53 @@ public sealed class StateTests : IDisposable
         now = now.AddDays(40);
         log.CleanupArchives();
         Assert.Empty(Directory.GetFiles(_dir, "*.lo_"));
+    }
+
+    [Fact]
+    public async Task Log_lines_are_not_lost_while_another_program_reads_the_file()
+    {
+        // Seen on a real computer: the lines about the final countdown were missing because a tool was reading the log at that moment.
+        var log = new CmTraceLog(_dir, "J365-RebootManager-Service.log", "Service");
+        log.Info("before");
+        using (new FileStream(log.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            log.Info("first while it was read");
+            log.Info("second while it was read");
+        }
+
+        // Written soon, also when nothing else happens.
+        for (var i = 0; i < 100 && !Messages(log).Contains("second while it was read"); i++)
+        {
+            await Task.Delay(50);
+        }
+
+        log.Info("after");
+        Assert.Equal(["before", "first while it was read", "second while it was read", "after"], Messages(log));
+    }
+
+    [Fact]
+    public void Log_keeps_the_newest_lines_when_the_file_is_blocked_for_long()
+    {
+        var log = new CmTraceLog(_dir, "J365-RebootManager-Service.log", "Service");
+        log.Info("before");
+        using (new FileStream(log.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            for (var i = 1; i <= CmTraceLog.MaxWaitingLines + 5; i++)
+            {
+                log.Info($"line {i}");
+            }
+        }
+
+        log.Info("after");
+        var messages = Messages(log);
+        Assert.Equal(CmTraceLog.MaxWaitingLines + 1, messages.Count); // "before" and the newest ones
+        Assert.Equal("line 7", messages[1]);
+        Assert.Equal("after", messages[^1]);
+    }
+
+    private static List<string> Messages(CmTraceLog log)
+    {
+        using var reader = new StreamReader(new FileStream(log.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        return [.. System.Text.RegularExpressions.Regex.Matches(reader.ReadToEnd(), @"<!\[LOG\[(.*?)\]LOG\]!>").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value)];
     }
 }

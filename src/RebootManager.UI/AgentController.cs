@@ -16,9 +16,6 @@ namespace RebootManager.UI;
 /// the agent cannot extend the cycle or restart the computer by itself.</summary>
 internal sealed class AgentController : IReminderActions, IDisposable
 {
-    private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(35);
-    private static readonly TimeSpan MaxServiceOutage = TimeSpan.FromMinutes(10);
-
     private readonly Application _app;
     private readonly CancellationTokenSource _cts = new();
     private readonly ToastService _toasts;
@@ -26,6 +23,7 @@ internal sealed class AgentController : IReminderActions, IDisposable
     private readonly DispatcherTimer _signals = new() { Interval = TimeSpan.FromSeconds(60) };
     private readonly DispatcherTimer _restore = new() { Interval = TimeSpan.FromMinutes(1) };
     private StatusDto? _status;
+    private StatusDto? _toastFor; // what the toast on the screen says
     private TimeSpan _skew;
     private ReminderWindow? _window;
     private long _lastNotifiedSeq = -1;
@@ -33,6 +31,7 @@ internal sealed class AgentController : IReminderActions, IDisposable
     private ClientSignals? _lastSignals;
     private DateTime _lastSignalSentUtc = DateTime.MinValue;
     private string _language = UiText.English;
+    private (string Name, string? Icon) _registered;
 
     public AgentController(Application app)
     {
@@ -46,6 +45,7 @@ internal sealed class AgentController : IReminderActions, IDisposable
                 ReportNotification("Closed", "toast");
             }
         });
+        _toasts.Failed += () => _app.Dispatcher.InvokeAsync(OnToastFailed);
         _tray = new TrayIcon(() => ShowWindow(userOpened: true), () => ShowWindow(userOpened: true, confirmRestart: true));
         _signals.Tick += (_, _) => _ = SendSignalsAsync(force: false);
         _restore.Tick += (_, _) => KeepFinalCountdownVisible();
@@ -56,8 +56,12 @@ internal sealed class AgentController : IReminderActions, IDisposable
     {
         _signals.Start();
         _restore.Start();
-        _ = Task.Run(() => LoopAsync(_cts.Token));
+        _ = Task.Run(PollAsync);
     }
+
+    /// <summary>Last message of an agent that is about to end because of an unexpected error.</summary>
+    public void ReportCrash(Exception ex) =>
+        Fire(new IpcRequest { Command = IpcCommand.Log, LogLevel = "Error", LogMessage = Shorten("Agent ends after an unexpected error: " + ex) }).Wait(TimeSpan.FromSeconds(3));
 
     public void Dispose()
     {
@@ -69,53 +73,21 @@ internal sealed class AgentController : IReminderActions, IDisposable
 
     // ---------------------------------------------------------------- service loop
 
-    private async Task LoopAsync(CancellationToken ct)
+    private async Task PollAsync()
     {
-        long version = -1;
-        var lastContact = DateTime.UtcNow;
-        while (!ct.IsCancellationRequested)
+        var poller = new StatusPoller((request, timeout, ct) => PipeClient.SendAsync(request, timeout, ct), async status =>
         {
-            try
-            {
-                var request = version < 0
-                    ? new IpcRequest { Command = IpcCommand.GetStatus }
-                    : new IpcRequest { Command = IpcCommand.WaitForUpdate, LastSeq = version };
-                var response = await PipeClient.SendAsync(request, ResponseTimeout, ct).ConfigureAwait(false);
-                lastContact = DateTime.UtcNow;
-                if (response.Status is { } status)
-                {
-                    version = status.StatusVersion;
-                    await _app.Dispatcher.InvokeAsync(() => OnStatus(status));
-                    if (status.AgentShouldExit)
-                    {
-                        await _app.Dispatcher.InvokeAsync(Exit);
-                        return;
-                    }
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException or System.Text.Json.JsonException)
-            {
-                if (DateTime.UtcNow - lastContact > MaxServiceOutage)
-                {
-                    // The service starts the agent again when needed.
-                    await _app.Dispatcher.InvokeAsync(Exit);
-                    return;
-                }
-
-                version = -1;
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-            }
+            await _app.Dispatcher.InvokeAsync(() => OnStatus(status));
+            return !status.AgentShouldExit;
+        })
+        {
+            Unexpected = ex => Log("Error", $"Agent error, trying again: {ex.GetType().Name} {ex.Message}"),
+        };
+        await poller.RunAsync(_cts.Token).ConfigureAwait(false);
+        if (!_cts.IsCancellationRequested)
+        {
+            // The service starts the agent again when it is needed.
+            await _app.Dispatcher.InvokeAsync(Exit);
         }
     }
 
@@ -125,10 +97,21 @@ internal sealed class AgentController : IReminderActions, IDisposable
         _status = s;
         _skew = s.NowUtc - DateTime.UtcNow;
         _language = UiText.ResolveLanguage(s.Ui.Language, CultureInfo.CurrentUICulture);
+        var identity = (string.IsNullOrWhiteSpace(s.Ui.ApplicationDisplayName) ? UiText.Get("AppName", _language) : s.Ui.ApplicationDisplayName, s.Ui.LogoFile);
+        if (identity != _registered)
+        {
+            _registered = identity;
+            _toasts.Register(identity.Item1, identity.LogoFile);
+        }
+
         if (first)
         {
-            _toasts.Register(string.IsNullOrWhiteSpace(s.Ui.ApplicationDisplayName) ? UiText.Get("AppName", _language) : s.Ui.ApplicationDisplayName, s.Ui.LogoFile);
+            _toasts.ClearAll(); // Of an agent that was ended: nobody answers its buttons anymore.
             _ = SendSignalsAsync(force: true);
+        }
+        else if (_toastFor is { } shown && ToastIsOutdated(shown, s))
+        {
+            WithdrawToast();
         }
 
         var stage = Stage(s);
@@ -160,10 +143,8 @@ internal sealed class AgentController : IReminderActions, IDisposable
         var stage = Stage(s);
         if (stage < Core.Engine.Stage.Critical)
         {
-            var signals = SessionSignals.Read();
-            var busy = (s.Ui.DeferDuringPresentation && signals.PresentationMode) || (s.Ui.DeferDuringFullScreen && signals.FullScreen) ||
-                       (s.Ui.DeferDuringMeetings && signals.MeetingLikely);
-            if (busy)
+            var signals = SessionSignals.Read(s.Ui);
+            if (signals.PresentationMode || signals.FullScreen || signals.MeetingLikely)
             {
                 Log("Information", "Reminder held in this session: presentation, full-screen app or meeting in progress.");
                 return;
@@ -188,19 +169,13 @@ internal sealed class AgentController : IReminderActions, IDisposable
         {
             var outcome = _toasts.Show(text, stage, ui.LogoFile, ui.NotificationSound, ui.NotificationPriority, s.CanSnooze, ui.PreventDuplicateNotifications, _language);
             toastShown = outcome == ToastOutcome.Shown;
+            _toastFor = toastShown ? s : null;
             ReportNotification(toastShown ? "Shown" : "Failed", "toast");
-            var fallback = ui.ToastFallback switch
-            {
-                "OnFailure" => outcome == ToastOutcome.Failed,
-                "OnFailureOrDisabled" => outcome != ToastOutcome.Shown,
-                _ => false,
-            };
-            wantDialog |= ui.DialogEnabled && fallback && ui.NotificationMode is "ToastWithDialogFallback" or "ToastOnly";
+            wantDialog |= WindowReplacesToast(ui, outcome);
         }
-        else if (!ui.ToastEnabled && ui.ToastFallback == "OnFailureOrDisabled" && ui.NotificationMode is "ToastWithDialogFallback" or "ToastOnly")
+        else if (!ui.ToastEnabled)
         {
-            // Toasts disabled by policy: "OnFailureOrDisabled" means the window takes over.
-            wantDialog |= ui.DialogEnabled;
+            wantDialog |= WindowReplacesToast(ui, ToastOutcome.Disabled);
         }
 
         if (wantDialog)
@@ -221,6 +196,38 @@ internal sealed class AgentController : IReminderActions, IDisposable
         }
     }
 
+    /// <summary>Whether something happened that makes a toast wrong: somebody answered the reminder in another way, the final
+    /// countdown runs, or there is nothing to remind of anymore.</summary>
+    internal static bool ToastIsOutdated(StatusDto shown, StatusDto now) =>
+        !now.NotifyThisSession || now.CycleId != shown.CycleId || now.SnoozesUsed != shown.SnoozesUsed || now.SnoozeUntilUtc != shown.SnoozeUntilUtc ||
+        now.ScheduledRestartUtc != shown.ScheduledRestartUtc ||
+        (Stage(now) == Core.Engine.Stage.FinalCountdown && Stage(shown) != Core.Engine.Stage.FinalCountdown);
+
+    private void WithdrawToast()
+    {
+        _toastFor = null;
+        _toasts.ClearAll();
+    }
+
+    /// <summary>Whether the policy lets the window take over from a toast that was not shown.</summary>
+    internal static bool WindowReplacesToast(UiPolicyDto ui, ToastOutcome outcome) =>
+        ui.DialogEnabled && ui.NotificationMode is "ToastWithDialogFallback" or "ToastOnly" && ui.ToastFallback switch
+        {
+            "OnFailure" => outcome == ToastOutcome.Failed,
+            "OnFailureOrDisabled" => outcome != ToastOutcome.Shown,
+            _ => false,
+        };
+
+    private void OnToastFailed()
+    {
+        ReportNotification("Failed", "toast");
+        if (_status is { NotifyThisSession: true } s && WindowReplacesToast(s.Ui, ToastOutcome.Failed) && _window is not { IsVisible: true })
+        {
+            ShowWindow(userOpened: false);
+            ReportNotification("Shown", "dialog");
+        }
+    }
+
     private void ShowWindow(bool userOpened, bool confirmRestart = false)
     {
         if (_status is not { } s)
@@ -234,24 +241,13 @@ internal sealed class AgentController : IReminderActions, IDisposable
             _window.Closed += (_, _) => _window = null;
         }
 
+        if (userOpened && _toastFor is not null)
+        {
+            WithdrawToast(); // The window that the user opened says the same.
+        }
+
         _window.Update(s, _skew, _language, startIgnoredTimer: !userOpened);
-        _window.Show();
-        if (_window.WindowState == WindowState.Minimized)
-        {
-            _window.WindowState = WindowState.Normal;
-        }
-
-        // Bring to front without stealing input focus from the app the user is typing in, unless the user opened it.
-        if (userOpened)
-        {
-            _window.Activate();
-        }
-        else
-        {
-            _window.Topmost = true;
-            _window.Topmost = Stage(s) == Core.Engine.Stage.FinalCountdown && s.Ui.FinalCountdownVisibility == "AlwaysVisible";
-        }
-
+        _window.Display(activate: userOpened);
         if (confirmRestart && s.CanRestartNow)
         {
             _window.PromptRestart();
@@ -276,11 +272,22 @@ internal sealed class AgentController : IReminderActions, IDisposable
     {
         if (arguments.Contains("action=snooze", StringComparison.Ordinal))
         {
-            _ = SnoozeAsync(null);
+            _ = SnoozeFromToastAsync();
             return;
         }
 
         ShowWindow(userOpened: true);
+    }
+
+    /// <summary>The toast is gone after the click, so a refused snooze is explained in the window.</summary>
+    private async Task SnoozeFromToastAsync()
+    {
+        var (ok, message) = await SnoozeAsync(null);
+        if (!ok)
+        {
+            ShowWindow(userOpened: true);
+            _window?.ShowResult(message);
+        }
     }
 
     private static void PlaySound(string sound, Stage stage)
@@ -328,6 +335,9 @@ internal sealed class AgentController : IReminderActions, IDisposable
     public Task<(bool Ok, string Message)> ScheduleAsync(DateTime utc) =>
         ActAsync(new IpcRequest { Command = IpcCommand.ScheduleRestart, ScheduleUtc = utc }, "Result.Scheduled");
 
+    public Task<(bool Ok, string Message)> CancelScheduleAsync() =>
+        ActAsync(new IpcRequest { Command = IpcCommand.CancelSchedule }, "Result.ScheduleCancelled");
+
     public void ReportClosed() => ReportNotification("Closed", "dialog");
 
     public void ReportIgnored() => ReportNotification("Ignored", "dialog");
@@ -345,9 +355,9 @@ internal sealed class AgentController : IReminderActions, IDisposable
         {
             target = url.AbsoluteUri;
         }
-        else if (ui.SupportEmail.Length > 0 && ui.SupportEmail.Contains('@', StringComparison.Ordinal) && !ui.SupportEmail.Any(char.IsWhiteSpace))
+        else if (ui.SupportEmail.Length > 0 && ui.SupportEmail.Contains('@') && !ui.SupportEmail.Any(char.IsWhiteSpace))
         {
-            target = "mailto:" + Uri.EscapeDataString(ui.SupportEmail).Replace("%40", "@", StringComparison.Ordinal);
+            target = "mailto:" + Uri.EscapeDataString(ui.SupportEmail).Replace("%40", "@");
         }
 
         if (target is null)
@@ -375,14 +385,24 @@ internal sealed class AgentController : IReminderActions, IDisposable
                 OnStatus(status);
             }
 
-            return response.Ok
-                ? (true, UiText.Get(successKey, _language))
-                : (false, UiText.Format("Result.Rejected", _language, response.Message));
+            return (response.Ok, Describe(response, successKey, _language));
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException)
+        catch (Exception ex) when (PipeClient.IsConnectionFailure(ex) || ex is ObjectDisposedException)
         {
             return (false, UiText.Get("Error.Service", _language));
         }
+    }
+
+    /// <summary>Answer of the service in the user's language. The messages of the service itself are written for its log.</summary>
+    internal static string Describe(IpcResponse response, string successKey, string language)
+    {
+        if (response.Ok)
+        {
+            return UiText.Get(successKey, language);
+        }
+
+        var key = "Rejected." + response.Code;
+        return UiText.Format(UiText.Keys.Contains(key) ? key : "Result.Rejected", language, response.Message);
     }
 
     private void ReportNotification(string report, string channel) =>
@@ -390,7 +410,12 @@ internal sealed class AgentController : IReminderActions, IDisposable
 
     private async Task SendSignalsAsync(bool force)
     {
-        var signals = SessionSignals.Read();
+        if (_status is not { } s)
+        {
+            return;
+        }
+
+        var signals = SessionSignals.Read(s.Ui);
         var now = DateTime.UtcNow;
         if (!force && signals == _lastSignals && now - _lastSignalSentUtc < TimeSpan.FromMinutes(2))
         {
@@ -408,7 +433,9 @@ internal sealed class AgentController : IReminderActions, IDisposable
     }
 
     private void Log(string level, string message) =>
-        _ = Fire(new IpcRequest { Command = IpcCommand.Log, LogLevel = level, LogMessage = message.Length > 2000 ? message[..2000] : message });
+        _ = Fire(new IpcRequest { Command = IpcCommand.Log, LogLevel = level, LogMessage = Shorten(message) });
+
+    private static string Shorten(string message) => message.Length > 2000 ? message[..2000] : message;
 
     private async Task Fire(IpcRequest request)
     {
@@ -416,7 +443,7 @@ internal sealed class AgentController : IReminderActions, IDisposable
         {
             await PipeClient.SendAsync(request, TimeSpan.FromSeconds(10), _cts.Token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception ex) when (PipeClient.IsConnectionFailure(ex) || ex is ObjectDisposedException)
         {
             Debug.WriteLine(ex.Message);
         }

@@ -2,79 +2,89 @@
 
 Português (Brasil): [Atualização e desinstalação](Atualizacao-e-Desinstalacao)
 
-Upgrades install the new package over the old one and keep the restart cycle. Uninstalling removes the service, the files and the cycle state but leaves your policy alone. This page explains how an upgrade behaves, what to check, exactly what uninstall removes and keeps, and how to repair or reset an installation. None of these operations restarts the computer.
+An upgrade replaces the installed version in place and keeps the restart cycle. If anything goes wrong, the previous version comes back. Uninstalling removes the programs and the cycle but leaves your policy alone. **None of these operations restarts the computer.**
 
-## Upgrade
+## Upgrade with Intune
 
-1. Build the new package ([Building from source](Building-from-Source)) with a higher version. Update the Win32 app content in Intune; the detection script is stamped with the new version, so devices with an older version are detected as not installed and receive the update ([Intune Win32 app](Intune-Win32-App)).
-2. Intune runs `Install.ps1` as SYSTEM on each device.
+1. Create a new Win32 app with the files of the new release ([Intune Win32 app](Intune-Win32-App)).
+2. On the **Supersedence** page, add the app of the old version and set *Uninstall previous version* to **No**. The new version replaces the old one in place; an uninstall in between would throw the cycle away.
+3. Assign the new app to a pilot group first, then to the groups of the old app. A superseding app is not installed by itself: it needs its own assignment.
 
-What `Install.ps1` does on an existing installation:
+You can also replace the package file and the detection script in the existing app. Then you have no pilot phase.
 
-* verifies the package against `manifest.json` (exit code 1603 when it does not match);
-* stops the service and the running user agents;
-* copies the new files through a staging folder to `C:\Program Files\Jornada365\RebootManager`;
-* re-applies the data folder ACLs, keeps the data folders and the cycle state `State\state.json`;
-* re-registers the service and event source if needed, updates the product key (`Version`, `InstallPath`, `InstalledUtc`) and starts the service.
+Coming from version 1.0? Read [What is new in version 2.0](What-Is-New) first: automatic restarts that version 1.0 could not carry out now really happen.
 
-After an upgrade the service logs event 1800 ("Application updated from <old> to <new>; the cycle continues"). Snooze counters, deadlines and the exception budget continue. The end-to-end tests check that an upgrade keeps the cycle ([Testing and simulation](Testing-and-Simulation)).
+## What the installer does
 
-Policy values are not touched. The Intune ADMX template is separate: updating the product does not change or re-import it. If a new version adds policies, import the new ADMX first ([Intune ADMX import](Intune-ADMX-Import)). Re-uploading the same namespace can fail while it is in use ([Known limitations](Known-Limitations)).
+`Install.ps1` works like a transaction. The installed version keeps running until everything is ready.
+
+| Step | What happens | If it fails |
+|---|---|---|
+| 1. Check | Administrator rights, no other setup running, SHA-256 of every file in the package, Windows version, architecture, .NET Framework, disk space, no newer version installed | Nothing was changed. Exit code 1603, 1618, 1633, 1638 or 1 |
+| 2. Prepare | The new files are copied to a folder next to the installation and checked again | Nothing was changed |
+| 3. Switch | The way back is written down, the service and the agents stop, the files are replaced and the service is registered | The previous version is put back and started |
+| 4. Confirm | The new service must start and answer within 90 seconds. Then the new version and the entry in *Settings > Apps* are registered | The previous version is put back and started |
+| 5. Clean up | The old files are removed, branding images from the package are copied | Only a warning; the next setup cleans up |
+
+**When the setup is interrupted** in step 3 or 4, for example by a power failure, the note about the way back stays next to the installation (`C:\Program Files\Jornada365\RebootManager.undo`). The next setup first puts the previous version back and then starts again. The [health Remediation](Intune-Remediations) and `Repair.ps1` put it back too. Until then, Intune does not detect the app and installs it again.
+
+`State\state.json`, the logs and the policy are not touched. The service logs event 1800 (*Application updated from … to …; the cycle continues*). Snoozes, deadlines and the exception budget continue, unless automatic restarts of the previous version had failed on the computer: then the reminders start over with all snoozes and the whole minimum notice, and a second event 1800 says so.
+
+```powershell
+# Only check the package and this computer; nothing is changed
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1 -WhatIf
+```
+
+## Go back to an older version
+
+`Install.ps1` refuses to replace a newer version (exit code 1638). To go back on purpose, use the package of the older version with `-AllowDowngrade`. Packages of version 1.0 do not have this check. In Intune, also use the detection script of the older version, because detection accepts the same or a newer version. All releases stay on the [Releases](https://github.com/sesantanajr/Intune-RebootManager/releases) page.
+
+To stop automatic restarts without changing the software, set `AuditMode = 1` or `Enabled = 0` in the policy ([Rollout strategy](Rollout-Strategy)).
 
 ## Uninstall
+
+In Intune, use the uninstall command of the app. On a single computer use *Settings > Apps > Jornada 365 Reboot Manager*, or run the script:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1 -RemoveAllData
 ```
 
-Exit code 0 on success (also when the product is not installed), 1 on failure.
+Exit codes: 0 removed (or was not installed), 1 failed, 1602 the user declined the administrator rights (`-Elevate`), 1618 another setup is running or files are in use. A file that another program has open does not keep the rest: the product is removed, and the file goes when the script runs again.
 
-| Item | Default uninstall | With `-RemoveAllData` |
+| Item | Uninstall | With `-RemoveAllData` |
 |---|---|---|
-| Service `J365RebootManager` | Stopped and deleted (a service still in use is marked for deletion) | Same |
-| Running user agents | Stopped | Same |
-| `C:\Program Files\Jornada365\RebootManager` | Removed | Same |
-| Start menu shortcut with the toast identity | Removed | Same |
-| `HKLM\SOFTWARE\Jornada365\RebootManager` and `Status` | Removed | Same |
-| `State` folder (cycle state) and `Cache` folder | Removed | Whole data folder removed |
-| Logs, diagnostics ZIP files, `Assets` | **Kept** | Removed |
+| Service, agents, programs, Start menu shortcut, entry in *Settings > Apps*, product key | Removed | Removed |
+| Cycle (`State`) and image cache (`Cache`) | Removed | Removed |
+| Notification identity in the registry of signed-in users | Removed | Removed |
+| Logs, diagnostics, `Assets` | **Kept** | Removed |
 | Event source `Jornada365-RebootManager` | Kept | Removed |
-| Policy key `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` | **Kept** (it belongs to Intune or Group Policy) | Kept |
-| `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` | Not removed | Not removed |
-| Windows Update, Fast Startup, Defender, UAC settings | Never changed | Never changed |
+| Policy key `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` | **Kept**: it belongs to Intune or Group Policy | Kept |
+| Logs in the folder of the Intune Management Extension | Kept | Kept |
 
-The uninstall log is written to `J365-RebootManager-Install.log` ([Logs](Logs)). The script records that policy values remain and that you must remove the Intune or GPO assignment to clear them.
+Users who are not signed in during the removal keep an unused registry entry with the name and icon of the notifications (`HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager`).
 
-Consequences:
-
-* Because `State` is removed, a later reinstall starts a new cycle with the first-installation grace period. Snooze counts do not survive an uninstall (they survive upgrades).
-* Detection returns "not detected" after uninstall, even though the policy key remains.
-* If you uninstall with the policy still assigned, no software reads it; the values remain until the assignment is removed.
+A later installation starts a new cycle with the first-installation grace period. If the policy is still assigned, it applies again at once.
 
 ## Repair
 
-`Repair.ps1` recreates missing data folders and ACLs, re-registers the event source and the service (binary path, delayed automatic start, recovery actions) and starts the service, without reinstalling and keeping the cycle state. Exit code 0 repaired or healthy, 1 failure, 2 not installed. If the binaries are missing, redeploy the Win32 app instead. Run it from the installed `Scripts` folder:
+`Repair.ps1` puts the previous version back when the last setup was interrupted. Otherwise it compares the installed files with the list of the package, restores permissions, event source, service and recovery actions, and starts the service. A service that runs but does not answer is restarted. The cycle is kept.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Jornada365\RebootManager\Scripts\Repair.ps1"
 ```
 
-The health Remediation calls `Repair.ps1` when the service is missing ([Intune Remediations](Intune-Remediations)).
+Exit codes: 0 the service runs and answers, 1 failed, 2 not installed or files are damaged (deploy the app again), 1618 another setup is running or files are in use. The health Remediation runs this script ([Intune Remediations](Intune-Remediations)).
 
 ## Reset the cycle
 
-`Reset-State.ps1` is a support tool: it stops the service, moves `state.json` and its backup to the `Diagnostics` folder (with a `.reset-<timestamp>` suffix) and starts the service. The service starts a new cycle at the current boot with the first-installation grace period and the minimum notice, so a reset can never cause an immediate restart. Use `-WhatIf` to preview and `-Force` to skip the confirmation ([Scripts reference](Scripts-Reference)).
+`Reset-State.ps1` is for support. It stops the service, moves the cycle to the `Diagnostics` folder and starts the service. The new cycle has the first-installation grace period and the minimum notice, so a reset never causes an immediate restart ([Scripts reference](Scripts-Reference)).
 
-## Removing the product completely
+## Remove the product completely
 
-1. Remove the Intune profile (ADMX) or unlink the GPO, so policy values disappear.
-2. Uninstall the Win32 app (or run `Uninstall.ps1 -RemoveAllData` for a clean lab device).
-3. Remove the imported ADMX file in Intune if you no longer need it.
-4. Remove Remediations and the compliance policy if you created them.
+1. Remove the assignment of the Intune profile, or unlink the GPO, so that the policy values disappear.
+2. Uninstall the app, on lab devices with `-RemoveAllData`.
+3. Delete the profile and then the imported ADMX in Intune, if you no longer need them.
+4. Delete the Remediations and the compliance policy, if you created them.
 
-## Rollback
-
-There is no rollback command, and the sources do not describe a downgrade procedure, so test one in a lab before you rely on it. The facts that matter: `Install.ps1` replaces the files and keeps the cycle state; the detection rule treats "equal or newer" as installed, so an older package needs its own detection script (stamped with the older version) to be installed through Intune; and a service refuses a `state.json` written with a newer schema version than it knows, which is handled like a damaged state (new cycle with the first-installation grace period, see [Security model](Security-Model)).
-
-To stop automatic restarts without removing the product, set `AuditMode = 1` or `Enabled = 0` ([Rollout strategy](Rollout-Strategy)).
+The log of installation and removal is `J365-RebootManager-Install.log` ([Logs](Logs)). The end-to-end tests cover installation, upgrade from version 1.0, failed and interrupted upgrades, repair and removal on real Windows computers ([Testing and simulation](Testing-and-Simulation)).

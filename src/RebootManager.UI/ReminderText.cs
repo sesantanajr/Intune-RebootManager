@@ -21,11 +21,15 @@ internal sealed class ReminderText
     public string? Countdown { get; init; }
     public string? CountdownSpoken { get; init; }
     public required string Note { get; init; }
+
+    /// <summary>Told as long as the last postponement is offered: with the click the restart moves closer.</summary>
+    public required string LastSnooze { get; init; }
     public required string Footer { get; init; }
     public required string RestartLabel { get; init; }
     public required string SnoozeLabel { get; init; }
     public required string ScheduleLabel { get; init; }
     public required string SupportLabel { get; init; }
+    public required string Contact { get; init; }
     public required string WindowTitle { get; init; }
     public required string ToastTitle { get; init; }
     public double Progress { get; init; }
@@ -37,6 +41,7 @@ internal sealed class ReminderText
         var automatic = s.Mode is nameof(EffectiveMode.MandatoryRestart) or nameof(EffectiveMode.ForceRestartAfterCountdown) or nameof(EffectiveMode.GracefulRestart);
         var elapsed = TimeSpan.FromMilliseconds(s.UptimeMs) + (nowUtc - s.NowUtc);
         var countdownLeft = s.CountdownEndsUtc is DateTime end ? end - nowUtc : (TimeSpan?)null;
+        var overdue = s.DeadlineUtc <= nowUtc; // a restart that is on hold or did not happen has no time that could be promised
         var deadlineText = s.DeadlineUtc is DateTime d ? UiText.DateTimeShort(d, language, zone) : UiText.Get("Label.NoDeadline", language);
         var remaining = s.DeadlineUtc is DateTime d3 ? UiText.Duration(d3 - nowUtc, language) : "";
         var snoozes = s.SnoozesRemaining?.ToString(App.Culture(language)) ?? UiText.Get("Label.Unlimited", language);
@@ -68,9 +73,9 @@ internal sealed class ReminderText
         var (titleKey, messagePolicy, messageKey) = stage switch
         {
             Stage.FinalCountdown => ("Title.FinalCountdown", ui.FinalCountdownMessage, "Message.FinalCountdown"),
-            Stage.Critical => ("Title.Critical", ui.CriticalMessage, automatic ? "Message.Critical.Automatic" : "Message.Critical.NotifyOnly"),
+            Stage.Critical => ("Title.Critical", ui.CriticalMessage, automatic && !overdue ? "Message.Critical.Automatic" : "Message.Critical.NotifyOnly"),
             Stage.Warning => ("Title.Warning", ui.WarningMessage, "Message.Warning"),
-            _ => ("Title.Normal", ui.InitialMessage, "Message.Normal"),
+            _ => ("Title.Normal", ui.InitialMessage, elapsed.TotalDays >= 2 ? "Message.Normal" : "Message.Normal.Hours"),
         };
 
         var appName = string.IsNullOrWhiteSpace(ui.ApplicationDisplayName) ? UiText.Get("AppName", language) : ui.ApplicationDisplayName;
@@ -84,14 +89,20 @@ internal sealed class ReminderText
             notes.Add(UiText.Format("Label.SnoozedUntil", language, UiText.DateTimeShort(until, language, zone)));
         }
 
+        var lastSnooze = automatic && s.CanSnooze && s.SnoozesRemaining == 1 ? UiText.Get("Label.LastSnooze", language) : "";
+        if (lastSnooze.Length > 0)
+        {
+            notes.Add(lastSnooze);
+        }
+
         if (s.PendingUpdateRestart)
         {
             notes.Add(UiText.Get("Label.PendingUpdates", language));
         }
 
-        if (!string.IsNullOrEmpty(s.DeferralReason) && automatic)
+        if (s.DeferralReason is { Length: > 0 } reason && automatic)
         {
-            notes.Add(UiText.Format("Label.Deferred", language, UiText.DeferralReason(s.DeferralReason, language)));
+            notes.Add(UiText.Format("Label.Deferred", language, UiText.DeferralReason(reason, language)));
         }
 
         return new ReminderText
@@ -108,11 +119,14 @@ internal sealed class ReminderText
             Countdown = countdownLeft is not null && stage == Stage.FinalCountdown ? countdown : null,
             CountdownSpoken = countdownLeft is TimeSpan l ? UiText.Duration(TimeSpan.FromMinutes(Math.Ceiling(l.TotalMinutes)), language) : null,
             Note = string.Join(Environment.NewLine, notes),
+            LastSnooze = lastSnooze,
             Footer = string.IsNullOrWhiteSpace(ui.FooterMessage) ? "" : MessageTemplate.Render(ui.FooterMessage, vars),
             RestartLabel = Label(ui.RestartNowButtonText, "Button.RestartNow", language, vars),
             SnoozeLabel = Label(ui.SnoozeButtonText, s.NextSnoozeMinutes is null ? "Button.Snooze" : "Button.SnoozeFor", language, vars, nextSnooze),
             ScheduleLabel = Label(ui.ScheduleButtonText, "Button.Schedule", language, vars),
             SupportLabel = Label(ui.SupportButtonText, "Button.Support", language, vars),
+            Contact = ui.SupportPhone.Length + ui.SupportEmail.Length == 0 ? ""
+                : UiText.Format("Label.Contact", language, string.Join(" · ", new[] { ui.SupportPhone, ui.SupportEmail }.Where(x => x.Length > 0))),
             WindowTitle = string.IsNullOrWhiteSpace(ui.WindowTitle) ? appName : MessageTemplate.Render(ui.WindowTitle, vars),
             ToastTitle = string.IsNullOrWhiteSpace(ui.NotificationTitle) ? UiText.Get(titleKey, language) : MessageTemplate.Render(ui.NotificationTitle, vars),
             Progress = s.ProgressPercent,

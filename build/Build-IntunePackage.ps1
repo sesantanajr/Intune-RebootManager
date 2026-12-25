@@ -1,107 +1,129 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
-    Assembles the Intune Win32 package folder for Jornada 365 Reboot Manager, with checksums and a version manifest.
+    Assembles the setup package, the files for the Intune admin center and the release files from out\bin.
 .DESCRIPTION
-    Creates out\package-<rid>\ with Install.ps1, Uninstall.ps1, Repair.ps1, Scripts\ (shared module and support scripts),
-    bin\ (published binaries), optional Assets\ (branding images), manifest.json (version and SHA-256 of every file) and
-    SHA256SUMS.txt. It also writes out\intune-<rid>\ with the detection script stamped with the version, the Remediations scripts
-    and the custom compliance files.
-    The .intunewin file is produced only when you pass the path of the Microsoft Win32 Content Prep Tool (IntuneWinAppUtil.exe),
-    which is not redistributed with this repository. No placeholder .intunewin is ever created.
-.PARAMETER Runtime
-    win-x64 or win-arm64. The binaries are taken from out\<rid>\bin (run Build.ps1 first).
-.PARAMETER Version
-    Version written to manifest.json and the detection script; defaults to RmVersion in Directory.Build.props.
-.PARAMETER AssetsPath
-    Optional folder with branding images (png, jpg, ico) copied to C:\ProgramData\Jornada365\RebootManager\Assets at install.
+    out\package  Setup: Install.ps1, Uninstall.ps1, Repair.ps1, Scripts, bin and manifest.json with the SHA-256 of every file.
+    out\intune   Everything else that Intune asks for: ADMX/ADML, detection script, custom compliance and Remediations.
+    out\release  Both as ZIP files, the .intunewin file and SHA256SUMS.txt.
+    The .intunewin file needs the Microsoft Win32 Content Prep Tool (IntuneWinAppUtil.exe), which is not part of this repository.
 .PARAMETER IntuneWinAppUtilPath
-    Optional full path to IntuneWinAppUtil.exe (download it from Microsoft).
+    Path of IntuneWinAppUtil.exe. Without it no .intunewin file is created.
+.PARAMETER AssetsPath
+    Folder with branding images (png, jpg, ico) that the setup copies to the computers.
+.PARAMETER SigningCertificateThumbprint
+    Signs our programs and all scripts with this code signing certificate of the certificate store. Needed where only signed scripts or
+    programs may run (execution policy AllSigned, App Control for Business, some attack surface reduction rules).
+.PARAMETER TimestampServer
+    Time stamp server for the signatures. An empty text signs without a time stamp.
+.PARAMETER Version
+    Version of the package; default: RmVersion of Directory.Build.props.
+.PARAMETER OutputRoot
+    Output folder instead of out.
 .EXAMPLE
     .\build\Build-IntunePackage.ps1 -IntuneWinAppUtilPath C:\Tools\IntuneWinAppUtil.exe
 .NOTES
-    Exit codes: 0 success, 1 failure.
+    Run Build.ps1 first. Exit codes: 0 success, 1 failure.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('win-x64', 'win-arm64')][string]$Runtime = 'win-x64',
-    [string]$OutputRoot,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
+    [string]$IntuneWinAppUtilPath,
     [string]$AssetsPath,
-    [string]$IntuneWinAppUtilPath
+    [ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$SigningCertificateThumbprint,
+    [string]$TimestampServer = 'http://timestamp.digicert.com',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
+    [string]$OutputRoot
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $OutputRoot) { $OutputRoot = Join-Path $repo 'out' }
+$utf8 = New-Object Text.UTF8Encoding $false
+
+function Copy-File([string]$Source, [string]$Folder) {
+    [void][IO.Directory]::CreateDirectory($Folder)
+    Copy-Item -Path (Join-Path $repo $Source) -Destination $Folder
+}
+
+function Get-Sha256([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+function Compress-Folder([string]$Folder, [string]$Zip) {
+    # Not Compress-Archive: in Windows PowerShell it writes names with backslashes, which other systems do not take for folders.
+    $archive = [IO.Compression.ZipFile]::Open($Zip, 'Create')
+    try {
+        foreach ($file in Get-ChildItem -LiteralPath $Folder -Recurse -File) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, ($file.FullName.Substring($Folder.Length + 1) -replace '\\', '/'))
+        }
+    }
+    finally { $archive.Dispose() }
+}
 
 try {
-    $props = [xml](Get-Content -LiteralPath (Join-Path $repo 'Directory.Build.props') -Raw)
-    # PowerShell variable names are case-insensitive: use a different name than the validated -Version parameter.
-    $pkgVersion = $Version
-    if (-not $pkgVersion) { $pkgVersion = [string]($props.Project.PropertyGroup | Where-Object { $_.RmVersion } | Select-Object -First 1).RmVersion }
-    if (-not $pkgVersion) { throw 'RmVersion not found in Directory.Build.props.' }
-    $bin = Join-Path $OutputRoot ('{0}\bin' -f $Runtime)
-    if (-not (Test-Path -LiteralPath (Join-Path $bin 'RebootManager.Service.exe'))) { throw ('Binaries not found in {0}. Run build\Build.ps1 first.' -f $bin) }
-
-    $package = Join-Path $OutputRoot ('package-{0}' -f $Runtime)
-    $intune = Join-Path $OutputRoot ('intune-{0}' -f $Runtime)
-    foreach ($dir in @($package, $intune)) {
-        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    if ($Version) { $number = $Version } # another name, because assigning to the parameter would validate again
+    else { $number = [regex]::Match([IO.File]::ReadAllText((Join-Path $repo 'Directory.Build.props')), '<RmVersion>([^<]+)<').Groups[1].Value }
+    $bin, $package, $intune, $release = 'bin', 'package', 'intune', 'release' | ForEach-Object { Join-Path $OutputRoot $_ }
+    if (-not (Test-Path -LiteralPath (Join-Path $bin 'RebootManager.Service.exe'))) { throw ('Programs not found in {0}. Run build\Build.ps1 first.' -f $bin) }
+    foreach ($folder in $package, $intune, $release) {
+        if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+        [void][IO.Directory]::CreateDirectory($folder)
     }
 
-    Copy-Item -LiteralPath $bin -Destination (Join-Path $package 'bin') -Recurse
-    foreach ($name in @('Install.ps1', 'Uninstall.ps1', 'Repair.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $repo ('scripts\Install\{0}' -f $name)) -Destination $package
-    }
-    $scripts = Join-Path $package 'Scripts'
-    New-Item -ItemType Directory -Path $scripts -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $repo 'scripts\Common\RebootManager.Common.psm1') -Destination $scripts
-    Copy-Item -Path (Join-Path $repo 'scripts\Tools\*.ps1') -Destination $scripts
+    Copy-Item -LiteralPath $bin -Destination $package -Recurse
+    foreach ($name in 'Install.ps1', 'Uninstall.ps1', 'Repair.ps1') { Copy-File "scripts\Install\$name" $package }
+    Copy-File 'scripts\Common\*.psm1' (Join-Path $package 'Scripts')
+    Copy-File 'scripts\Tools\*.ps1' (Join-Path $package 'Scripts')
     if ($AssetsPath) {
         $assets = Join-Path $package 'Assets'
-        New-Item -ItemType Directory -Path $assets -Force | Out-Null
-        Get-ChildItem -LiteralPath $AssetsPath -File | Where-Object { $_.Extension -match '^\.(png|jpg|jpeg|ico)$' } |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $assets }
+        [void][IO.Directory]::CreateDirectory($assets)
+        Get-ChildItem -LiteralPath $AssetsPath -File | Where-Object { $_.Extension -match '^\.(png|jpg|jpeg|ico)$' } | Copy-Item -Destination $assets
     }
 
-    # Version manifest with the SHA-256 of every file; Install.ps1 refuses a package that does not match it.
-    $files = Get-ChildItem -LiteralPath $package -Recurse -File | Sort-Object FullName | ForEach-Object {
-        $relative = $_.FullName.Substring($package.Length + 1)
-        [ordered]@{ path = $relative; size = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+    Copy-File 'build\Intune-files-README.txt' $intune
+    Rename-Item -LiteralPath (Join-Path $intune 'Intune-files-README.txt') -NewName 'README.txt'
+    Copy-File 'policies\Intune-RebootManager.admx' (Join-Path $intune 'ADMX')
+    foreach ($language in 'en-US', 'pt-BR') { Copy-File "policies\$language\Intune-RebootManager.adml" (Join-Path $intune "ADMX\$language") }
+    Copy-File 'scripts\Compliance\*' (Join-Path $intune 'Compliance')
+    Copy-File 'scripts\Remediations\*.ps1' (Join-Path $intune 'Remediations')
+    $detect = [IO.File]::ReadAllText((Join-Path $repo 'scripts\Install\Detect.ps1')) -replace "(?<=\`$ExpectedVersion = ')[0-9.]+", $number
+    [void][IO.Directory]::CreateDirectory((Join-Path $intune 'Win32-app'))
+    [IO.File]::WriteAllText((Join-Path $intune 'Win32-app\Detect.ps1'), $detect, (New-Object Text.UTF8Encoding $true)) # Microsoft recommends the byte order mark
+
+    if ($SigningCertificateThumbprint) {
+        $certificate = Get-ChildItem -Path Cert:\CurrentUser\My, Cert:\LocalMachine\My | Where-Object { $_.Thumbprint -eq $SigningCertificateThumbprint -and $_.HasPrivateKey } | Select-Object -First 1
+        if (-not $certificate) { throw ('Certificate {0} with a private key was not found in the certificate store.' -f $SigningCertificateThumbprint) }
+        $signing = @{ Certificate = $certificate; HashAlgorithm = 'SHA256'; IncludeChain = 'NotRoot' }
+        if ($TimestampServer) { $signing.TimestampServer = $TimestampServer }
+        $ours = @(Get-ChildItem -LiteralPath $package, $intune -Recurse -File | Where-Object { $_.Name -match '\.psm?1$|^RebootManager\..+\.(exe|dll)$' })
+        foreach ($file in $ours) {
+            $signature = Set-AuthenticodeSignature -FilePath $file.FullName @signing
+            if (-not $signature.SignerCertificate) { throw ('{0} could not be signed: {1}' -f $file.Name, $signature.StatusMessage) }
+        }
+        Write-Host ('Signed {0} files with {1}.' -f $ours.Count, $certificate.Subject)
     }
-    $manifest = [ordered]@{
-        product  = 'Jornada 365 Reboot Manager'
-        version  = $pkgVersion
-        runtime  = $Runtime
-        builtUtc = (Get-Date).ToUniversalTime().ToString('o')
-        commit   = (& git -C $repo rev-parse --short HEAD 2>$null)
-        files    = @($files)
-    }
-    $utf8 = New-Object Text.UTF8Encoding($false)
+
+    # Install.ps1 refuses a package that does not match this list. Branding images are not in it, so they can be added later.
+    $files = @(Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.DirectoryName -ne (Join-Path $package 'Assets') } | Sort-Object FullName |
+            ForEach-Object { [ordered]@{ path = $_.FullName.Substring($package.Length + 1); size = $_.Length; sha256 = Get-Sha256 $_.FullName } })
+    $commit = [string](& git -C $repo rev-parse HEAD)
+    $manifest = [ordered]@{ product = 'Jornada 365 Reboot Manager'; version = $number; builtUtc = (Get-Date).ToUniversalTime().ToString('o'); commit = $commit; files = $files }
     [IO.File]::WriteAllText((Join-Path $package 'manifest.json'), ($manifest | ConvertTo-Json -Depth 4), $utf8)
-    $sums = ($files | ForEach-Object { '{0}  {1}' -f $_.sha256, ($_.path -replace '\\', '/') }) -join "`n"
-    [IO.File]::WriteAllText((Join-Path $package 'SHA256SUMS.txt'), $sums + "`n", $utf8)
 
-    # Detection script stamped with the version (UTF-8 with BOM, as recommended for Intune detection scripts).
-    $detect = (Get-Content -LiteralPath (Join-Path $repo 'scripts\Install\Detect.ps1') -Raw) -replace "\`$ExpectedVersion = '[0-9.]+'", ("`$ExpectedVersion = '{0}'" -f $pkgVersion)
-    [IO.File]::WriteAllText((Join-Path $intune 'Detect.ps1'), $detect, (New-Object Text.UTF8Encoding($true)))
-    Copy-Item -Path (Join-Path $repo 'scripts\Remediations\*.ps1') -Destination $intune
-    Copy-Item -Path (Join-Path $repo 'scripts\Compliance\*') -Destination $intune
-
+    Compress-Folder $package (Join-Path $release "Intune-RebootManager-$number-Package.zip")
+    Compress-Folder $intune (Join-Path $release "Intune-RebootManager-$number-Intune-files.zip")
     if ($IntuneWinAppUtilPath) {
-        if (-not (Test-Path -LiteralPath $IntuneWinAppUtilPath)) { throw ('IntuneWinAppUtil.exe not found: {0}' -f $IntuneWinAppUtilPath) }
-        & $IntuneWinAppUtilPath -c $package -s 'Install.ps1' -o $intune -q
+        & $IntuneWinAppUtilPath -c $package -s 'Install.ps1' -o $release -q
         if ($LASTEXITCODE -ne 0) { throw ('IntuneWinAppUtil.exe failed with exit code {0}.' -f $LASTEXITCODE) }
-        Write-Host ('Intune package created in {0}.' -f $intune)
+        Rename-Item -LiteralPath (Join-Path $release 'Install.intunewin') -NewName "Intune-RebootManager-$number.intunewin"
     }
-    else {
-        Write-Host 'No .intunewin created. Run IntuneWinAppUtil.exe (Microsoft Win32 Content Prep Tool) with:'
-        Write-Host ('  IntuneWinAppUtil.exe -c "{0}" -s Install.ps1 -o "{1}" -q' -f $package, $intune)
-    }
-    Write-Host ('Package folder: {0} (version {1}, {2} files)' -f $package, $pkgVersion, @($files).Count)
+    else { Write-Host 'No .intunewin file: pass -IntuneWinAppUtilPath to create it.' }
+    $sums = Get-ChildItem -LiteralPath $release -File | ForEach-Object { '{0}  {1}' -f (Get-Sha256 $_.FullName), $_.Name }
+    [IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"), $utf8)
+
+    Write-Host ('Version {0}, {1} files in the package:' -f $number, $files.Count)
+    Get-ChildItem -LiteralPath $release -File | ForEach-Object { Write-Host ('  {0,8:N0} KB  {1}' -f [Math]::Ceiling($_.Length / 1KB), $_.FullName) }
     exit 0
 }
 catch {

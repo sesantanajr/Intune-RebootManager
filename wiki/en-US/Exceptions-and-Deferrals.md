@@ -2,7 +2,7 @@
 
 Português (Brasil): [Exceções e adiamentos automáticos](Excecoes)
 
-Some situations make a restart a bad idea even at the deadline: a presentation, a meeting, a low battery. This page explains the two separate mechanisms that respect them, how each exception is detected, the per-cycle budget that keeps exceptions from postponing a restart forever, and how deferrals are reported. Exceptions never cancel Windows Update, Intune or Configuration Manager restarts.
+Some situations make a restart a bad idea: a presentation, a meeting, a low battery. They hold the restart that follows the last postponement; at the absolute deadline the restart comes anyway, unless you set `DeadlinePrecedence = 1`. This page explains the two separate mechanisms that respect them, how each exception is detected, the per-cycle budget that keeps exceptions from postponing a restart forever, and how deferrals are reported. Exceptions never cancel Windows Update, Intune or Configuration Manager restarts.
 
 ## Two mechanisms
 
@@ -28,13 +28,15 @@ The restart deferral is evaluated only in the automatic restart modes, because o
 | `MultipleUsers` | `SharedDeviceBehavior` = 2 (DeferWhileMultipleUsers) | More than one distinct user is signed in. See [Shared and multi-user devices](Shared-and-Multi-User-Devices). |
 | `WindowsInstaller` | Always evaluated | Windows Installer is running a transaction (its `Global\_MSIExecute` mutex is held). |
 
-Signals reported by user agents are valid for 3 minutes. Agents check them every minute and report them when they change and at least every 2 minutes. Process names are listed without paths or wildcards, comma-separated, with or without `.exe`.
+An agent reads the presentation, full-screen and microphone signals only if your policy uses them: with an exception off, its signal is not even looked at. Signals reported by user agents are valid for 3 minutes. Agents check them every minute and report them when they change and at least every 2 minutes. Process names are listed without paths or wildcards, comma-separated, with or without `.exe`.
 
 ## The exception budget
 
 `MaximumExceptionMinutes` (default 120, range 0-1440) is the total time per cycle that exceptions may defer the countdown or restart.
 
 * While an exception is active, the time it holds is added to the consumed budget and the restart is deferred (event 1400).
+* Time in which something else holds the restart does not count: the calendar, a missing user (`NoUserBehavior` = 1) or the protection
+  against restart loops.
 * When the budget is used up, exceptions are ignored for the rest of the cycle (event 1401) and the countdown proceeds.
 * `0` disables **all** exceptions, including the always-on Windows Installer check.
 * The service re-checks exceptions about every 5 minutes while deferring.

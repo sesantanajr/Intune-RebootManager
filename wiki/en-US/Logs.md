@@ -2,93 +2,69 @@
 
 Português (Brasil): [Registros de log](Registros-de-Log)
 
-The product writes its logs in CMTrace format so they open in CMTrace, OneTrace and the Intune Management Extension tooling, and it writes selected events to the Windows Application log. This page lists the log files and their location, the line format, rotation and retention, the log levels, and the Event Log behavior. Use [Event IDs](Event-IDs) to interpret the numbers in the lines.
+The product writes down what it decides and why: in log files that CMTrace and OneTrace can read, and, for the important events, in the Application log of Windows.
 
-## Files and locations
+## Files
 
-| File | Written by | Content |
-|---|---|---|
-| `J365-RebootManager-Service.log` | The service | Cycle, boot, snooze, restart, exception and agent events |
-| `J365-RebootManager-UI.log` | The service, on behalf of the user agents (the agent sends its messages through the pipe) | Notification events and agent messages |
-| `J365-RebootManager-Policy.log` | The service | Policy loading, changes and validation issues |
-| `J365-RebootManager-Install.log` | `Install.ps1`, `Uninstall.ps1` | Install and uninstall steps |
-| `J365-RebootManager-Repair.log` | `Repair.ps1`, `Reset-State.ps1` | Repair and reset steps |
-| `J365-RebootManager-Diagnostics.log` | `Export-Diagnostics.ps1` | Diagnostics export steps |
-
-Location is controlled by `LogLocation` (default 0, IntuneLogsWithFallback):
-
-| Value | Folder |
+| File | Content |
 |---|---|
-| 0 | `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` when it exists, otherwise `C:\ProgramData\Jornada365\RebootManager\Logs` |
-| 1 | `C:\ProgramData\Jornada365\RebootManager\Logs` always |
+| `J365-RebootManager-Service.log` | Cycle, starts of Windows, reminders, postponements, exceptions, countdown, restarts, errors. **Start here** |
+| `J365-RebootManager-Policy.log` | The policy that was loaded, each change and each invalid value |
+| `J365-RebootManager-UI.log` | What the reminder program of each session reports, as `[session N] …` |
+| `J365-RebootManager-Install.log` | Installation, upgrade and removal |
+| `J365-RebootManager-Repair.log` | `Repair.ps1` and `Reset-State.ps1` |
 
-In the product folder, standard users have no access to `Logs` ([Security model](Security-Model)).
+They are in `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` when this folder exists, so that *Collect diagnostics* of Intune includes them. Without it, or with `LogLocation = 1`, the three logs of the service are in `C:\ProgramData\Jornada365\RebootManager\Logs`, which only administrators can read. The scripts do not follow `LogLocation`; they use the folder of Intune whenever it exists.
 
-## Line format
+## Reading
 
-CMTrace format with the component name and a type (illustrative line):
-
-```text
-<![LOG[[1010] Valid boot (ColdBootAfterRestart) ...]LOG]!><time="14:03:21.482+180" date="01-05-2026" component="RebootManager.Service" context="" type="1" thread="12" file="">
+```powershell
+Get-Content 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\J365-RebootManager-Service.log' -Tail 20
 ```
 
-* The text starts with the event ID in square brackets when the entry has one (`[1010]`). A correlation identifier can follow as `(cid ...)`.
-* `type` is 1 for information (and verbose), 2 for warning and 3 for error, which CMTrace shows as normal, yellow and red lines.
-* Component names: `RebootManager.Service`, `RebootManager.UI`, `RebootManager.Policy`.
-* Control characters in messages are removed, so one entry is one line.
+```text
+<![LOG[[1500] Deadline reached at 167.8 h of uptime (mode MandatoryRestart).]LOG]!><time="09:41:07.512+180" date="12-12-2026" component="RebootManager.Service" context="" type="2" thread="12" file="">
+```
 
-## Levels
+* The number in square brackets is the event; [Event IDs](Event-IDs) explains all of them.
+* `type`: 1 information, 2 warning (yellow in CMTrace), 3 error (red).
+* `time` is the local time with the difference to UTC in minutes.
 
-`LogLevel` (default 2, Information):
+| Question | Look for |
+|---|---|
+| Was a start of Windows accepted as a restart? | 1010 yes, 1011 no |
+| Who postponed, for how long? | 1300 who, 1301 for how long, 1302 refused |
+| Why is the restart waiting? | 1400, 1401 for exceptions; *The automatic restart waits* for the calendar and everything else. The line *Deferral* of `status` has the reason that counts now |
+| Does an update wait for a restart, and how was that recognized? | *Signs of an update that waits for a restart* |
+| Was the restart requested, and what did Windows answer? | 1600, 1602; the line with *Calls:* names each call and its answer |
+| Did somebody see the reminder? | 1201 to 1204 |
 
-| Value | Name | Writes |
+More: [Troubleshooting](Troubleshooting).
+
+## Settings
+
+| Value | Default | Meaning |
 |---|---|---|
-| 0 | Error | Errors |
-| 1 | Warning | Errors and warnings |
-| 2 | Information | Plus information |
-| 3 | Verbose | Plus verbose detail (evaluation steps, calendar results) |
+| `LogLevel` | 2 | 0 errors, 1 also warnings, 2 also information, 3 everything |
+| `DiagnosticMode` | 0 | 1 writes everything and saves the last decision in `Diagnostics\last-decision.json`. Turn it off afterwards |
+| `LogLocation` | 0 | 0 folder of Intune when it exists, 1 always the folder of the product |
+| `MaxLogSizeMB` | 5 | 1 to 100. A larger file is renamed to `<name>-<date and time>.lo_` and a new one begins |
+| `LogRetentionDays` | 30 | 1 to 365. Older `.lo_` files are deleted |
+| `EventLogEnabled` | 1 | 0 writes nothing into the Application log |
 
-`DiagnosticMode = 1` forces Verbose, also logs IPC requests and writes the latest decision to `Diagnostics\last-decision.json` ([Exporting diagnostics](Exporting-Diagnostics)). Turn it off after troubleshooting: it increases log volume.
+The logs of the scripts begin a new file at 2 MB and keep three old ones.
 
-## Rotation and retention
+A log never stops the service: while another program blocks a file, the lines wait in memory (up to 1,000) and are written later. A message cannot forge an entry, because control characters and the marks of the format are removed.
 
-| Setting | Registry value | Default | Range |
-|---|---|---|---|
-| Maximum size per file | `MaxLogSizeMB` | 5 | 1-100 |
-| Retention of rotated files | `LogRetentionDays` | 30 | 1-365 |
+## Application log of Windows
 
-When a write would push a file over its maximum size, the file is renamed to `<name>-yyyyMMddHHmmss.lo_` and a new file starts. Rotated `.lo_` files older than the retention period are deleted. The installer and support scripts rotate their own logs at 2 MB and keep three `.lo_` files.
-
-## Windows Application log
-
-`EventLogEnabled` (default 1) writes events to the Application log with source `Jornada365-RebootManager`, registered by `Install.ps1`. Event IDs are in the range 1000 to 2200 ([Event IDs](Event-IDs)).
-
-Which entries reach the Application log:
-
-* Engine events and a few service events (service start, stop, invalid policy, application update) are written to both the log file and the Application log. Verbose entries never go to the Application log.
-* Other events, such as policy loaded (1100) or changed (1102), IPC rejections (2000), agent launches (2100, 2101), branding problems (2200) and state recovery details (1700), are written to the log files only. The table in [Event IDs](Event-IDs) states which is which.
-
-Read events with:
+Source `Jornada365-RebootManager`. It gets the events of the cycle and of the service, not every line of the files; [Event IDs](Event-IDs) says which ones are only in the files. `LogLevel` has no influence on it.
 
 ```powershell
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Jornada365-RebootManager' } -MaxEvents 50 |
     Select-Object TimeCreated, Id, LevelDisplayName, Message
 ```
 
-## Reading the logs
+## Names in the logs
 
-1. Open the file in CMTrace or OneTrace (lines are colored by type).
-2. Filter by the event ID in brackets, for example `[1600]` for restart requests.
-3. Follow one cycle through `[1010]` (valid boot), `[1200]` (warning threshold), `[1300]`-`[1303]` (snoozes and scheduling), `[1501]` (countdown), `[1600]`-`[1602]` (restart).
-4. For policy problems read `J365-RebootManager-Policy.log` first.
-
-```powershell
-# Last 20 lines of the service log, in the default location
-Get-Content 'C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\J365-RebootManager-Service.log' -Tail 20
-```
-
-If the file is not there, the product `Logs` folder is used (check `LogLocation`).
-
-## Privacy
-
-Logs can contain the computer name and sign-in user names (for example in agent and session messages). They do not contain document, window, meeting or e-mail content. `Export-Diagnostics.ps1` anonymizes names, domains, e-mail addresses, IPv4 addresses and user SIDs by default ([Privacy](Privacy)).
+The logs contain the names of the computer and of the people who received or answered a reminder, but nothing about their documents, windows or meetings ([Privacy](Privacy)). `Export-Diagnostics.ps1` makes a copy without the names ([Exporting diagnostics](Exporting-Diagnostics)).

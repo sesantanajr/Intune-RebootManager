@@ -2,101 +2,102 @@
 
 Português (Brasil): [Referência do registro](Referencia-do-Registro)
 
-The product reads one policy key and writes a product key, a status key and, per user, a toast registration key. This page lists each key, who writes it and every value the product itself writes. The policy values are documented in [Policy reference](Policy-Reference). All machine keys use the 64-bit registry view; read them from a 64-bit process.
-
-## Overview
+Every registry key that the product reads or writes. All keys of `HKLM` are in the 64-bit view: read them from a 64-bit process.
 
 | Key | Written by | Purpose |
 |---|---|---|
-| `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` | Intune, Group Policy (or you, in a lab) | Policy (101 policies, 114 values) |
-| `HKLM\SOFTWARE\Jornada365\RebootManager` | `Install.ps1`, the service | Installed version, install path, shortcut path |
-| `HKLM\SOFTWARE\Jornada365\RebootManager\Status` | The service | Published status for scripts, Remediations and Custom Compliance |
-| `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` | The user agent, per user | Toast display name and icon |
-| Windows service `J365RebootManager` | `Install.ps1` | Service registration (start type and recovery actions are managed with `sc.exe`) |
-| Event source `Jornada365-RebootManager` in the Application log | `Install.ps1` (`New-EventLog`) | Event Log source |
+| `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` | Intune or Group Policy | The policy. The product only reads it |
+| `HKLM\SOFTWARE\Jornada365\RebootManager` | Installer, service | The installed product |
+| `HKLM\SOFTWARE\Jornada365\RebootManager\Status` | Service | The current state, for scripts and reports |
+| `HKLM\SOFTWARE\Jornada365\RebootManager\KernelSession` | Service | Recognizes a real start of Windows |
+| `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Jornada365.RebootManager` | Installer | The entry in *Settings > Apps* |
+| `HKLM\SYSTEM\CurrentControlSet\Services\J365RebootManager` | Installer, through Windows | The service |
+| `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` | Agent, for each user | Name and icon of the notifications |
 
-## Policy key
+## Policy
 
 `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`
 
-* Written by the ADMX policies; the service never writes to it.
-* Value names, types, defaults and ranges: [Policy reference](Policy-Reference) and the [complete generated reference](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/en-US/POLICY-REFERENCE.md).
-* Policies are Machine class only. There is no user policy.
-* The service watches the key and applies changes within seconds.
-* A value that is absent means "Not configured": the product default applies. A value with the wrong type or outside the range makes the whole policy invalid, and no automatic restart happens until it is fixed ([Troubleshooting](Troubleshooting)). Numbers stored as `REG_SZ` are accepted and normalized.
-* Environment variables inside values are never expanded.
-* Because the key is under `SOFTWARE\Policies\<vendor>`, it is an allowed path for Intune ADMX ingestion ([Intune ADMX import](Intune-ADMX-Import)).
+* The [policy reference](Policy-Reference) lists the 115 values with type, default and range.
+* A missing value means *not configured*: the default applies. An empty or missing key means that the product only observes.
+* A changed policy is used as soon as it has stayed the same for ten seconds, so a half-written one never counts. If Windows does not report the change, the service finds it at the next evaluation (15 minutes by default).
+* Numbers are expected as `REG_DWORD`. `REG_QWORD` and a whole number as text are accepted as well. Environment variables in texts are not expanded.
+* A value of the wrong type or outside its range makes the policy invalid. The reminders go on with the last valid policy, and the product never restarts the computer by itself until the value is corrected. Unknown values are ignored with a warning in the log.
 
-Read the effective configuration with `RebootManager.Diagnostics.exe effective-policy` or `Get-Configuration.ps1 -Effective` ([Diagnostics CLI](Diagnostics-CLI)).
+What applies on a computer: `RebootManager.Diagnostics.exe effective-policy` ([Diagnostics CLI](Diagnostics-CLI)).
 
-## Product key
+## Product
 
 `HKLM\SOFTWARE\Jornada365\RebootManager`
 
-| Value | Type | Written by | Content |
-|---|---|---|---|
-| `Version` | REG_SZ | `Install.ps1` | Installed product version, for example `1.0.0`. Used by the detection script ([Intune Win32 app](Intune-Win32-App)). |
-| `InstallPath` | REG_SZ | `Install.ps1` | `C:\Program Files\Jornada365\RebootManager` |
-| `InstalledUtc` | REG_SZ | `Install.ps1` | Installation or upgrade time, ISO 8601 UTC |
-| `ShortcutPath` | REG_SZ | The service | Path of the Start menu shortcut that carries the toast identity (in the common Programs folder, named after `ApplicationDisplayName`) |
+| Value | Type | Content |
+|---|---|---|
+| `Version` | REG_SZ | Installed version, for example `2.0.0`. Written last, when everything else is in place; the [detection script](Intune-Win32-App) reads it |
+| `InstallPath` | REG_SZ | `C:\Program Files\Jornada365\RebootManager` |
+| `InstalledUtc` | REG_SZ | Time of the installation or update (UTC, ISO 8601) |
+| `ShortcutPath` | REG_SZ | Shortcut in the Start menu that Windows needs for the notifications |
 
-`Uninstall.ps1` removes this key and its `Status` subkey ([Upgrade and uninstall](Upgrade-and-Uninstall)).
+The subkey `KernelSession` is volatile: Windows discards it when it really shuts down or restarts, and keeps it during sleep, hibernation and Fast Startup. That is how the service recognizes a new start without relying on the clock ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
 
-## Status key
+## Status
 
 `HKLM\SOFTWARE\Jornada365\RebootManager\Status`
 
-The service rewrites these values at each evaluation when `ComplianceReporting = 1` (default) and removes the whole subkey when it is 0. Meaning and examples are on [Status and reporting](Status-and-Reporting).
+The service writes these values at every evaluation. With `ComplianceReporting` = 0 it removes the key. The meaning of the values is on [Status and reporting](Status-and-Reporting).
 
 | Value | Type | Content |
 |---|---|---|
-| `State` | REG_SZ | Engine state (for example `Monitoring`, `Warning`, `Snoozed`, `FinalWarning`) |
-| `Mode` | REG_SZ | Effective mode (`Disabled`, `AuditOnly`, `NotifyOnly`, `GracefulRestart`, `MandatoryRestart`, `ForceRestartAfterCountdown`) |
+| `State` | REG_SZ | `Disabled`, `AuditOnly`, `Monitoring`, `Warning`, `Snoozed`, `DeferredByException`, `FinalWarning`, `RestartPending`, `RestartInitiated` or `PolicyError` |
+| `Mode` | REG_SZ | `Disabled`, `AuditOnly`, `NotifyOnly`, `GracefulRestart`, `MandatoryRestart` or `ForceRestartAfterCountdown` |
 | `Stage` | REG_SZ | `None`, `Normal`, `Warning`, `Critical` or `FinalCountdown` |
 | `Compliance` | REG_SZ | `Compliant`, `WarningPeriod` or `Overdue` |
-| `UptimeHours` | REG_SZ | Cycle uptime in hours, two decimals, invariant culture (dot as separator) |
-| `LastValidBootUtc` | REG_SZ | Start of the cycle, ISO 8601 UTC (`o` format) |
-| `LastValidBootKind` | REG_SZ | How the boot was classified ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)) |
-| `DeadlineUtc` | REG_SZ | Deadline in ISO 8601 UTC, or an empty string when none applies |
-| `SnoozesUsed` | REG_DWORD | Snoozes used in this cycle |
-| `SnoozesRemaining` | REG_SZ | Number remaining, or `unlimited` |
-| `PendingUpdateRestart` | REG_DWORD | 1 when Windows reports a pending restart, otherwise 0 |
-| `PolicyValid` | REG_DWORD | 1 when the policy is valid, otherwise 0 |
-| `PolicyHash` | REG_SZ | Hash of the policy as read |
+| `UptimeHours` | REG_SZ | Hours since the last restart that counts, for example `42.35` |
+| `LastValidBootUtc` | REG_SZ | Time of that restart |
+| `LastValidBootKind` | REG_SZ | How that start was classified, for example `ColdBootAfterRestart` |
+| `DeadlineUtc` | REG_SZ | The deadline. The computer restarts at that moment only in the modes with automatic restarts |
+| `SnoozesUsed` | REG_DWORD | Postponements used |
+| `SnoozesRemaining` | REG_SZ | Postponements left, or `unlimited` |
+| `PendingUpdateRestart` | REG_DWORD | 1 when Windows waits for a restart |
+| `PolicyValid` | REG_DWORD | 1 when the policy is valid |
+| `PolicyHash` | REG_SZ | Fingerprint of the policy, to compare computers |
 | `CycleId` | REG_SZ | Identifier of the current cycle |
-| `LastEvaluationUtc` | REG_SZ | Time of the last evaluation, ISO 8601 UTC |
-| `Version` | REG_SZ | Product version reported by the service |
+| `LastEvaluationUtc` | REG_SZ | Time of the last evaluation |
+| `Version` | REG_SZ | Version of the running service |
 
-`UptimeHours` and `SnoozesRemaining` are strings; parse them in scripts.
+Times are UTC in ISO 8601 format, and numbers in texts use a dot, on every language of Windows.
 
-## Toast registration (per user)
+```powershell
+Get-ItemProperty 'HKLM:\SOFTWARE\Jornada365\RebootManager\Status' |
+    Select-Object State, Mode, Stage, Compliance, UptimeHours, DeadlineUtc, SnoozesRemaining, PolicyValid
+```
+
+The key shows the last evaluation. For the live answer of the service use `Get-Status.ps1` or `RebootManager.Diagnostics.exe status`.
+
+## Apps list
+
+`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Jornada365.RebootManager`
+
+The usual values: `DisplayName` (*Jornada 365 Reboot Manager*), `DisplayVersion`, `Publisher`, `DisplayIcon`, `InstallLocation`, `InstallDate`, `EstimatedSize`, `UninstallString`, `QuietUninstallString`, `URLInfoAbout`, `HelpLink`. Inventory tools, also the one of Intune, read them.
+
+## Notifications of a user
 
 `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager`
 
-| Value | Type | Written by | Content |
-|---|---|---|---|
-| `DisplayName` | REG_SZ | The user agent | Name shown as the toast sender (from `ApplicationDisplayName`) |
-| `IconUri` | REG_SZ | The user agent | Path of the image file used as the toast icon; removed when there is no valid image |
+| Value | Type | Content |
+|---|---|---|
+| `DisplayName` | REG_SZ | Name of the sender, from `ApplicationDisplayName` |
+| `IconUri` | REG_SZ | Path of the icon, if one is configured |
 
-The registration is per user and is not removed by `Uninstall.ps1` ([Upgrade and uninstall](Upgrade-and-Uninstall)).
+## What the product only reads
 
-## Other registry locations the product reads
-
-| Location | Purpose |
+| Location | Why |
 |---|---|
-| `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` | Pending restart detection ([Windows Update integration](Windows-Update-Integration)) |
-| `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` | Pending restart detection |
-| `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` value `PendingFileRenameOperations` | Pending restart heuristic only |
-| `HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone` | Meeting detection heuristic ([Exceptions and deferrals](Exceptions-and-Deferrals)) |
+| `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` | Pending restart of Windows Update ([Windows Update integration](Windows-Update-Integration)) |
+| `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` | Pending restart of Windows components |
+| `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager`, `PendingFileRenameOperations` | Hint that files wait for a restart. Only written to the service log |
+| `HKCU\…\CapabilityAccessManager\ConsentStore\microphone` | Microphone in use, a sign of a meeting ([Exceptions and deferrals](Exceptions-and-Deferrals)) |
+| `HKCU\…\Themes\Personalize` | Light or dark theme of the user |
 
-## Lab changes
+## After the removal
 
-For lab tests only, you can write the policy key directly. Production values must come from Intune or Group Policy.
-
-```powershell
-# Lab: read what the service sees
-Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager' -ErrorAction SilentlyContinue
-Get-ItemProperty 'HKLM:\SOFTWARE\Jornada365\RebootManager\Status'
-```
-
-Policy changes made this way are overwritten the next time Intune or Group Policy applies. The `.reg` examples are described in [Reference profiles](Reference-Profiles).
+`Uninstall.ps1` removes the product key with its subkeys, the entry in the apps list, the service and the notification entries of the users who are signed in. It never touches the policy: Intune and Group Policy own it ([Upgrade and uninstall](Upgrade-and-Uninstall)).

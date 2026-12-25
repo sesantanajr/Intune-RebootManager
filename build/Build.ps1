@@ -1,27 +1,24 @@
 #Requires -Version 5.1
+
 <#
 .SYNOPSIS
-    Builds, tests and publishes Jornada 365 Reboot Manager (self-contained, no runtime prerequisite on the endpoint).
+    Tests and compiles Jornada 365 Reboot Manager into out\bin.
 .DESCRIPTION
-    Runs the unit tests, then publishes the service, the user agent and the diagnostics tool self-contained into one folder per
-    runtime: out\<rid>\bin. Requires the .NET SDK from global.json on a Windows build machine.
-.PARAMETER Runtime
-    win-x64 and/or win-arm64.
+    Runs the unit tests and compiles service, agent and diagnostics tool for .NET Framework 4.7.2 or later, which is part of Windows.
+    One build serves x64 and ARM64. Requires the .NET SDK of global.json on Windows.
 .PARAMETER SkipTests
-    Skips dotnet test.
+    Does not run the unit tests.
 .PARAMETER Version
-    Overrides RmVersion from Directory.Build.props (x.y.z).
+    Overrides RmVersion of Directory.Build.props (x.y.z).
+.PARAMETER OutputRoot
+    Output folder instead of out.
 .EXAMPLE
     .\build\Build.ps1
-.EXAMPLE
-    .\build\Build.ps1 -Runtime win-x64,win-arm64
 .NOTES
-    Exit codes: 0 success, 1 failure.
+    Then run Build-IntunePackage.ps1. Exit codes: 0 success, 1 failure.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('win-x64', 'win-arm64')][string[]]$Runtime = @('win-x64'),
-    [ValidateSet('Release', 'Debug')][string]$Configuration = 'Release',
     [switch]$SkipTests,
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$OutputRoot
@@ -32,35 +29,38 @@ Set-StrictMode -Version Latest
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $OutputRoot) { $OutputRoot = Join-Path $repo 'out' }
 
-function Invoke-Dotnet {
-    param([string[]]$Arguments)
+function Invoke-Dotnet([string[]]$Arguments) {
     Write-Host ('dotnet {0}' -f ($Arguments -join ' '))
     & dotnet @Arguments
     if ($LASTEXITCODE -ne 0) { throw ('dotnet {0} failed with exit code {1}.' -f $Arguments[0], $LASTEXITCODE) }
 }
 
-$versionArg = @()
-if ($Version) { $versionArg = @(('-p:RmVersion={0}' -f $Version)) }
+# Shown on the page of a GitHub run, also to people who are not signed in.
+function Write-TestSummary([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return } # the tests did not even start
+    $run = ([xml](Get-Content -LiteralPath $Path -Raw -Encoding UTF8)).TestRun
+    foreach ($test in @($run.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' })) {
+        $message = $test.Output.ErrorInfo.Message -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+        Write-Host ('::error title={0}::{1}' -f ($test.testName -replace '[:,]', ' '), $message)
+    }
+    Write-Host ('::notice title=Unit tests::{0} passed, {1} failed' -f $run.ResultSummary.Counters.passed, $run.ResultSummary.Counters.failed)
+}
 
 try {
     if (-not $SkipTests) {
-        Invoke-Dotnet -Arguments @('test', (Join-Path $repo 'tests\RebootManager.Core.Tests\RebootManager.Core.Tests.csproj'), '-c', $Configuration, '--logger', 'trx;LogFileName=unit-tests.trx', '--results-directory', (Join-Path $OutputRoot 'test-results'))
+        $results = Join-Path $OutputRoot 'test-results'
+        try { Invoke-Dotnet @('test', (Join-Path $repo 'tests\RebootManager.Core.Tests'), '-c', 'Release', '--logger', 'trx;LogFileName=unit-tests.trx', '--results-directory', $results) }
+        finally { if ($env:GITHUB_ACTIONS -eq 'true') { Write-TestSummary (Join-Path $results 'unit-tests.trx') } }
     }
-    foreach ($rid in $Runtime) {
-        $bin = Join-Path $OutputRoot ('{0}\bin' -f $rid)
-        if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force }
-        # The agent (WPF) is published last: its runtime is a superset of the others and the shared files are identical.
-        foreach ($project in @('RebootManager.Service', 'RebootManager.Diagnostics', 'RebootManager.UI')) {
-            $csproj = Join-Path $repo ('src\{0}\{0}.csproj' -f $project)
-            Invoke-Dotnet -Arguments (@('publish', $csproj, '-c', $Configuration, '-r', $rid, '--self-contained', 'true', '-o', $bin,
-                '-p:PublishSingleFile=false', '-p:DebugType=none', '-p:GenerateDocumentationFile=false') + $versionArg)
-        }
-        foreach ($exe in @('RebootManager.Service.exe', 'RebootManager.UI.exe', 'RebootManager.Diagnostics.exe')) {
-            if (-not (Test-Path -LiteralPath (Join-Path $bin $exe))) { throw ('Publish output is missing {0}.' -f $exe) }
-        }
-        $size = (Get-ChildItem -LiteralPath $bin -Recurse -File | Measure-Object -Property Length -Sum).Sum
-        Write-Host ('Published {0}: {1} ({2:N1} MB)' -f $rid, $bin, ($size / 1MB))
+    $bin = Join-Path $OutputRoot 'bin'
+    if (Test-Path -LiteralPath $bin) { Remove-Item -LiteralPath $bin -Recurse -Force }
+    foreach ($project in 'RebootManager.Service', 'RebootManager.Diagnostics', 'RebootManager.UI') {
+        $arguments = @('publish', (Join-Path $repo "src\$project"), '-c', 'Release', '-o', $bin, '-p:DebugType=none', '-p:GenerateDocumentationFile=false')
+        if ($Version) { $arguments += "-p:RmVersion=$Version" }
+        Invoke-Dotnet $arguments
     }
+    $files = Get-ChildItem -LiteralPath $bin -Recurse -File
+    Write-Host ('{0}: {1} files, {2:N1} MB' -f $bin, @($files).Count, (($files | Measure-Object -Property Length -Sum).Sum / 1MB))
     exit 0
 }
 catch {

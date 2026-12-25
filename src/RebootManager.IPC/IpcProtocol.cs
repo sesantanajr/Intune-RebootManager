@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Pipes;
 
 namespace RebootManager.IPC;
 
@@ -20,8 +21,8 @@ public static class IpcProtocol
 
         var header = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
-        await stream.WriteAsync(header, ct).ConfigureAwait(false);
-        await stream.WriteAsync(payload, ct).ConfigureAwait(false);
+        await stream.WriteAsync(header, 0, header.Length, ct).ConfigureAwait(false);
+        await stream.WriteAsync(payload, 0, payload.Length, ct).ConfigureAwait(false);
         await stream.FlushAsync(ct).ConfigureAwait(false);
     }
 
@@ -48,12 +49,29 @@ public static class IpcProtocol
         return buffer;
     }
 
+    /// <summary>Runs pipe I/O that ends when <paramref name="ct"/> is cancelled. On .NET Framework a pending pipe operation ignores
+    /// its cancellation token, so cancellation closes the pipe: that is the only thing that ends it.</summary>
+    internal static async Task<T> CloseOnCancelAsync<T>(PipeStream pipe, Func<Task<T>> io, CancellationToken ct)
+    {
+        using (ct.Register(state => ((PipeStream)state).Dispose(), pipe))
+        {
+            try
+            {
+                return await io().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ct.IsCancellationRequested && ex is not OperationCanceledException)
+            {
+                throw new OperationCanceledException("The pipe operation timed out or was cancelled.", ex, ct);
+            }
+        }
+    }
+
     private static async Task<bool> ReadExactAsync(Stream stream, byte[] buffer, CancellationToken ct)
     {
         var read = 0;
         while (read < buffer.Length)
         {
-            var n = await stream.ReadAsync(buffer.AsMemory(read), ct).ConfigureAwait(false);
+            var n = await stream.ReadAsync(buffer, read, buffer.Length - read, ct).ConfigureAwait(false);
             if (n == 0)
             {
                 return read == 0 ? false : throw new EndOfStreamException("Connection closed in the middle of a message.");
@@ -111,9 +129,11 @@ public sealed record ClientIdentity(int ProcessId, int SessionId, string UserSid
 }
 
 /// <summary>Sliding one-minute window per client process.</summary>
-public sealed class RateLimiter(Func<int> limitPerMinute, Func<DateTime> clock)
+/// <param name="limitPerMinute">Read again for every request.</param>
+/// <param name="clock">A time that only goes forward.</param>
+public sealed class RateLimiter(Func<int> limitPerMinute, Func<TimeSpan> clock)
 {
-    private readonly Dictionary<int, Queue<DateTime>> _hits = [];
+    private readonly Dictionary<int, Queue<TimeSpan>> _hits = [];
     private readonly object _gate = new();
 
     public bool Allow(int processId)
@@ -128,7 +148,7 @@ public sealed class RateLimiter(Func<int> limitPerMinute, Func<DateTime> clock)
                     _hits.Clear();
                 }
 
-                _hits[processId] = q = new Queue<DateTime>();
+                _hits[processId] = q = new Queue<TimeSpan>();
             }
 
             while (q.Count > 0 && now - q.Peek() > TimeSpan.FromMinutes(1))

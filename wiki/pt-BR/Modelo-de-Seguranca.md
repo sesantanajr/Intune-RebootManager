@@ -1,88 +1,88 @@
 # Modelo de segurança
 
-English: [Security Model](Security-Model)
+English: [Security model](Security-Model)
 
-O Reboot Manager executa um serviço como **LocalSystem** capaz de reiniciar o computador. O objetivo do projeto é que **ninguém além do dono da política (administrador do Intune ou do Group Policy) consiga fazer o produto reiniciar um dispositivo**, e que nenhum usuário consiga usá-lo para executar código ou ler dados que já não poderia ler. Esta página resume os ativos, as fronteiras de confiança, as ameaças consideradas e o que o produto nunca faz. Ela acompanha o arquivo [`SECURITY.md`](https://github.com/sesantanajr/Intune-RebootManager/blob/main/SECURITY.md) do repositório; em caso de divergência, vale o repositório. **O produto não é inviolável para administradores locais.**
+O produto contém um serviço que roda como LocalSystem e pode reiniciar o computador. Disso seguem duas regras:
 
-## Garantias principais
+* **Só o dono da política decide sobre reinicializações automáticas**: o administrador do Intune ou da Política de Grupo.
+* **Ninguém ganha mais direitos por meio do serviço**: ele não serve para executar um programa, ler um arquivo ou mudar uma configuração.
 
-| Garantia | Como é obtida |
-|---|---|
-| O padrão só audita | Sem política, `AuditMode = 1`, `ManagementMode = 1` e `MandatoryRestart = 0`: nada reinicia. |
-| Três chaves para reiniciar | Reinicialização automática exige `ManagementMode = 2`, `MandatoryRestart = 1` e `AuditMode = 0`. Veja [Modos de reinicialização](Modos-de-Reinicializacao). |
-| Política inválida nunca reinicia | Valores são tipados, validados e limitados por faixa; com política inválida, a reinicialização automática fica desligada. |
-| Releitura antes de reiniciar | O serviço lê a política de novo logo antes de uma reinicialização automática e cancela o pedido se ela não permitir mais. |
-| Sem loop de reinicialização | Seis reinicializações automáticas em 24 horas, ou duas seguidas em menos de 60 minutos após o boot, bloqueiam novas por 24 horas. |
-| Não cancela outras ferramentas | Nunca cancela reinicializações do Windows Update, do Intune ou do Configuration Manager; `AbortSystemShutdown` não é chamado. |
-| Nunca desativa o Fast Startup | O produto nunca altera Fast Startup, hibernação ou o Windows Update. |
-| Correções do Intune nunca reiniciam | Os scripts de Remediations só detectam, restauram o serviço ou pedem uma reavaliação. |
+Para relatar uma vulnerabilidade, use o [formulário privado](https://github.com/sesantanajr/Intune-RebootManager/blob/main/SECURITY.md#segurança-pt-br).
 
-## Ativos
+## Quem pode o quê
 
-* A capacidade de reiniciar o dispositivo (disponibilidade e possível perda de dados).
-* O estado do ciclo e os logs (integridade do relatório de conformidade).
-* Os privilégios LocalSystem do serviço.
-
-## Fronteiras de confiança
-
-| Fronteira | Controle |
-|---|---|
-| Fonte da política (`HKLM\SOFTWARE\Policies`) | Gravável apenas por administradores e SYSTEM. Os valores são tipados, limitados por faixa e validados. |
-| Pipe nomeado (sessão do usuário para o serviço) | ACL (SYSTEM controle total; Administradores e Usuários autenticados leitura e gravação, sem criar instâncias; **rede negada**), `FirstPipeInstance`, mensagens de 64 KB, tempos limite de 10 s, conjunto fechado de comandos, validação no servidor, identidade do chamador obtida do handle do pipe, limite de taxa por processo e 64 conexões simultâneas. Veja [Arquitetura](Arquitetura). |
-| Serviço para a sessão do usuário | O agente é iniciado com o **token do próprio usuário** (`WTSQueryUserToken` e `CreateProcessAsUser`), **nunca elevado**; o serviço nunca exibe interface. |
-| Imagens de identidade visual | Local, UNC ou https; hosts permitidos; sem credenciais na URL; sem redirecionamento para fora da lista; limite de 2 MB e 4096 px; validação de cabeçalho PNG, JPEG ou ICO; SHA-256 opcional; cópia validada em um cache protegido; download remoto **desligado por padrão**. Veja [Identidade visual](Identidade-Visual). |
-| Pasta de dados | `C:\ProgramData\Jornada365\RebootManager`: herança removida; SYSTEM e Administradores com controle total; Usuários só leem `Assets` e `Cache`. Estado, logs e diagnósticos desta pasta não são legíveis por usuários comuns. |
-| Binários | `C:\Program Files\Jornada365\RebootManager` (gravação só por administrador). A instalação confere o SHA-256 de cada arquivo do pacote contra o `manifest.json` e recusa um pacote adulterado (código 1603). |
-
-## Ameaças consideradas
-
-| Ameaça | Exemplo | Mitigação |
+| Quem | Pode | Não pode |
 |---|---|---|
-| Falsificação | Um processo imita o pipe do serviço | `FirstPipeInstance`; o cliente recusa um servidor fora da sessão 0. |
-| Falsificação | Um usuário declara outra identidade em uma mensagem | A identidade vem só do handle do pipe. |
-| Adulteração | Um usuário edita o estado para zerar o ciclo | A pasta de estado não é gravável por usuários; há soma de verificação; um estado corrompido inicia um novo ciclo com carência, nunca o encurta. |
-| Adulteração | Um usuário troca uma imagem por um arquivo malicioso | Só a cópia validada pelo serviço é usada; usuários não gravam no cache. |
-| Adulteração | Travessia de caminho ou pontos de reanálise | Caminhos validados (sem `..`, fluxos alternativos ou caminhos de dispositivo); pontos de reanálise recusados em estado e cache. |
-| Repúdio | "Nunca recebi um aviso" | Cada notificação exibida, que falhou, foi fechada ou ignorada é registrada com usuário e canal. Veja [IDs de evento](IDs-de-Evento). |
-| Divulgação de informação | Logs ou diagnósticos com dados pessoais | Logs evitam conteúdo; o ZIP de diagnóstico é anonimizado por padrão; nenhum conteúdo de reunião, título de janela, áudio ou vídeo é lido; sem telemetria. Veja [Privacidade](Privacidade). |
-| Negação de serviço | Inundar o pipe | Limite de taxa por processo, 64 conexões simultâneas, limites de tamanho e de tempo. |
-| Negação de serviço | Loop de reinicialização | Limites de 24 horas e de reinicializações precoces; limite de tentativas e intervalo. |
-| Negação de serviço | Reinicialização inesperada após uma política ruim | Política inválida desliga a reinicialização automática; trava de três chaves; política relida antes de reiniciar. |
-| Elevação de privilégio | Usar o serviço para executar código | Nenhum comando aceita caminho, linha de comando ou script; o serviço nunca baixa nem executa código. |
-| Elevação de privilégio | DLL planting na pasta de instalação | Pasta em `Program Files` (gravação só por administrador); publicação autossuficiente. |
+| Dono da política | Decidir sobre lembretes, prazos e reinicializações automáticas | – |
+| Pessoa conectada | Ver lembretes, reiniciar o computador agora, adiar e agendar até onde a política permite | Mudar a política, o prazo ou o número de adiamentos; gravar nas pastas do produto; ler o ciclo, os logs e as exportações |
+| Alguém na rede | Nada. O produto não abre porta, e o seu pipe recusa quem vem da rede | – |
+| Administrador local | Tudo neste computador, inclusive parar ou remover o produto | Veja os [limites](#limites) |
 
-## Fora do escopo
+## Seguro por padrão
 
-* **Administradores locais**: podem parar ou remover o serviço, alterar o registro e os arquivos. O produto não se esconde nem se protege deles e não afirma ser inviolável. Ele informa a situação por Correções e Conformidade personalizada ([Intune: Correções](Intune-Correcoes), [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada)).
-* Acesso físico, ataques ao kernel e um tenant do Intune ou GPO comprometido: quem controla a política controla o produto.
+* Sem política, o produto só observa.
+* Reinicializações automáticas precisam de três configurações ao mesmo tempo: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`.
+* Uma política inválida nunca reinicia um computador. Os lembretes continuam com a última válida até a correção.
+* O serviço lê a política antes de cada decisão. Uma reinicialização automática que a política não permite mais não acontece, nem no
+  último segundo da contagem.
+* Depois de seis reinicializações automáticas em 24 horas, ou de duas seguidas logo após uma partida do Windows quando a próxima viria
+  tão cedo quanto elas, o produto espera 24 horas.
+
+## Fronteiras
+
+| Fronteira | Proteção |
+|---|---|
+| Política, `HKLM\SOFTWARE\Policies` | Só administradores e SYSTEM gravam ali. Cada valor é conferido quanto a tipo e faixa |
+| Pipe entre o serviço e os lembretes | Só chamadas locais. A identidade vem do Windows, não da mensagem. Uma lista fixa de comandos, sem caminhos, linhas de comando ou scripts. 64 KB por mensagem, 10 segundos, 16 conexões por sessão, um limite de pedidos por programa. Um segundo programa não consegue tomar o nome do pipe, e os clientes recusam um servidor que não seja um serviço |
+| Programa de lembretes | Iniciado pelo serviço com os direitos da pessoa conectada, nunca elevado. O serviço em si não mostra nada na tela |
+| Dados, `C:\ProgramData\Jornada365\RebootManager` | Só SYSTEM e administradores; os usuários leem `Assets` e `Cache`. A pasta, e a pasta `Jornada365` acima dela, só são usadas se pertencerem ao SYSTEM ou aos administradores e não forem links, então ninguém consegue prepará-las antes da instalação. A instalação remove links e permissões estranhas que estiverem dentro |
+| Programas, `C:\Program Files\Jornada365\RebootManager` | Só administradores gravam ali. O instalador compara cada arquivo com o SHA-256 do `manifest.json`, recusa arquivos desconhecidos e registra o caminho do serviço entre aspas |
+| As suas imagens | Copiadas pelo serviço depois de uma verificação: PNG, JPEG ou ICO, 2 MB, 4096 pixels, sem links. Imagens da web vêm desligadas; com elas, só `https`, só hosts da sua lista, também depois de um redirecionamento, e um SHA-256 se você quiser |
+
+## Ameaças
+
+| Ameaça | Resposta |
+|---|---|
+| Um programa se passa pelo serviço, ou uma pessoa se passa por outra | Veja o pipe acima |
+| Uma pessoa muda o ciclo para escapar da reinicialização | Ela não consegue gravar ali. O arquivo tem soma de verificação e uma cópia; se ambos estiverem danificados, começa um novo ciclo com carência, nunca com uma reinicialização imediata |
+| "Nunca recebi um aviso" | Cada lembrete mostrado, com falha, fechado ou ignorado é registrado, com o nome da pessoa e o canal, assim como cada reinicialização agendada e cancelada |
+| Logs ou exportações revelam dados pessoais | Nenhum conteúdo é registrado. Uma exportação troca nomes e endereços ([Privacidade](Privacidade)) |
+| Um programa inunda o pipe | Os limites acima. O prazo e a reinicialização não dependem do pipe |
+| O serviço deixa de funcionar e ninguém percebe | Erros repetidos viram eventos no log Aplicativo e encerram o processo, para que o Windows o inicie de novo. A correção de saúde pergunta ao próprio serviço |
+| Uma biblioteca ou programa errado é carregado com os direitos do serviço | Só administradores gravam na pasta, toda biblioteca que não faz parte do Windows está no pacote e na lista dele, o caminho está entre aspas |
 
 ## O que o produto nunca faz
 
-* Não cria exclusões no Microsoft Defender, não altera antivírus, UAC nem a política de execução global.
-* Não contorna AppLocker ou WDAC, não se oculta e não cria persistência fora do serviço, das pastas e do atalho documentados.
-* Não baixa nem executa código, não guarda credenciais e não envia telemetria externa.
-* Não desativa o Fast Startup nem o Windows Update e não cancela reinicializações do Windows Update, do Intune ou do Configuration Manager.
+* Não cria exclusões no Microsoft Defender e não altera o UAC nem a política de execução.
+* Não baixa código, não executa código de outro lugar, não guarda credenciais e não envia telemetria.
+* Não se esconde e não deixa nada fora do seu serviço, das suas pastas, das suas chaves de registro e de um atalho.
+* Não desliga a Inicialização Rápida nem o Windows Update e nunca cancela uma reinicialização do Windows Update, do Intune ou do
+  Configuration Manager.
 
-## Recomendações para quem implanta
+## Limites
 
-* Restrinja quem pode editar os perfis de configuração do Intune e os GPOs do Reboot Manager: são o único caminho para habilitar a reinicialização automática.
-* Comece em auditoria e valide as políticas antes de atribuir (`validate-policy`). Veja [Estratégia de implantação](Estrategia-de-Implantacao).
-* Use imagens locais de identidade visual; habilite recursos remotos só quando necessário, com lista de hosts e SHA-256.
-* Os executáveis (`.exe`) e os scripts publicados **não têm assinatura de código**. Com WDAC ou AppLocker, libere-os por hash ou pelo caminho de instalação `C:\Program Files\Jornada365\RebootManager\` (gravável só por administradores), ou assine-os com o certificado da sua organização antes de empacotar. Confira os downloads com o `SHA256SUMS.txt`.
-* Assine os scripts com o certificado da sua organização se sua política exigir; o repositório não contém certificados nem chaves, e a assinatura é feita fora dele.
-* Monitore com as Correções de saúde para detectar serviço parado ou removido.
-* Mantenha o produto atualizado: apenas a versão mais recente recebe correções de segurança (veja abaixo).
+* **Administradores locais podem desligá-lo.** Eles podem parar ou remover o serviço e mudar seus valores. O produto não finge impedir
+  isso. A correção de saúde e a conformidade personalizada mostram.
+* Quem controla o seu tenant do Intune ou a sua Política de Grupo controla as reinicializações.
+* **Quem pode executar um programa também pode manter o arquivo dele aberto**, e então o Windows não deixa ninguém substituí-lo. Quem faz
+  isso de propósito pode atrasar uma atualização e, no momento em que os arquivos são trocados, manter o produto parado até o programa
+  dele terminar. O log diz qual é o arquivo. A próxima tentativa do Intune, ou a correção de saúde, coloca tudo em ordem.
+* Acesso físico e ataques ao kernel do Windows não estão cobertos.
 
-## Higiene do repositório
+## Arquivos de uma versão
 
-Não há certificados, chaves privadas, tokens ou segredos no repositório. O `IntuneWinAppUtil.exe` não é redistribuído. O CI verifica que nenhum arquivo `.intunewin`, `.pfx`, `.p12`, `.key` ou `.snk` foi enviado.
+* Um workflow do GitHub Actions os compila, testa e publica a partir de uma tag deste repositório. Cada arquivo tem um atestado que o liga ao
+  workflow e ao commit: `gh attestation verify <arquivo> --repo sesantanajr/Intune-RebootManager`.
+* O `SHA256SUMS.txt` traz as somas de verificação.
+* Os programas e scripts **não têm assinatura de código**. Onde uma assinatura for exigida, gere o pacote com o seu próprio certificado
+  ([como fazer](Compilando-o-Codigo#a-sua-assinatura)). Com o App Control ou o AppLocker você também pode liberá-los por hash.
+* O repositório não contém certificados, chaves nem tokens, e o `IntuneWinAppUtil.exe` não é repassado. O CI procura arquivos esquecidos.
 
-## Relatar uma vulnerabilidade
+## Lista para administradores
 
-Relate em particular pelo [GitHub Security Advisories](https://github.com/sesantanajr/Intune-RebootManager/security/advisories/new). **Não abra uma issue pública** para problemas de segurança. Informe a versão, o build do Windows, os passos para reproduzir e o impacto. O projeto promete confirmação em até 7 dias. Versões suportadas: a última versão publicada.
-
-## Veja também
-
-* [Arquitetura](Arquitetura)
-* [Privacidade](Privacidade)
-* [Limitações conhecidas](Limitacoes-Conhecidas)
+1. Instale pelo Intune ou por outra ferramenta que rode como SYSTEM, nunca de uma pasta em que os usuários possam gravar.
+2. Limite quem pode editar o perfil ou o GPO do Reboot Manager. É ali que as reinicializações são permitidas.
+3. Confira uma política antes de atribuí-la: `RebootManager.Diagnostics.exe validate-policy --file <arquivo>`.
+4. Atribua a correção de saúde ([Intune: Correções](Intune-Correcoes)).
+5. Deixe `AllowRemoteBranding` desligado. Se precisar dele, liste os hosts e fixe as imagens pelo SHA-256.
+6. Use a versão mais recente. Só ela recebe correções de segurança.

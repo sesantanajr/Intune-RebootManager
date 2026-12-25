@@ -16,7 +16,7 @@ A estratégia é escolhida em *Configurar a Estratégia de Adiamento* (`SnoozeSt
 | 3 | `NoSnooze` | Mostra só notificações e a contagem final; nenhum adiamento é oferecido. |
 | 4 | `AuditOnly` | Força o modo de auditoria (nada é exibido, nada é reiniciado). |
 
-`EnableSnooze` (`SnoozeEnabled`, padrão habilitado) desliga todos os adiamentos: o usuário só pode reiniciar agora ou agendar (quando permitido).
+`SnoozeEnabled = 0` (o padrão é 1) desliga todos os adiamentos, como `NoSnooze`: o usuário só pode reiniciar agora ou agendar (quando permitido).
 
 ## Padrão
 
@@ -35,23 +35,24 @@ A sequência é uma lista de 1 a 20 números inteiros, em minutos, entre 1 e 100
 ## Regras que protegem o prazo
 
 1. **Nunca passa do prazo.** Um adiamento termina, no máximo, no início da contagem final (*prazo menos contagem*). O último adiamento é **encurtado** quando necessário.
-2. **Duração mínima.** Se um adiamento encurtado ficaria menor que `MinimumSnoozeMinutes`, nenhum adiamento é oferecido e a fase final começa.
-3. **Esgotamento.** Quando o número de adiamentos acaba e o último termina, a contagem final começa, mesmo antes do prazo.
+2. **Duração mínima.** Se um adiamento encurtado ficaria menor que `MinimumSnoozeMinutes`, nenhum adiamento é oferecido; os lembretes continuam até a contagem final começar.
+3. **Esgotamento.** Quando o número de adiamentos acaba e o último termina, a contagem final começa, mesmo antes do prazo absoluto. Por isso, nos modos de reinicialização automática, o prazo do lembrete muda com o último adiamento: passa a ser o fim dele mais a contagem final. A janela e a notificação avisam antes do clique: "Este é o último adiamento. Quando ele terminar, o computador será reiniciado após uma contagem regressiva." Os pisos continuam valendo ([Prazos e contagem final](Prazos-e-Contagem-Final#pisos-de-proteção)): o aviso mínimo ou o tempo após um logon podem levar a reinicialização para mais tarde, e os lembretes preenchem esse intervalo.
 4. **Por dispositivo.** Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem à reinicialização do serviço, à atualização e à reinstalação (o estado é preservado). Um novo boot válido abre um ciclo novo e zera a contagem.
 5. **Sem adiamento na contagem final.** Durante a contagem final o pedido é recusado (`CountdownActive`).
-6. **Dispositivo vencido.** Com `OverdueBehavior = 1` (FinalCountdownAfterGrace), um dispositivo que já nasce vencido não recebe adiamentos: espera a carência pós-logon ou pós-retorno e vai direto à contagem final. Veja [Prazos e contagem final](Prazos-e-Contagem-Final).
+6. **Dispositivo vencido.** Com `OverdueBehavior = 1` (FinalCountdownAfterGrace), um dispositivo que já está vencido no primeiro lembrete não recebe adiamentos: a reinicialização vem depois da carência pós-logon ou da contagem final, o que for maior, contada do primeiro lembrete; a contagem é a última parte desse tempo. Veja [Prazos e contagem final](Prazos-e-Contagem-Final).
 7. **Um por vez.** Enquanto um adiamento está em curso, outro não é aceito (`AlreadySnoozed`).
+8. **Reinicialização agendada.** Enquanto o usuário tem uma reinicialização agendada, não há o que adiar: nenhum adiamento é oferecido, e um que esteja em curso espera. Ele continua se o usuário cancelar o agendamento.
 
 ## Adiamento escolhido pelo usuário
 
-Com `AllowUserSelectedSnooze = 1`, o botão de adiamento oferece uma lista de durações menores que a nominal. As opções vêm de 15 min, 30 min, 1 h, 2 h, 4 h, 8 h e 24 h, limitadas ao máximo disponível naquele momento e à duração mínima. Cada escolha **consome um adiamento**, mesmo sendo menor.
+Com `AllowUserSelectedSnooze = 1`, o botão de adiamento oferece uma lista de durações até a máxima disponível. As opções vêm de 15 min, 30 min, 1 h, 2 h, 4 h, 8 h e 24 h, limitadas ao máximo disponível naquele momento e à duração mínima. Cada escolha **consome um adiamento**, mesmo sendo menor.
 
 ## Notificação ignorada e janela fechada
 
 | Situação | Comportamento |
 |---|---|
 | A janela fica aberta sem interação por `IgnoredNotificationTimeoutMinutes` | `RemindAgain`: mostra de novo após o intervalo de repetição, sem consumir adiamento. `ConsumeSnooze`: conta como um adiamento. |
-| O usuário fecha a janela | Nunca concede nem consome adiamento; o lembrete volta após `NotificationRepeatMinutes`. |
+| O usuário fecha a janela | Nunca concede nem consome adiamento; o lembrete volta após `NotificationRepeatMinutes`, ou no fim de um adiamento que outra pessoa pediu. |
 | Contagem final | O tempo limite de notificação ignorada não se aplica. |
 
 ## Exemplos da sequência progressiva
@@ -86,4 +87,4 @@ O botão de adiamento exibe "Lembrar mais tarde" quando não há duração defin
 
 * [Referência de políticas](Referencia-de-Politicas)
 * [Notificações](Notificacoes)
-* [IDs de evento](IDs-de-Evento) (1300 a 1303)
+* [IDs de evento](IDs-de-Evento) (1300 a 1304)

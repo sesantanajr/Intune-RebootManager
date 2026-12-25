@@ -2,74 +2,98 @@
 
 Português (Brasil): [Intune: importação de ADMX](Intune-Importacao-ADMX)
 
-Intune can import custom ADMX and ADML files and deliver their policies to devices as registry values. This page explains how to import the Reboot Manager templates, the limits of the Intune feature that affect this product, and how to re-upload after a change. The import is a preview feature in Microsoft Intune. The 1.0.0 files were imported into a real tenant on 2026-12-12 (status *Available*); the portal steps with screenshots are in the [Deployment guide with screenshots](Intune-Deployment-Step-by-Step).
+Intune can import ADMX and ADML files and deliver their policies to devices as registry values. This page explains how to import the Reboot Manager templates, how to move from the templates of version 1.0, and which limits of Intune matter here. The import is a **preview** feature of Microsoft Intune. It delivers settings only: the product itself is a separate app ([Intune Win32 app](Intune-Win32-App)).
 
-## Files to upload
+## Files
+
+They are in the `ADMX` folder of [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip) and in [`policies`](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) of the repository.
 
 | File | Size | Notes |
 |---|---|---|
-| `policies/Intune-RebootManager.admx` | about 59 KB | Namespace `Jornada365.Policies.RebootManager`, prefix `j365rm`, 101 machine policies |
-| `policies/en-US/Intune-RebootManager.adml` | about 115 KB | The only language file Intune accepts |
+| `Intune-RebootManager.admx` | 60 KB | 102 computer policies, namespace `Jornada365.Policies.RebootManager.V2`, prefix `j365rm2` |
+| `en-US\Intune-RebootManager.adml` | 119 KB | The only language file that Intune accepts |
+| `pt-BR\Intune-RebootManager.adml` | 126 KB | For Group Policy only ([Group Policy deployment](Group-Policy-Deployment)) |
 
-The ADML for Portuguese (Brazil), `policies/pt-BR/Intune-RebootManager.adml`, cannot be imported in Intune. It works with Group Policy ([Group Policy deployment](Group-Policy-Deployment)). In Intune the settings appear in English; the user interface of the product is still localized by the `Language` policy or by the user's display language.
+In Intune the settings appear in English. The language of the reminders does not depend on this: it follows the `Language` policy or the display language of the user.
 
-Files are in the [repository](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) and in the `ADMX` folder of `Intune-RebootManager-<version>-Intune-files.zip` attached to the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`ADMX\Intune-RebootManager.admx`, `ADMX\en-US\` and `ADMX\pt-BR\`).
+## Import
 
-## Steps
+With pictures: steps 1 and 2 of the [deployment guide](Intune-Deployment-Step-by-Step).
 
-Step by step with screenshots: steps 1 and 2 of the [Deployment guide](Intune-Deployment-Step-by-Step).
+1. In the Intune admin center, open **Devices > Configuration > Import ADMX > Import**.
+2. Upload `Intune-RebootManager.admx` and, as the ADML for the default language, `en-US\Intune-RebootManager.adml`.
+3. Refresh until the status is **Available**.
+4. Create a profile: **Policies > Create > New policy**, platform *Windows 10 and later*, profile type *Templates*, template *Imported Administrative templates*.
+5. The settings are in *Computer Configuration > Jornada 365 > Intune Reboot Manager 2*, in 13 categories. Configure only what you need: everything else keeps the default, and the defaults only observe.
+6. Assign the profile to a group of **devices**, first to a pilot group ([Rollout strategy](Rollout-Strategy)).
 
 ![Imported ADMX with status Available](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/03-admx-imported-available.png)
 
-1. In the Intune admin center, go to **Devices > Configuration > Import ADMX**.
-2. Upload `Intune-RebootManager.admx`, then its `Intune-RebootManager.adml` (en-US).
-3. Wait until the import status shows success.
-4. Create a configuration profile from the imported template. The ADMX groups the policies under the parent categories **Jornada 365 > Intune Reboot Manager**, in 13 categories.
-5. Configure the settings you need, assign the profile to a device group and monitor it ([Rollout strategy](Rollout-Strategy)).
+*The picture was taken with the files of version 1.0.0. The files of version 2.0.0 pass the same static checks, but they were not imported in a tenant yet: import them in a test tenant or pilot group first.*
 
-Menu names change over time; the Microsoft article [Import custom ADMX and ADML administrative templates](https://learn.microsoft.com/en-us/intune/device-configuration/settings-catalog/import-custom-admx-templates) is the authority.
+## Not configured, enabled, disabled
 
-## Limits that matter for this product
-
-These come from the Microsoft documentation and are summarized in [REFERENCES.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/REFERENCES.md). Check the Microsoft page for the current values.
-
-| Limit | Effect |
+| State | Effect |
 |---|---|
-| At most 20 files, 1 MB each | The ADMX and ADML are well below 1 MB. |
-| One ADML per ADMX | Upload only the en-US ADML. |
-| en-US ADML only | No Portuguese strings in Intune. |
-| No `comboBox` element | The templates do not use it (a repository test enforces this). |
-| Preview feature | Behavior and menus can change. |
-| Registry path | Policies must live under `SOFTWARE\Policies\<vendor>` (here `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`). Microsoft blocks `System`, `Software\Microsoft` and `Software\Policies\Microsoft`. |
+| Not configured | Nothing is written. The default of the product applies |
+| Enabled | The value you choose is written |
+| Disabled | For an on/off setting, **0 is written**. *Enable Audit Mode* = Disabled writes `AuditMode` = 0 and turns the audit mode **off** |
 
-## Re-uploading after a change
+## Which values first
 
-Re-uploading the same namespace fails while the template is in use by a profile. Options:
+| Phase | Values |
+|---|---|
+| Observe (default) | None |
+| Remind | `AuditMode` = 0, `ManagementMode` = 1 |
+| Restart automatically | `AuditMode` = 0, `ManagementMode` = 2 and `MandatoryRestart` = 1, all three |
 
-1. Remove the assignment, delete the profile, delete the imported file, then import again.
-2. Or use a new namespace version instead of re-uploading the old one (the limitations list names both options). This means editing the ADMX locally, so keep a record of the change.
+Complete sets of values: [Reference profiles](Reference-Profiles). The JSON and REG files in `examples` document them; they are not import files for Intune.
 
-Plan template changes for a quiet period and test them on a pilot tenant or group first.
+## From version 1.0
 
-## Validate before and after
+**You do not have to do anything.** Version 2.0 of the app reads every value of version 1.0, so imported templates and profiles of version 1.0 keep working. You need the new templates only for the new setting (*Reopen Applications After Restart*) or for the corrected help texts.
 
-* The repository validates the XML (size, namespace, categories, string references in both languages, ranges and the absence of `comboBox`) with `python3 -m unittest discover -s tests/ADMX -v`. This is **not** an Intune import confirmation ([Testing and simulation](Testing-and-Simulation)).
-* On a pilot device, run `RebootManager.Diagnostics.exe effective-policy` and `validate-policy` to confirm that values arrived and are valid ([Diagnostics CLI](Diagnostics-CLI)).
-* Check `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` ([Registry reference](Registry-Reference)) and the policy log `J365-RebootManager-Policy.log` ([Logs](Logs)).
+The new templates have their own namespace and their own category (*Intune Reboot Manager 2*), so both versions can be in Intune at the same time:
 
-## What an assigned policy changes
+1. Import the new files. Do not delete the old ones yet.
+2. Create a new profile from *Intune Reboot Manager 2* with the same values as the old one.
+3. Assign the new profile and remove the assignment of the old one.
+4. Check a few devices ([below](#check-a-device)). Then delete the old profile, and after it the old ADMX.
 
-* Settings you leave **Not configured** are absent from the registry, and the built-in default applies.
-* Enabling a setting writes the registry values documented in [Policy reference](Policy-Reference). Disabling a setting is not the same as Not configured: for an on/off setting it writes 0 (for example *Enable Audit Mode* = Disabled writes `AuditMode` = 0 and turns audit mode off). Not configured writes nothing, so the product default applies.
-* The service re-reads the policy within seconds; no restart or reinstall is needed.
-* If a value is invalid (wrong type or out of range), the whole policy is invalid and no automatic restart happens ([Troubleshooting](Troubleshooting)).
+Both templates write the same registry values. While both profiles are assigned with different values, the result is a conflict in Intune; keep the values equal or the overlap short. If the values are missing for a moment, the product returns to its defaults and only observes.
 
-## Which profile to start with
+## Limits of Intune
 
-Use the [reference profiles](Reference-Profiles) as a guide. The JSON files in `examples/Policies` document the values; they are not Intune import files.
+From the Microsoft article [Import custom ADMX and ADML administrative templates](https://learn.microsoft.com/intune/device-configuration/settings-catalog/import-custom-admx-templates), which is the authority for current values:
 
-A first assignment normally configures nothing, which keeps the default audit mode, or the Audit profile explicitly. Add `ManagementMode`, `MandatoryRestart` and `AuditMode` last ([Restart modes](Restart-Modes)).
+| Limit | Effect here |
+|---|---|
+| At most 20 ADMX files, 1 MB each | The files are far below |
+| One ADML for each ADMX, en-US only | The Portuguese texts are for Group Policy |
+| No `comboBox` | The templates do not use it; a test makes sure |
+| The same namespace cannot be imported twice | A new version needs a new namespace, or the old profiles and ADMX have to be deleted first. From version 2.0 on, the namespace contains the version of the templates |
+| Some registry paths are blocked | `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` is not one of them |
+| Permissions | The *Policy and Profile Manager* role, or a role with the same rights |
 
-## Known limitations
+## Check a device
 
-See [Known limitations](Known-Limitations) items on the ADMX import (en-US only, preview, re-upload).
+After the device has synchronized, in PowerShell:
+
+```powershell
+Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
+& "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" validate-policy
+& "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" effective-policy
+```
+
+The service uses a changed policy as soon as it has stayed the same for ten seconds, without a restart of the service or of the computer (event 1102). An invalid value makes the whole policy invalid: the reminders go on with the last valid policy, and nothing restarts automatically (event 1101).
+
+## Problems
+
+| Symptom | Likely cause |
+|---|---|
+| The import refuses the ADML | It is the pt-BR file. Use `en-US` |
+| The import fails: namespace in use | The same version was imported before. Delete the profiles that use it and then the ADMX, or keep it |
+| The policy does not reach the device | The profile is not assigned, is assigned to users instead of devices, or the device has not synchronized |
+| `Result: INVALID` | The tool names the value and the reason. See [Troubleshooting](Troubleshooting) |
+
+See also: [Policy reference](Policy-Reference), [Registry reference](Registry-Reference), [Known limitations](Known-Limitations).

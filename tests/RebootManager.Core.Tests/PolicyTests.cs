@@ -1,6 +1,5 @@
 using RebootManager.Core.Engine;
 using RebootManager.Core.Policy;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 
@@ -45,7 +44,7 @@ public class PolicyTests
         var round = PolicyLoader.Load(TestMachine.Raw(PolicySettings.Default));
         Assert.True(round.IsValid, string.Join("; ", round.Issues));
         Assert.Equal(PolicyLoader.ComputeHash(PolicySettings.Default), round.Hash);
-        Assert.Equal(101, PolicyCatalog.PolicyCount);
+        Assert.Equal(102, PolicyCatalog.PolicyCount);
     }
 
     [Fact]
@@ -152,6 +151,39 @@ public class PolicyTests
         {
             Assert.Contains(w, i => i.ValueName == v);
         }
+    }
+
+    [Theory]
+    [InlineData("ToastWithDialogFallback", true, true, "OnFailureOrDisabled", false)]
+    [InlineData("ToastWithDialogFallback", false, true, "OnFailureOrDisabled", false)]
+    [InlineData("ToastWithDialogFallback", false, true, "OnFailure", true)] // the toast is off, which is not a failure
+    [InlineData("ToastWithDialogFallback", false, false, "OnFailureOrDisabled", true)]
+    [InlineData("ToastWithDialogFallback", true, false, "None", false)]
+    [InlineData("ToastOnly", false, true, "None", true)]
+    [InlineData("ToastAndDialog", false, true, "None", false)]
+    [InlineData("ToastAndDialog", false, false, "None", true)]
+    [InlineData("DialogOnly", true, false, "OnFailureOrDisabled", true)]
+    [InlineData("DialogOnly", false, true, "None", false)]
+    public void Policy_that_leaves_no_way_to_show_a_reminder_is_reported(string mode, bool toast, bool dialog, string fallback, bool reported)
+    {
+        var p = PolicySettings.Default with
+        {
+            NotificationMode = (NotificationMode)Enum.Parse(typeof(NotificationMode), mode),
+            ToastEnabled = toast,
+            DialogEnabled = dialog,
+            ToastFallback = (ToastFallback)Enum.Parse(typeof(ToastFallback), fallback),
+        };
+        Assert.Equal(reported, PolicyValidator.Validate(p).Any(i => i.ValueName == "NotificationMode" && i.Severity == PolicyIssueSeverity.Warning));
+    }
+
+    [Fact]
+    public void Maintenance_window_that_the_deadline_overrides_is_reported()
+    {
+        static bool Reported(PolicySettings p) => PolicyValidator.Validate(p).Any(i => i.ValueName == "DeadlinePrecedence" && i.Severity == PolicyIssueSeverity.Warning);
+        Assert.False(Reported(PolicySettings.Default));
+        Assert.True(Reported(PolicySettings.Default with { MaintenanceWindowEnabled = true }));
+        Assert.True(Reported(PolicySettings.Default with { ActiveHoursConfigured = true }));
+        Assert.False(Reported(PolicySettings.Default with { MaintenanceWindowEnabled = true, DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst }));
     }
 
     [Fact]

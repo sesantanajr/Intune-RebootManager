@@ -15,28 +15,33 @@ namespace RebootManager.Diagnostics;
 /// preview runs the UI with sample data and "reevaluate" only asks the service to evaluate now (administrators only).</summary>
 internal static class Program
 {
+    private const int ServiceNotReachable = 2;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
-    private static async Task<int> Main(string[] args)
+    internal static Func<IpcRequest, Task<IpcResponse>> Send { get; set; } = request => PipeClient.SendAsync(request, TimeSpan.FromSeconds(10), CancellationToken.None);
+
+    internal static async Task<int> Main(string[] args)
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
-        var command = args.Length > 0 ? args[0].ToLowerInvariant() : "help";
         try
         {
+            var command = args.Length > 0 ? args[0].ToLowerInvariant() : "help";
+            var rest = args.Skip(1).ToArray();
             return command switch
             {
-                "status" => await Status(Has(args, "--json")),
-                "simulate" => Simulate(args),
-                "preview" => Preview(args),
-                "validate-policy" => ValidatePolicy(args),
-                "effective-policy" => EffectivePolicy(),
-                "reevaluate" => await Reevaluate(),
-                "profiles" => Profiles(),
-                "version" => Version(),
-                _ => Help(),
+                "status" => await Status(CommandOptions.Parse(rest, flags: ["--json"])),
+                "simulate" => Simulate(CommandOptions.Parse(rest, ["--profile", "--user", "--days", "--uptime-hours"], ["--json"])),
+                "preview" => Preview(CommandOptions.Parse(rest, ["--stage", "--lang", "--theme", "--screenshot"])),
+                "validate-policy" => ValidatePolicy(CommandOptions.Parse(rest, ["--file"])),
+                "effective-policy" => EffectivePolicy(CommandOptions.Parse(rest)),
+                "reevaluate" => await Reevaluate(CommandOptions.Parse(rest)),
+                "profiles" => Profiles(CommandOptions.Parse(rest)),
+                "version" or "--version" => Version(),
+                "help" or "--help" or "-h" or "-?" or "/?" => Help(),
+                _ => throw new ArgumentException($"Unknown command '{args[0]}'. Use 'help' to list the commands."),
             };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or InvalidDataException)
+        catch (Exception ex)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
             return 1;
@@ -49,76 +54,112 @@ internal static class Program
             {ProductPaths.DiagnosticsExeName} - Jornada 365 Reboot Manager diagnostics (never restarts the computer)
 
             status [--json]                          Cycle status from the service (falls back to the status registry key)
-            validate-policy [--file <policy.json>]   Validate the registry policy, or a JSON example (examples/Policies)
+            validate-policy [--file <policy.json>]   Validate the registry policy, or a JSON example (examples/Policies), and tell
+                                                     whether it restarts the computer automatically
             effective-policy                         Effective policy values after defaults and normalization (JSON)
-            simulate --profile <name> [--user AlwaysSnooze|Ignore|RestartAtFirstReminder] [--days <n>] [--uptime-hours <n>] [--json]
+            simulate [--profile <name>] [--user AlwaysSnooze|Ignore|RestartAtFirstReminder] [--days <n>] [--uptime-hours <n>] [--json]
                                                      Run the real engine on a virtual clock with a reference profile
-            preview --stage <Normal|Warning|Critical|FinalCountdown> [--lang en-US|pt-BR] [--theme Light|Dark] [--screenshot <file.png>]
+            preview [--stage Normal|Warning|Critical|FinalCountdown|Scheduled] [--lang en-US|pt-BR] [--theme Light|Dark] [--screenshot <file.png>]
                                                      Show the reminder window with sample data
             reevaluate                               Ask the service to re-read the policy and evaluate now (administrators)
             profiles                                 List the reference profiles
             version                                  Product version
 
-            Exit codes: 0 success, 1 error or invalid policy, 2 service not reachable.
+            Exit codes: 0 success, 1 error, invalid policy or mistyped command, 2 service not reachable.
             """);
         return 0;
     }
 
-    private static async Task<int> Status(bool json)
+    private static async Task<int> Status(CommandOptions options)
     {
+        var json = options.Has("--json");
+        StatusDto s;
         try
         {
-            var response = await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus }, TimeSpan.FromSeconds(10), CancellationToken.None);
-            if (response.Status is not { } s)
-            {
-                Console.Error.WriteLine($"The service answered without status: {response.Code} {response.Message}");
-                return 1;
-            }
-
+            var response = await Send(new IpcRequest { Command = IpcCommand.GetStatus });
+            s = response.Status ?? throw new InvalidDataException($"The service answered without a status: {response.Code} {response.Message}");
+        }
+        catch (Exception ex) when (PipeClient.IsConnectionFailure(ex))
+        {
+            // A finding, not a failure of this tool: it goes to the standard output and has its own exit code.
+            var published = LastPublishedStatus();
             if (json)
             {
-                Console.WriteLine(JsonSerializer.Serialize(s with { Ui = new UiPolicyDto() }, Json));
-                return 0;
+                Console.WriteLine(JsonSerializer.Serialize(new { ServiceReachable = false, Error = ex.Message, LastPublished = published }, Json));
+                return ServiceNotReachable;
             }
 
-            Console.WriteLine($"State:              {s.State}");
-            Console.WriteLine($"Mode:               {s.Mode}");
-            Console.WriteLine($"Stage:              {s.Stage}");
-            Console.WriteLine($"Cycle:              {s.CycleId}");
-            Console.WriteLine($"Uptime (cycle):     {TimeSpan.FromMilliseconds(s.UptimeMs):d\\.hh\\:mm} (d.hh:mm)");
-            Console.WriteLine($"Last valid boot:    {s.LastBootUtc.ToLocalTime():yyyy-MM-dd HH:mm}");
-            Console.WriteLine($"Deadline:           {Local(s.DeadlineUtc)}");
-            Console.WriteLine($"Countdown ends:     {Local(s.CountdownEndsUtc)}");
-            Console.WriteLine($"Snoozed until:      {Local(s.SnoozeUntilUtc)}");
-            Console.WriteLine($"Scheduled restart:  {Local(s.ScheduledRestartUtc)}");
-            Console.WriteLine($"Snoozes used/left:  {s.SnoozesUsed} / {s.SnoozesRemaining?.ToString(CultureInfo.InvariantCulture) ?? "unlimited"}");
-            Console.WriteLine($"Pending WU restart: {s.PendingUpdateRestart}");
-            Console.WriteLine($"Deferral:           {s.DeferralReason ?? "-"}");
+            Console.WriteLine($"Service not reachable ({ex.Message}). Last published status:");
+            foreach (var (name, value) in published)
+            {
+                Console.WriteLine($"  {name,-22} {value}");
+            }
+
+            if (published.Count == 0)
+            {
+                Console.WriteLine("  (none)");
+            }
+
+            return ServiceNotReachable;
+        }
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(s with { Ui = new UiPolicyDto() }, Json));
             return 0;
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine($"Service not reachable ({ex.Message}). Last published status:");
-            using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-            using var key = hklm.OpenSubKey(ProductPaths.StatusRegistryKey);
-            if (key is null)
-            {
-                Console.Error.WriteLine("  (none)");
-                return 2;
-            }
 
-            foreach (var name in key.GetValueNames().Order(StringComparer.Ordinal))
-            {
-                Console.WriteLine($"  {name,-22} {key.GetValue(name)}");
-            }
-
-            return 2;
-        }
+        Console.WriteLine($"Service version:    {s.ServiceVersion}");
+        Console.WriteLine($"Last evaluation:    {Local(s.LastEvaluationUtc)}");
+        Console.WriteLine($"Policy:             {(s.PolicyValid ? "valid" : "INVALID (see validate-policy)")}");
+        Console.WriteLine($"Compliance:         {s.Compliance}");
+        Console.WriteLine($"State:              {s.State}");
+        Console.WriteLine($"Mode:               {s.Mode}");
+        Console.WriteLine($"Automatic restart:  {AutomaticRestart(PolicyLoader.Load(new RegistryPolicySource()).Settings, s.PolicyValid)}");
+        Console.WriteLine($"Stage:              {s.Stage}");
+        Console.WriteLine($"Cycle:              {s.CycleId}");
+        Console.WriteLine($"Uptime (cycle):     {TimeSpan.FromMilliseconds(s.UptimeMs):d\\.hh\\:mm} (d.hh:mm)");
+        Console.WriteLine($"Last valid boot:    {s.LastBootUtc.ToLocalTime():yyyy-MM-dd HH:mm}");
+        Console.WriteLine($"Deadline:           {Local(s.DeadlineUtc)}");
+        Console.WriteLine($"Countdown ends:     {Local(s.CountdownEndsUtc)}");
+        Console.WriteLine($"Snoozed until:      {Local(s.SnoozeUntilUtc)}");
+        Console.WriteLine($"Scheduled restart:  {Local(s.ScheduledRestartUtc)}");
+        Console.WriteLine($"Snoozes used/left:  {s.SnoozesUsed} / {s.SnoozesRemaining?.ToString(CultureInfo.InvariantCulture) ?? "unlimited"}");
+        Console.WriteLine($"Pending WU restart: {s.PendingUpdateRestart}");
+        Console.WriteLine($"Deferral:           {s.DeferralReason ?? "-"}");
+        return 0;
     }
 
-    private static int ValidatePolicy(string[] args)
+    private static SortedDictionary<string, string> LastPublishedStatus()
     {
-        var file = Value(args, "--file");
+        var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using var key = hklm.OpenSubKey(ProductPaths.StatusRegistryKey);
+        foreach (var name in key?.GetValueNames() ?? [])
+        {
+            values[name] = Convert.ToString(key!.GetValue(name), CultureInfo.InvariantCulture) ?? "";
+        }
+
+        return values;
+    }
+
+    /// <summary>The question that administrators ask most: will this policy restart the computer and, if not, why not.</summary>
+    private static string AutomaticRestart(PolicySettings p, bool valid)
+    {
+        if (!valid)
+        {
+            return "no (the policy is invalid)";
+        }
+
+        var blockers = RebootEngine.AutomaticRestartBlockers(p);
+        return blockers.Count == 0
+            ? $"yes, after {p.MaximumUptimeHours} h without a restart, or earlier after the last snooze; signed-in users see a countdown of {p.FinalCountdownMinutes} min"
+            : $"no ({string.Join(", ", blockers)})";
+    }
+
+    private static int ValidatePolicy(CommandOptions options)
+    {
+        var file = options.Text("--file");
         PolicyLoadResult result;
         if (file is not null)
         {
@@ -133,6 +174,7 @@ internal static class Program
 
         Console.WriteLine($"Configured values: {result.Configured.Count}");
         Console.WriteLine($"Effective mode:    {RebootEngine.ResolveMode(result.Settings)}");
+        Console.WriteLine($"Automatic restart: {AutomaticRestart(result.Settings, result.IsValid)}");
         Console.WriteLine($"Policy hash:       {result.Hash}");
         foreach (var issue in result.Issues)
         {
@@ -143,29 +185,24 @@ internal static class Program
         return result.IsValid ? 0 : 1;
     }
 
-    private static int EffectivePolicy()
+    private static int EffectivePolicy(CommandOptions _)
     {
         var result = PolicyLoader.Load(new RegistryPolicySource());
         Console.WriteLine(JsonSerializer.Serialize(result.Settings.ToValues(), Json));
         return result.IsValid ? 0 : 1;
     }
 
-    private static int Simulate(string[] args)
+    private static int Simulate(CommandOptions options)
     {
-        var profile = Value(args, "--profile") ?? "Balanced";
-        if (!ReferenceProfiles.All.TryGetValue(profile, out var values))
-        {
-            Console.Error.WriteLine($"Unknown profile '{profile}'. Profiles: {string.Join(", ", ReferenceProfiles.All.Keys)}");
-            return 1;
-        }
-
-        var user = Enum.TryParse<SimulatedUser>(Value(args, "--user"), true, out var u) ? u : SimulatedUser.AlwaysSnooze;
-        var days = int.TryParse(Value(args, "--days"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) && d is > 0 and <= 60 ? d : 10;
-        var uptime = int.TryParse(Value(args, "--uptime-hours"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var h) && h is >= 0 and <= 2000 ? h : 0;
+        var profile = options.Choice("--profile", "Balanced", ReferenceProfiles.All.Keys);
+        var values = ReferenceProfiles.All[profile];
+        var user = (SimulatedUser)Enum.Parse(typeof(SimulatedUser), options.Choice("--user", nameof(SimulatedUser.AlwaysSnooze), Enum.GetNames(typeof(SimulatedUser))));
+        var days = options.Number("--days", 10, 1, 60);
+        var uptime = options.Number("--uptime-hours", 0, 0, 2000);
         var load = PolicyLoader.Load(values);
         var start = new DateTime(2026, 1, 5, 8, 0, 0, DateTimeKind.Utc);
         var steps = Simulator.Run(load.Settings, user, TimeSpan.FromDays(days), start, TimeSpan.FromHours(uptime) + TimeSpan.FromMinutes(5));
-        if (Has(args, "--json"))
+        if (options.Has("--json"))
         {
             Console.WriteLine(JsonSerializer.Serialize(new { profile, user, days, mode = RebootEngine.ResolveMode(load.Settings), steps }, Json));
             return 0;
@@ -181,40 +218,54 @@ internal static class Program
         return 0;
     }
 
-    private static int Preview(string[] args)
+    private static int Preview(CommandOptions options)
     {
+        var arguments = new List<string> { "--preview", options.Choice("--stage", "Warning", ["Normal", "Warning", "Critical", "FinalCountdown", "Scheduled"]) };
+        if (options.Text("--lang") is not null)
+        {
+            arguments.AddRange(["--lang", options.Choice("--lang", "", ["en-US", "pt-BR"])]);
+        }
+
+        if (options.Text("--theme") is not null)
+        {
+            arguments.AddRange(["--theme", options.Choice("--theme", "", ["Light", "Dark"])]);
+        }
+
+        if (options.Text("--screenshot") is string file)
+        {
+            arguments.AddRange(["--screenshot", Path.GetFullPath(file)]);
+        }
+
         var ui = Path.Combine(AppContext.BaseDirectory, ProductPaths.AgentExeName);
         if (!File.Exists(ui))
         {
-            Console.Error.WriteLine($"{ProductPaths.AgentExeName} not found next to the diagnostics tool.");
-            return 1;
+            throw new FileNotFoundException($"{ProductPaths.AgentExeName} not found next to the diagnostics tool.");
         }
 
         var start = new ProcessStartInfo(ui) { UseShellExecute = false };
-        start.ArgumentList.Add("--preview");
-        start.ArgumentList.Add(Value(args, "--stage") ?? "Warning");
-        foreach (var option in new[] { "--lang", "--theme", "--screenshot" })
-        {
-            if (Value(args, option) is string v)
-            {
-                start.ArgumentList.Add(option);
-                start.ArgumentList.Add(option == "--screenshot" ? Path.GetFullPath(v) : v);
-            }
-        }
+        start.Arguments = string.Join(" ", arguments.Select(CommandLine.Quote));
 
         using var process = Process.Start(start)!;
         process.WaitForExit();
         return process.ExitCode;
     }
 
-    private static async Task<int> Reevaluate()
+    private static async Task<int> Reevaluate(CommandOptions _)
     {
-        var response = await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.Reevaluate }, TimeSpan.FromSeconds(10), CancellationToken.None);
-        Console.WriteLine(response.Ok ? "Re-evaluation requested." : $"Refused: {response.Message}");
-        return response.Ok ? 0 : 1;
+        try
+        {
+            var response = await Send(new IpcRequest { Command = IpcCommand.Reevaluate });
+            Console.WriteLine(response.Ok ? "Re-evaluation requested." : $"Refused: {response.Message}");
+            return response.Ok ? 0 : 1;
+        }
+        catch (Exception ex) when (PipeClient.IsConnectionFailure(ex))
+        {
+            Console.WriteLine($"Service not reachable ({ex.Message}).");
+            return ServiceNotReachable;
+        }
     }
 
-    private static int Profiles()
+    private static int Profiles(CommandOptions _)
     {
         foreach (var (name, values) in ReferenceProfiles.All)
         {
@@ -263,12 +314,4 @@ internal static class Program
     }
 
     private static string Local(DateTime? utc) => utc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "-";
-
-    private static bool Has(string[] args, string name) => args.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
-
-    private static string? Value(string[] args, string name)
-    {
-        var i = Array.FindIndex(args, a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
-        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-    }
 }

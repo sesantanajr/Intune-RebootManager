@@ -1,93 +1,65 @@
-# Implantação via Group Policy
+# Implantação via Política de Grupo
 
 English: [Group Policy Deployment](Group-Policy-Deployment)
 
-Em ambientes com Active Directory, as mesmas 101 políticas podem ser configuradas por Group Policy, com os textos em português do Brasil ou em inglês. Esta página explica como instalar o modelo administrativo no Central Store, onde encontrar as políticas no editor, como combinar Group Policy com o app Win32 do Intune e o que muda em relação ao Intune. O Group Policy grava a mesma chave de registro usada pelo Intune, e o produto não diferencia a origem.
+As mesmas 102 políticas funcionam com o Active Directory, e ali os textos também existem em português, que o Intune não aceita. Esta página trata dos modelos, do primeiro objeto de Política de Grupo e do que saber quando o Intune também está em uso. O produto em si é instalado separadamente.
 
 ## Arquivos
 
-Os arquivos estão na pasta `ADMX` do `Intune-RebootManager-<versão>-Intune-files.zip` da [versão mais recente](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) (`ADMX\`, `ADMX\en-US\`, `ADMX\pt-BR\`) ou em `policies\` no repositório.
+Eles estão na pasta `ADMX` do [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip) e em [`policies`](https://github.com/sesantanajr/Intune-RebootManager/tree/main/policies) no repositório.
 
-| Arquivo | Destino |
+| Arquivo | Copie para |
 |---|---|
-| `policies/Intune-RebootManager.admx` | Raiz da pasta `PolicyDefinitions`. |
-| `policies/en-US/Intune-RebootManager.adml` | Subpasta `en-US` de `PolicyDefinitions`. |
-| `policies/pt-BR/Intune-RebootManager.adml` | Subpasta `pt-BR` de `PolicyDefinitions`. |
+| `Intune-RebootManager.admx` | `PolicyDefinitions` |
+| `en-US\Intune-RebootManager.adml` | `PolicyDefinitions\en-US` |
+| `pt-BR\Intune-RebootManager.adml` | `PolicyDefinitions\pt-BR` |
 
-Diferentemente do Intune, o Group Policy usa o ADML da pasta do idioma do console de quem abre o editor: copie os dois arquivos ADML.
-
-## Instalar no Central Store
-
-O Central Store é a pasta `PolicyDefinitions` do SYSVOL do domínio. Para copiar:
+`PolicyDefinitions` é o Repositório Central do seu domínio, `\\<domínio>\SYSVOL\<domínio>\Policies\PolicyDefinitions`. No PowerShell, a partir da pasta extraída:
 
 ```powershell
-$dominio = $env:USERDNSDOMAIN
-$destino = "\\$dominio\SYSVOL\$dominio\Policies\PolicyDefinitions"
-Copy-Item .\policies\Intune-RebootManager.admx $destino
-Copy-Item .\policies\en-US\Intune-RebootManager.adml "$destino\en-US"
-Copy-Item .\policies\pt-BR\Intune-RebootManager.adml "$destino\pt-BR"
+$store = "\\$env:USERDNSDOMAIN\SYSVOL\$env:USERDNSDOMAIN\Policies\PolicyDefinitions"
+Copy-Item .\ADMX\* $store -Recurse -Force
 ```
 
-Se a pasta `PolicyDefinitions` ainda não existe no seu domínio, consulte "Create and manage the Central Store" na documentação da Microsoft. O comando acima copia apenas arquivos do produto; ele não altera os arquivos do Windows. Um ambiente sem Central Store pode usar a pasta local `C:\Windows\PolicyDefinitions` de uma estação de administração, com a mesma estrutura de subpastas.
+Se o seu domínio não tem Repositório Central, não crie um só para isto: a [Microsoft descreve](https://learn.microsoft.com/troubleshoot/windows-client/group-policy/create-and-manage-central-store) o que mais precisa estar nele. Use `C:\Windows\PolicyDefinitions` no computador em que você edita as políticas; a mesma pasta serve ao `gpedit.msc` em um único computador de teste.
 
-O ADMX é **autocontido**: não depende de `Windows.admx` nem de outros namespaces. O namespace é `Jornada365.Policies.RebootManager` e o prefixo é `j365rm`.
+Os modelos não precisam de outros modelos. Eles têm namespace próprio (`Jornada365.Policies.RebootManager.V2`) e prefixo próprio (`j365rm2`). O Editor de Política de Grupo Local do Windows Server 2022, do Windows Server 2025 e do Windows 11 os abre nos dois idiomas sem nenhuma mensagem, e nos dois últimos as 102 políticas foram habilitadas no editor e gravaram os valores certos. O Repositório Central de um domínio não foi testado ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
 
-## Onde estão as políticas
+## Criar o objeto de Política de Grupo
 
-No Editor de Gerenciamento de Política de Grupo, abra um GPO e navegue até:
+1. Crie um objeto e vincule-o a uma unidade organizacional com os **computadores** do grupo piloto. Todas as políticas são de computador.
+2. Abra **Configuração do Computador > Políticas > Modelos Administrativos > Jornada 365 > Intune Reboot Manager 2**. São 13 categorias; o texto de cada política traz o valor de registro, o padrão e as dependências.
+3. Comece com *Não configurado* em tudo: o produto então só observa. Quais políticas vêm depois: [Estratégia de implantação](Estrategia-de-Implantacao) e [Perfis de referência](Perfis-de-Referencia).
+4. Instale o produto com a sua ferramenta de software, como SYSTEM: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Install.ps1`, a partir da pasta completa do pacote ([Intune: app Win32](Intune-App-Win32) traz os requisitos e os códigos de saída).
 
-> **Configuração do Computador > Políticas > Modelos Administrativos > Jornada 365 > Intune Reboot Manager > *categoria***
+*Desabilitado* não é *Não configurado*: em uma política de liga/desliga, ele grava 0. *Habilitar o Modo de Auditoria* = Desabilitado desliga o modo de auditoria.
 
-Todas as políticas são da classe **Máquina**; não há políticas de usuário. As 13 categorias aparecem como subpastas (por exemplo, *Configurações Gerais*, *Gerenciamento de Uptime*, *Imposição de Reinicialização*, *Adiamento Progressivo*, *Notificações*, *Identidade Corporativa*, *Mensagens Personalizadas*, *Agendamento*, *Exceções*, *Experiência do Usuário*, *Integração com o Windows Update*, *Logs e Diagnóstico* e *Configurações Avançadas*). Veja a lista completa em [Referência de políticas](Referencia-de-Politicas).
-
-No editor, a descrição de cada política (texto explicativo do ADML) traz o valor de registro, o padrão e as dependências.
-
-## Passo a passo
-
-1. Crie um GPO dedicado, por exemplo "Reboot Manager - Piloto", e vincule-o a uma OU de **computadores** do grupo piloto (ou use filtro de segurança).
-2. Configure as políticas desejadas. Para começar, **não configure nada**: o padrão audita.
-3. Instale o produto. O produto é instalado pelo `Install.ps1` do pacote gerado por `Build-IntunePackage.ps1` (o repositório não gera um instalador MSI). O repositório documenta a distribuição pelo app Win32 do Intune; para outra ferramenta, execute o mesmo script como SYSTEM com o pacote completo. Veja [Intune: app Win32](Intune-App-Win32) para o comando e os requisitos.
-4. No dispositivo, atualize e confira:
+## Conferir um computador
 
 ```powershell
-gpupdate /target:computer /force
-Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
-& "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" validate-policy
+gpupdate /target:computer
 ```
 
-> Use `gpupdate` **sem** `/boot`: esse parâmetro reinicia o computador quando alguma política aplicada exige.
+```powershell
+& 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe' effective-policy
+```
 
-5. Avance de fase conforme [Estratégia de implantação](Estrategia-de-Implantacao): auditoria, somente notificar e, só então, reinicialização automática, que exige **as três** chaves (`ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`).
+Use o `gpupdate` sem `/boot`: essa opção pode reiniciar o computador. O serviço passa a usar uma política alterada assim que ela fica dez segundos sem mudar. `gpresult /r /scope computer` mostra se o objeto chegou ao computador; a [Referência de políticas](Referencia-de-Politicas) e a [Referência do registro](Referencia-do-Registro) listam os valores.
 
-## Group Policy e Intune juntos
+## Atualizar os modelos da versão 1.0
 
-| Cenário | Comportamento |
+Copie os arquivos novos sobre os antigos: os nomes são os mesmos. As configurações nos seus objetos de Política de Grupo permanecem, porque os valores de registro não mudaram. No editor, elas passam a ficar na categoria *Intune Reboot Manager 2*, e *Configurar o Prazo da Reinicialização* agora se chama *Configurar o Aviso Mínimo*, que é o que essa política sempre definiu. Isso não precisa ser feito antes de atualizar o produto ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)).
+
+## Política de Grupo e Intune juntos
+
+Os dois gravam na mesma chave, `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`, e o produto não sabe quem gravou um valor. Decida por um deles em cada computador. Uma mistura não foi testada.
+
+## Se faltar alguma coisa
+
+| Você vê | Motivo |
 |---|---|
-| Dispositivo híbrido com GPO e perfil do Intune configurando o mesmo valor | O produto lê **apenas o registro** da chave de políticas e não sabe qual mecanismo gravou o valor. A resolução do conflito entre as duas fontes é feita pelo Windows e pela sua configuração, não pelo produto, e não é documentada no repositório. |
-| Mesmo valor em dois lugares | Evite. Escolha uma fonte única por valor e documente-a. |
-| Política definida como **Desabilitada** | Em uma política de liga/desliga, grava 0. Exemplo: *Habilitar o Modo de Auditoria* = Desabilitada grava `AuditMode` = 0 e desliga a auditoria. |
-| Valor configurado e depois removido | A política vira não configurada e o padrão do produto volta a valer (auditoria, para os valores de modo). |
-
-O produto não implementa precedência própria entre Intune e Group Policy; ele só observa o registro (veja [Arquitetura](Arquitetura)). Teste o seu cenário híbrido antes da produção: o repositório não traz um teste de coexistência entre as duas fontes.
-
-## Diferenças em relação ao Intune
-
-* O ADML pt-BR funciona no Group Policy; no Intune só é aceito o en-US. Veja [Intune: importação de ADMX](Intune-Importacao-ADMX).
-* A atualização do modelo é simples: substitua os arquivos no Central Store (não há o limite de reenvio de namespace).
-* Os textos em pt-BR das políticas estão no ADML; as mensagens exibidas ao usuário pelo agente usam o idioma da política `Language` (`0` Auto, `1` en-US, `2` pt-BR), independentemente do idioma do editor.
-
-## Atualizar o modelo
-
-Substitua o ADMX e os ADML no Central Store e reabra o editor. As configurações já gravadas no GPO permanecem. Se uma versão nova remover ou renomear um valor, a política antiga deixa de aparecer no editor, mas o valor continua gravado no registro até o GPO ser editado; o produto ignora valores desconhecidos com um aviso. Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao).
-
-## Verificação e solução de problemas
-
-* `gpresult /r /scope computer` ou `gpresult /h relatorio.html` mostram se o GPO foi aplicado ao computador.
-* Se o editor não mostra a categoria *Jornada 365*, confira se o ADMX está na raiz e o ADML na subpasta com o nome do idioma, e se não há outro `Intune-RebootManager.admx` em outra `PolicyDefinitions`.
-* Se `validate-policy` indicar `INVALID`, veja o log `J365-RebootManager-Policy.log`. Veja [Solução de problemas](Solucao-de-Problemas).
-
-## Veja também
-
-* [Referência de políticas](Referencia-de-Politicas)
-* [Referência do registro](Referencia-do-Registro)
-* [Perfis de referência](Perfis-de-Referencia)
+| Nenhum *Jornada 365* no editor | O arquivo ADMX não está na pasta que o editor usa. Com um Repositório Central, ele ignora a pasta local |
+| Um erro sobre recurso ou cadeia de caracteres | O arquivo ADML não corresponde ao ADMX, ou está na pasta de idioma errada |
+| Os valores não chegam ao computador | O objeto está vinculado a usuários em vez de computadores, ou filtrado |
+| O modo continua *AuditOnly* | *Habilitar o Modo de Auditoria* precisa estar **Desabilitado** (*Não configurado* significa auditoria), e *Selecionar o Modo de Gerenciamento* não pode estar em *Somente auditoria* |
+| O modo é *NotifyOnly*, mas você quer reinicializações automáticas | *Selecionar o Modo de Gerenciamento* precisa estar em *Impor (reiniciar no prazo)* e *Habilitar Reinicialização Obrigatória* precisa estar **Habilitado**. `RebootManager.Diagnostics.exe status` diz qual falta |

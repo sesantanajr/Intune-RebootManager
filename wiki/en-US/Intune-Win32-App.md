@@ -2,93 +2,85 @@
 
 Português (Brasil): [Intune: app Win32](Intune-App-Win32)
 
-The product is deployed as a Win32 app that runs `Install.ps1` as SYSTEM. This page gives the exact commands, the detection script, the return codes and the settings to use, then a deployment sequence that keeps devices in audit mode until you assign policy. Always test on a lab device first; the install never restarts the computer.
+Reboot Manager is deployed as a Win32 app that runs `Install.ps1` as SYSTEM. This page lists the settings of the app, how detection works and what the return codes mean. It never restarts the computer, and without a policy the product only observes: the app can be installed before the policies arrive.
 
-**Step by step with screenshots:** step 3 of the [Deployment guide](Intune-Deployment-Step-by-Step).
+**With pictures:** step 3 of the [deployment guide](Intune-Deployment-Step-by-Step).
 
-![Program settings of the Win32 app](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
+## Files
 
-## Before you start
+| File | Use |
+|---|---|
+| **[Intune-RebootManager-2.0.0.intunewin](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0.intunewin)** | The app package, for x64 and ARM64 |
+| `Win32-app\Detect.ps1` in [Intune-RebootManager-2.0.0-Intune-files.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Intune-files.zip) | The detection script. Use the one of the same release: it contains the version |
 
-1. Download `Intune-RebootManager-<version>-x64-Intel-AMD.intunewin` (or `ARM64` for Arm devices) and `Intune-RebootManager-<version>-Intune-files.zip` (detection script in `Win32-app\Detect.ps1`) from the [latest release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest), or build the package ([Building from source](Building-from-Source)).
-2. Only if you build it yourself: create the `.intunewin` from `out\package-win-x64` with `IntuneWinAppUtil.exe -c "out\package-win-x64" -s Install.ps1 -o "out\intune-win-x64" -q`.
-3. Decide whether to ship branding files in the package (`-AssetsPath`) ([Branding](Branding)).
+To add your own images or signature, build the package yourself ([Building from source](Building-from-Source), [Branding](Branding)).
 
-## Commands
+## Settings of the app
 
 | Field in Intune | Value |
 |---|---|
+| App type | Windows app (Win32) |
 | Install command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` |
 | Uninstall command | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1` |
 | Install behavior | System |
-| Device restart behavior | The installer never restarts the device, so "No specific action" matches its behavior |
-| Detection rule | Custom detection script: `Win32-app\Detect.ps1` from the Intune files zip (the same file for x64 and ARM64; `out\intune-<rid>\Detect.ps1` if you build it yourself), run as a 64-bit process |
+| Device restart behavior | No specific action |
+| Return codes | Keep the default list |
+| Operating system architecture | x64 **and** ARM64 |
+| Minimum operating system | Windows 10 1809 |
+| Detection rules | Use a custom detection script: `Detect.ps1` |
+| Run script as 32-bit process | No (the script works in both) |
+| Enforce script signature check | No, unless you sign the script |
+| Supersedence | Only when an older version is deployed: *Uninstall previous version* = **No** ([Upgrade and uninstall](Upgrade-and-Uninstall)) |
+| Assignment | Required, for a group of **devices** |
 
-`-ExecutionPolicy Bypass` applies to this one process only. The product never changes the machine or user execution policy. The scripts relaunch themselves in a 64-bit PowerShell if the Intune Management Extension starts them in a 32-bit one.
+![Program settings of the Win32 app](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/intune/23-win32-program.png)
 
-## Detection script
-
-`Detect.ps1` is stamped with the package version when you build the package. It reports "detected" only when all of these are true:
-
-* the `J365RebootManager` service exists;
-* `RebootManager.Service.exe` and `RebootManager.UI.exe` exist under `C:\Program Files\Jornada365\RebootManager`;
-* the value `Version` in `HKLM\SOFTWARE\Jornada365\RebootManager` is equal to or newer than the stamped version.
-
-Detected means: exit code 0 **and** text on STDOUT (`Jornada 365 Reboot Manager 1.0.0 detected.`). Exit 0 with no output means not detected. The script writes nothing to STDERR. Set "Run script as 32-bit process on 64-bit clients" to **No**, so the 64-bit registry view and `Program Files` are used. The script is not signed.
-
-Because detection compares versions with "equal or newer", a newer installed version satisfies an older package and the older package is not reinstalled.
+`-ExecutionPolicy Bypass` applies to that one process only. The product never changes the execution policy of the computer.
 
 ## Return codes
 
-The scripts return only these codes:
+| Code | Meaning | In Intune |
+|---|---|---|
+| 0 | Installed; the service runs and answers | Success |
+| 1 | Failed. The previous version is back and runs | Failed |
+| 1603 | The package is damaged | Failed |
+| 1618 | Another setup of the product is running, or files or the service are in use | Retry |
+| 1633 | Windows version, architecture, .NET Framework or disk space not supported | Failed |
+| 1638 | A newer version is installed | Failed |
 
-| Script | 0 | 1 | Other |
-|---|---|---|---|
-| `Install.ps1` | Installed or upgraded | Failed | 1603: package verification failed (a file does not match `manifest.json`) |
-| `Uninstall.ps1` | Removed, or nothing to remove | Failed | |
-| `Repair.ps1` | Repaired, or already healthy | Failed | 2: product not installed |
+`Uninstall.ps1` returns 0, 1 or 1618. The reason of a failure is in `J365-RebootManager-Install.log`, next to the logs of Intune.
 
-In the Intune app, only 0 means success for these scripts. Leave the default return-code list unless your tenant standard differs.
+## Detection
 
-## What the installer does
+`Detect.ps1` reports the app as installed when all of this is true:
 
-`Install.ps1` (details in [Scripts reference](Scripts-Reference)):
+* no setup is unfinished;
+* the service `J365RebootManager` exists, points to the installed program and is not disabled;
+* the service, the reminder window and the diagnostics tool are there and have at least the version of the script.
 
-1. Verifies every file against `manifest.json`; stops with 1603 on any difference.
-2. Stops the service and any running agents.
-3. Copies the files to a staging folder, then to `C:\Program Files\Jornada365\RebootManager`.
-4. Creates `C:\ProgramData\Jornada365\RebootManager` with restricted ACLs and copies branding assets.
-5. Registers the event source `Jornada365-RebootManager` and the `J365RebootManager` service (LocalSystem, delayed automatic start, restart on failure).
-6. Writes the product key (`Version`, `InstallPath`, `InstalledUtc`).
-7. Starts the service. The service creates the toast shortcut when it runs.
+It then writes `Jornada 365 Reboot Manager 2.0.0 detected.` Otherwise it writes nothing, which Intune takes as *not detected*. A newer version also counts as installed. The script works in the 32-bit and the 64-bit PowerShell, and without a signature also where App Control or AppLocker restricts PowerShell. It does not ask whether the service is running: that is the task of the [health Remediation](Intune-Remediations).
 
-It never restarts the computer, never changes policy, Defender, UAC, the execution policy or Windows Update. On an upgrade, the cycle state (`state.json`) is kept, so snoozes and deadlines continue. See [Upgrade and uninstall](Upgrade-and-Uninstall).
+## What happens on the device
 
-Without policy the product runs in **audit mode**: it logs and publishes status but shows nothing to users and restarts nothing. The install log is `J365-RebootManager-Install.log` ([Logs](Logs)).
+1. The package and the computer are checked: checksums, Windows, .NET Framework, disk space.
+2. The new files are prepared while an installed version keeps running.
+3. The service stops, the files are replaced, and the service is registered with its recovery actions.
+4. The installer waits until the new service answers. If it does not, the previous version is put back. If the setup is interrupted, the next one does that first.
 
-## Suggested sequence
+Details and the way back: [Upgrade and uninstall](Upgrade-and-Uninstall). The product also appears in *Settings > Apps*.
 
-1. Assign the Win32 app to a pilot group with **no** policy profile. Confirm detection, the service state and `Get-Status.ps1` output ([Status and reporting](Status-and-Reporting)).
-2. Import the ADMX templates and assign the Audit profile ([Intune ADMX import](Intune-ADMX-Import)).
-3. Move the pilot to NotificationOnly, then to Balanced with enforcement, following [Rollout strategy](Rollout-Strategy).
-4. Add Remediations and Custom Compliance when you need health reports ([Intune Remediations](Intune-Remediations), [Intune Custom Compliance](Intune-Custom-Compliance)).
+## Check a device
 
-## Policy before or after the app
+```powershell
+Get-Service J365RebootManager
+& "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" status
+```
 
-Without policy the product only audits, so it is safe to install the app before the configuration profile reaches the device. If both are assigned at the same time, Intune decides the order; the service applies the policy as soon as it arrives.
+## Suggested order
 
-## Updating the app
+1. Assign the app to a pilot group **without** a policy. It observes.
+2. Import the ADMX and assign the first profile ([Intune ADMX import](Intune-ADMX-Import), [Reference profiles](Reference-Profiles)).
+3. Go on in stages: observe, remind, restart ([Rollout strategy](Rollout-Strategy)).
+4. Add [Remediations](Intune-Remediations) and [custom compliance](Intune-Custom-Compliance) if you need them.
 
-Download the `.intunewin` of the new release (or build one with a higher version) and replace the app content. Because `Install.ps1` upgrades in place, no supersedence is needed. Replace the detection script with the `Win32-app\Detect.ps1` of the same release in the same change (it is stamped with the version), so devices with an older version are detected as not up to date.
-
-## Troubleshooting installs
-
-| Symptom | Check |
-|---|---|
-| Intune reports failure with code 1603 | The package was modified after build or is incomplete; download it again, check it against `SHA256SUMS.txt` and re-upload it. `J365-RebootManager-Install.log` records the verification error (missing file, checksum mismatch or invalid path). |
-| Intune reports "not detected" after a successful install | Detection runs as 32-bit, or the stamped version is higher than the installed one. |
-| Intune shows the app as **Not applicable** | The requirement does not match the device: the x64 package (requirement x64) on an Arm device, or a Windows version below the minimum. Use the ARM64 package for Arm devices. |
-| The app never installs on a device | It was assigned to a user group whose user did not sign in, or the device is not in the group. Assign to **device** groups: the service runs per device. |
-| Service does not start | `Get-Status.ps1`, the Application Event Log (source `Jornada365-RebootManager`) and the install log. Run `Repair.ps1` as SYSTEM. |
-
-More in [Troubleshooting](Troubleshooting).
+If something does not work: [Troubleshooting](Troubleshooting#installation).

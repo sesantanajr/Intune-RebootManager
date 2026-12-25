@@ -111,30 +111,40 @@ public static class PolicyValidator
 
         foreach (var (name, value) in new[] { (nameof(s.PrimaryColor), s.PrimaryColor), (nameof(s.SecondaryColor), s.SecondaryColor), (nameof(s.WarningColor), s.WarningColor), (nameof(s.CriticalColor), s.CriticalColor) })
         {
-            if (!PolicySettings.ColorRegex().IsMatch(value))
+            if (!PolicySettings.ColorPattern.IsMatch(value))
             {
                 Warn(name, "Color must use #RRGGBB; the built-in color is used.");
             }
         }
 
-        if (s.SupportUrl.Length > 0 && !(Uri.TryCreate(s.SupportUrl, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(u.UserInfo)))
+        if (s.DeadlinePrecedence == DeadlinePrecedence.DeadlineWins && (s.MaintenanceWindowEnabled || s.ActiveHoursConfigured))
+        {
+            Warn(nameof(s.DeadlinePrecedence), "The deadline wins: at the maximum uptime the device restarts even outside the maintenance window or inside active hours. Set Configure Deadline Precedence to windows and exceptions first to wait for them.");
+        }
+
+        if (!s.RemindersHaveAChannel)
+        {
+            Warn(nameof(s.NotificationMode), "Toasts and the dialog are both unavailable with these values: reminders appear only as an icon in the notification area. The final countdown still opens the dialog.");
+        }
+
+        if (s.SupportUrl.Length > 0 && s.ShownSupportUrl.Length == 0)
         {
             Warn(nameof(s.SupportUrl), "Support URL must be an https:// address without credentials; the link is hidden.");
         }
 
-        if (s.SupportEmail.Length > 0 && !PolicySettings.EmailRegex().IsMatch(s.SupportEmail))
+        if (s.SupportEmail.Length > 0 && s.ShownSupportEmail.Length == 0)
         {
             Warn(nameof(s.SupportEmail), "Support e-mail is not valid; it is hidden.");
         }
 
-        if (s.SupportPhone.Length > 0 && !PolicySettings.PhoneRegex().IsMatch(s.SupportPhone))
+        if (s.SupportPhone.Length > 0 && s.ShownSupportPhone.Length == 0)
         {
             Warn(nameof(s.SupportPhone), "Support phone accepts digits, spaces and + ( ) - . only; it is hidden.");
         }
 
         foreach (var (name, value) in new[] { (nameof(s.LogoSha256), s.LogoSha256), (nameof(s.BannerSha256), s.BannerSha256), (nameof(s.IconSha256), s.IconSha256) })
         {
-            if (value.Length > 0 && !PolicySettings.Sha256Regex().IsMatch(value))
+            if (value.Length > 0 && !PolicySettings.Sha256Pattern.IsMatch(value))
             {
                 Warn(name, "SHA-256 must have 64 hexadecimal characters; the image is rejected.");
             }
@@ -148,12 +158,12 @@ public static class PolicyValidator
             }
         }
 
-        if (PolicySettings.ParseNames(s.CriticalProcesses, PolicySettings.ProcessNameRegex(), true) is null)
+        if (PolicySettings.ParseNames(s.CriticalProcesses, PolicySettings.ProcessNamePattern, true) is null)
         {
             Err(nameof(s.CriticalProcesses), "Process list accepts names only (letters, digits, . _ - and spaces), comma-separated.");
         }
 
-        if (PolicySettings.ParseNames(s.AllowedBrandingHosts, PolicySettings.HostRegex(), false) is null)
+        if (PolicySettings.ParseNames(s.AllowedBrandingHosts, PolicySettings.HostPattern, false) is null)
         {
             Err(nameof(s.AllowedBrandingHosts), "Allowed hosts must be host names, comma-separated.");
         }

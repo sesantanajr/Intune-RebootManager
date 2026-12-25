@@ -1,97 +1,83 @@
 # Limitações conhecidas
 
-English: [Known Limitations](Known-Limitations)
+English: [Known limitations](Known-Limitations)
 
-Esta página reúne o que o Reboot Manager **não faz ou não consegue garantir**, com o motivo e o que fazer a respeito. A lista corresponde ao arquivo [`KNOWN_LIMITATIONS.md`](https://github.com/sesantanajr/Intune-RebootManager/blob/main/KNOWN_LIMITATIONS.md) do repositório, com explicações adicionais baseadas no comportamento do código. Conhecer estes limites ajuda a planejar a implantação e a evitar expectativas erradas. Quando o comportamento do Windows não é documentado pela Microsoft, a página diz isso e descreve a escolha conservadora do produto.
+O que o produto não consegue fazer, por que, e o que você pode fazer a respeito. Leia antes de habilitar as reinicializações
+automáticas. O que foi testado em cada sistema está no [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md).
 
-## Resumo
+## Reinicialização
 
-| # | Limitação | Impacto prático |
-|---|---|---|
-| 1 | Não é inviolável para administradores locais | O produto pode ser parado ou removido por um administrador. |
-| 2 | O Intune aceita só o ADML en-US | No Intune as políticas aparecem em inglês. |
-| 3 | A importação de ADMX do Intune é preview | Reenviar o mesmo namespace pode falhar. |
-| 4 | Fast Startup depende do evento 27 do Kernel-Boot | Sem o evento, o boot híbrido não conta. |
-| 5 | O tipo de desligamento vem de texto localizado | Idiomas fora da lista caem no caso "desconhecido". |
-| 6 | Detecção de reunião é heurística | Reuniões sem microfone ou em outros aplicativos não são detectadas. |
-| 7 | Assistente de foco e Não incomodar não são detectáveis | O toast pode ser entregue em silêncio. |
-| 8 | Toasts precisam de AppUserModelID | Falhas usam a janela de contingência. |
-| 9 | Reinicialização pendente é parcialmente heurística | Só a API do Windows Update é oficial. |
-| 10 | Reinicializações de outras ferramentas nunca são canceladas | Podem ocorrer antes do prazo. |
-| 11 | Um ciclo por dispositivo | Dispositivos compartilhados têm um único contador. |
-| 12 | Sem telemetria e sem painel central | Relatórios dependem do Intune e de coleta própria. |
-| 13 | Pacote autossuficiente grande | Cerca de 183 MB no win-x64 (medido no pacote 1.0.0; 78 MB compactado). |
-| 14 | ARM64 sem teste em hardware | Compilado, mas não validado. |
-| 15 | Servidor e LTSC 2019 ou anterior sem teste | Alvo: Windows 10 22H2 e Windows 11. |
+1. **Um aplicativo com trabalho não salvo pode segurar a reinicialização** quando `RestartBehavior` é Graceful ou Mandatory. O Windows
+   mostra a própria tela, *Este aplicativo está impedindo a reinicialização*, e a pessoa pode cancelar ali. Mandatory tenta de novo
+   depois de uma pausa, com nova contagem; Graceful não. Só *ForceAppsAfterCountdown* fecha os aplicativos de qualquer forma, e então o
+   trabalho não salvo se perde ([modos de reinicialização](Modos-de-Reinicializacao)).
+2. **Várias pessoas conectadas ao mesmo tempo não decidem juntas.** O *Reiniciar agora* avisa que há outras pessoas conectadas, mas
+   quem confirma reinicia o computador para todas. A reinicialização automática também não espera por elas, a menos que você escolha
+   *DeferWhileMultipleUsers*, como faz o perfil SharedDevices; ela então espera por até duas horas, no prazo absoluto só com
+   `DeadlinePrecedence = 1`, que esse perfil define ([dispositivos compartilhados](Dispositivos-Compartilhados)).
+3. **Reinicializações do Windows Update, do Intune e do Configuration Manager nunca são canceladas.** Elas podem vir antes do prazo do
+   Reboot Manager. Uma reinicialização assim conta e começa um novo ciclo
+   ([integração com o Windows Update](Integracao-com-Windows-Update)).
+4. **Um ciclo por computador.** Prazo e adiamentos pertencem ao computador, não ao usuário.
+5. **No Modern Standby, uma contagem pode terminar com a tela desligada.** Nesse tipo de suspensão, o Windows deixa os serviços
+   trabalharem por instantes. A contagem só é mostrada de novo quando o serviço ficou parado por mais de dois minutos ou o Windows avisa
+   que voltou da suspensão. Com o computador bloqueado a contagem espera, por no máximo `MaximumExceptionMinutes`, mas no prazo absoluto
+   só com `DeadlinePrecedence = 1` ([exceções](Excecoes)).
+6. **Um desligamento que outra pessoa ou programa agendou pode segurar a reinicialização automática por um dia.** O Windows recusa o
+   serviço enquanto há outro desligamento agendado (erro 1190). O serviço espera até 24 horas por ele e depois toma o lugar dele. Com
+   várias pessoas conectadas, o Windows só permite isso a uma reinicialização que fecha os aplicativos à força. Com Graceful e Mandatory,
+   as reinicializações automáticas ficam então suspensas depois do número normal de tentativas, e os lembretes críticos continuam
+   ([modos de reinicialização](Modos-de-Reinicializacao)).
 
-## Detalhes
+## Lembretes
 
-### 1. Não é inviolável para administradores locais
+7. **O Não incomodar não pode ser detectado** por aplicativos de área de trabalho. O Windows coloca então a notificação em silêncio na
+   central de notificações, e a janela não assume o lugar dela. A contagem final não é afetada: ela sempre usa a janela. Se os lembretes
+   não podem passar despercebidos, use `ToastAndDialog` ou `DialogOnly` ([notificações](Notificacoes)).
+8. **Reuniões são reconhecidas por um sinal, não com certeza**: um aplicativo conhecido (Teams, Zoom, Webex) está usando o microfone.
+   Outros aplicativos e reuniões sem microfone não são reconhecidos. Nenhum conteúdo, título, som ou imagem é lido. Acrescente os seus
+   aplicativos aos aplicativos críticos ([exceções](Excecoes)).
 
-Um administrador local pode parar ou excluir o serviço e alterar o registro ou os arquivos. O produto **não tenta se ocultar nem se proteger** e não faz autorreparo fora dos componentes documentados. O que ele oferece é visibilidade: a correção de saúde e a conformidade personalizada detectam serviço parado, ausente ou política inválida. Veja [Modelo de segurança](Modelo-de-Seguranca) e [Intune: Correções](Intune-Correcoes).
+## Detecção
 
-### 2. O Intune aceita só o ADML en-US
+9. **A Inicialização Rápida é reconhecida por um evento que a Microsoft não documenta** (Kernel-Boot 27). Sem ele, essa partida não
+   conta como reinicialização, e o ciclo continua ([detecção de boot](Deteccao-de-Boot-e-Fast-Startup)).
+10. **A forma como o Windows foi encerrado vem do log do Sistema** (Kernel-Power 109 e 41, EventLog 6008). Quando esses registros faltam,
+    usa-se o texto do evento 1074, em inglês, português, espanhol, alemão, francês, italiano e holandês. Uma causa desconhecida ainda
+    conta como reinicialização, porque o Windows realmente iniciou de novo.
+11. **Uma reinicialização pendente do Windows é reconhecida em parte por convenção.** A função do Windows Update é oficial; as chaves de
+    registro `RebootRequired` e `RebootPending` são muito usadas, mas não documentadas. `PendingFileRenameOperations` só vai para o log.
 
-O ADML em português funciona no Group Policy (Central Store ou `PolicyDefinitions` local). No Intune, os nomes e as descrições das políticas aparecem em inglês; a interface do usuário final continua localizada pela política `Language` ou pelo idioma de exibição do Windows. Veja [Intune: importação de ADMX](Intune-Importacao-ADMX).
+## Implantação
 
-### 3. A importação de ADMX do Intune é preview
+12. **O Intune aceita só os textos em inglês das políticas.** Os textos em português funcionam com a Política de Grupo. Os lembretes dos
+    usuários não são afetados: eles seguem a política `Language` ou o idioma do Windows.
+13. **A importação de arquivos ADMX no Intune é um recurso em prévia** da Microsoft. Um arquivo cujo namespace o tenant já tem é
+    recusado; por isso o namespace deste ADMX muda a cada versão principal. Só uma importação prova que um tenant aceita o arquivo
+    ([importação de ADMX](Intune-Importacao-ADMX)).
+14. **Os programas e scripts não são assinados.** Uma política de execução *AllSigned* definida por Política de Grupo ou Intune, o App
+    Control for Business, o AppLocker e a regra do Defender *Block executable files from running unless they meet a prevalence, age, or
+    trusted list criterion* podem bloqueá-los. Assine o pacote com o seu certificado
+    ([como fazer](Compilando-o-Codigo#a-sua-assinatura)) ou libere os arquivos por hash. Onde o App Control ou o
+    AppLocker só restringe o PowerShell, os scripts de detecção, de saúde e de conformidade funcionam sem assinatura; o instalador avisa
+    que não consegue trabalhar ali e não muda nada.
+15. **ARM64 exige o Windows 11.** O instalador recusa o Windows 10 em ARM64 (código de saída 1633).
+16. **O Windows Server não é um alvo**, embora os testes automáticos rodem nele. O Windows de 32 bits e o Windows 10 anterior à versão
+    1809 não têm suporte ([requisitos](Requisitos)).
 
-Reenviar o mesmo namespace falha enquanto ele está em uso: exclua o arquivo antigo (se nenhum perfil o usa) ou use outra versão do namespace. A validação do XML feita no CI **não prova** que o seu tenant aceita o arquivo: teste a importação em um tenant de teste. Veja [Testes e simulação](Testes-e-Simulacao).
+## Segurança e relatórios
 
-### 4. Fast Startup depende do evento 27 do Kernel-Boot
+17. **Um administrador local pode desligá-lo.** Ele pode parar ou remover o serviço e alterar seus valores. O produto não se esconde nem
+    se defende; as Correções e a conformidade personalizada mostram a falha ([modelo de segurança](Modelo-de-Seguranca)).
+18. **Sem telemetria e sem painel próprio.** Os relatórios vêm do Intune (Correções, conformidade personalizada) ou do status, dos logs e
+    dos eventos de cada computador ([status e relatórios](Status-e-Relatorios)).
 
-O Windows não documenta oficialmente o evento 27 do `Microsoft-Windows-Kernel-Boot`. Quando ele está ausente ou ilegível, um boot com Fast Startup não é reconhecido como reinicialização, o resultado conservador (o ciclo continua). O produto nunca desativa o Fast Startup. Veja [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup).
+## Não é erro, mas sempre perguntam
 
-### 5. O tipo de desligamento vem do texto do evento 1074
+* Uma reinicialização que o usuário escolheu ou agendou não é segurada por exceções, janelas de manutenção ou horário ativo.
+* As exceções têm um limite por ciclo, então não conseguem adiar uma reinicialização para sempre.
+* Uma política inválida suspende as reinicializações automáticas, mesmo que a última política válida permitisse uma.
+* As Correções e a conformidade personalizada nunca reiniciam um computador.
 
-O evento 1074 do `User32` descreve o tipo da parada em texto localizado. O produto reconhece palavras em inglês, português, espanhol, alemão, francês, italiano e holandês. Uma causa desconhecida é aceita como boot completo, porque uma nova sessão de kernel realmente começou. Em outros idiomas, a classificação pode cair em "causa desconhecida", sem prejuízo para o ciclo.
-
-### 6. A detecção de reunião é heurística
-
-O produto considera uma reunião provável quando um aplicativo de reunião conhecido (nomes que contêm `teams`, `zoom`, `webex`, `ciscocollabhost`, `atmgr`, `msteams` ou `ms-teams`) está usando o **microfone** agora. Outros aplicativos, ou reuniões sem uso do microfone, não são detectados. Nenhum conteúdo, título de janela, áudio ou vídeo é lido. Para proteger reuniões importantes, combine com `DeferDuringCriticalApps` e com as janelas de manutenção. Veja [Exceções e adiamentos automáticos](Excecoes).
-
-### 7. Assistente de foco e Não incomodar não são detectáveis
-
-Aplicativos de área de trabalho não têm uma API suportada para saber se o Assistente de foco ou o Não incomodar está ativo. O Windows entrega o toast em silêncio à central de notificações. No modo padrão (`ToastWithDialogFallback`), a janela de contingência **não** aparece nesse caso, porque o Windows considera o toast entregue. A **contagem final sempre usa a janela**, e você pode escolher `ToastAndDialog` ou `DialogOnly` para lembretes mais visíveis. Veja [Notificações](Notificacoes).
-
-### 8. Toasts precisam de AppUserModelID
-
-O serviço cria um atalho no menu Iniciar com o AppUserModelID `Jornada365.RebootManager` e o agente registra o nome e o ícone em `HKCU`. Se os dois falharem, o toast falha e a janela de contingência é usada. Processos elevados não conseguem exibir toasts; o agente nunca é elevado.
-
-### 9. A detecção de reinicialização pendente é parcialmente heurística
-
-Somente a API `Microsoft.Update.SystemInfo.RebootRequired` do Windows Update Agent é oficial. As chaves de registro `RebootRequired` (Windows Update) e `RebootPending` (Component Based Servicing) são convenções usadas pela comunidade: o produto as trata como sinal de reinicialização pendente, mas sem garantia da Microsoft. `PendingFileRenameOperations` é apenas registrada como heurística. Veja [Integração com o Windows Update](Integracao-com-Windows-Update).
-
-### 10. Reinicializações de outras ferramentas nunca são canceladas
-
-O Windows Update, o Intune e o Configuration Manager podem reiniciar o dispositivo antes do prazo do Reboot Manager. O produto não cancela nem adia essas reinicializações (`AbortSystemShutdown` nunca é chamado); a reinicialização conta como um boot válido e começa um novo ciclo.
-
-### 11. Um ciclo por dispositivo
-
-Em dispositivos compartilhados, todos os usuários conectados veem o mesmo ciclo (ou só o usuário do console, conforme a política). Os adiamentos são por dispositivo. Veja [Dispositivos compartilhados](Dispositivos-Compartilhados).
-
-### 12. Sem telemetria e sem painel central
-
-O relatório é local (registro de status, logs, Log de Eventos) e, para frotas, depende das Correções e da Conformidade personalizada do Intune. Não há envio de dados para um serviço do projeto. Veja [Status e relatórios](Status-e-Relatorios) e [Privacidade](Privacidade).
-
-### 13. Tamanho do pacote
-
-O pacote autossuficiente inclui os runtimes .NET e WPF e tem cerca de 183 MB no win-x64 (medido no pacote 1.0.0; 78 MB compactado). Considere o impacto na largura de banda do Intune e do ponto de distribuição.
-
-### 14. ARM64
-
-A compilação para ARM64 existe no script de build e no fluxo de release, mas nunca foi testada em hardware ARM64. Trate-a como não validada.
-
-### 15. Windows Server e LTSC 2019 ou anterior
-
-O alvo suportado é Windows 10 22H2 e Windows 11. Windows Server e Windows 10 LTSC 2019 ou anterior não foram testados. (O ADMX declara compatibilidade com Windows 10 versão 1809 ou posterior, Windows 11 e Windows Server 2019 ou posterior, o que descreve o ADMX, não um teste do produto.)
-
-## Estado da validação
-
-O repositório tem testes unitários, testes estáticos de scripts, validação do ADMX e um teste de ponta a ponta executado no runner do CI, que só usa o modo de auditoria e o perfil NotificationOnly. O arquivo `VALIDATION.md` do repositório é um rascunho, sem uma tabela de status final. Por isso, a validação em dispositivos reais, em outros idiomas do Windows, em Windows Server, em ARM64 e em um tenant do Intune **não está documentada como concluída** e deve ser feita por você em um piloto. Veja [Testes e simulação](Testes-e-Simulacao) e [Estratégia de implantação](Estrategia-de-Implantacao).
-
-## Veja também
-
-* [Perguntas frequentes](Perguntas-Frequentes)
-* [Solução de problemas](Solucao-de-Problemas)
-* [Modelo de segurança](Modelo-de-Seguranca)
+Falta algo aqui? Abra uma [issue](https://github.com/sesantanajr/Intune-RebootManager/issues) com a compilação do Windows, o que você viu
+e as linhas do log. Problemas de segurança vão pelo [formulário privado](https://github.com/sesantanajr/Intune-RebootManager/blob/main/SECURITY.md#segurança-pt-br).

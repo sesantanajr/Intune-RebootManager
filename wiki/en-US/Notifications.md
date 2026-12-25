@@ -39,15 +39,23 @@ Final countdown:
 
 *Preview mode with sample data.*
 
+After the user has scheduled the restart:
+
+![Scheduled restart, en-US, light theme](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-Scheduled-light.png)
+
+*Preview mode with sample data.*
+
 Dark theme versions use the same names with `dark` in place of `light`. You can reproduce these views on any machine with `RebootManager.Diagnostics.exe preview --stage <stage>` ([Diagnostics CLI](Diagnostics-CLI)).
 
 ## What the agent shows
 
-The window can contain the corporate logo and banner, the title, the message, the time since the last restart, the deadline, the remaining snoozes, a progress bar, a note when Windows updates wait for the restart, a note when the automatic restart is on hold, the footer message and a support link. `ShowUptime`, `ShowDeadline`, `ShowRemainingSnoozes`, `ShowProgressBar`, `ShowSupportLink` and `ShowCompanyName` (all default 1) switch the individual items off.
+The window can contain the corporate logo and banner, the title, the message, the time since the last restart, the deadline, the remaining snoozes, a progress bar, a note when Windows updates wait for the restart, a note when the automatic restart is on hold, the footer message, the support phone and e-mail, and a support link. `ShowUptime`, `ShowDeadline`, `ShowRemainingSnoozes`, `ShowProgressBar`, `ShowSupportLink` and `ShowCompanyName` (all default 1) switch the individual items off.
 
-Buttons: **Restart now** (with a confirmation unless `ConfirmRestartNow = 0`), **Remind me later** or **Postpone <duration>** (or a list of options with `AllowUserSelectedSnooze`), **Schedule** (when `AllowUserScheduledRestart = 1`) and **Get help** (when a support URL or e-mail is configured). Button texts can be replaced with `RestartNowButtonText`, `SnoozeButtonText`, `ScheduleButtonText` and `SupportButtonText` (40 characters). The support link opens only `https` URLs and `mailto:` addresses.
+Buttons: **Restart now** (asks first, unless `ConfirmRestartNow = 0` and nobody else is signed in), **Remind me later** or **Postpone <duration>** (or a list of options with `AllowUserSelectedSnooze`), **Schedule** (when `AllowUserScheduledRestart = 1`), **Cancel schedule** (while a restart is scheduled) and **Get help** (when a support URL or e-mail is configured). Button texts can be replaced with `RestartNowButtonText`, `SnoozeButtonText`, `ScheduleButtonText` and `SupportButtonText` (40 characters). The support link opens only `https` URLs and `mailto:` addresses.
 
 During the final countdown the Postpone button is not shown.
+
+When a request is not accepted, the window says why in the language of the user, for example "There are no postponements left." If Windows did not restart after a request, the window says that too and offers the choices again.
 
 ## Notification modes
 
@@ -81,18 +89,24 @@ How a reminder is delivered, as the agent implements it:
 
 ## Toasts
 
-* Toasts are Windows app notifications sent through the AppUserModelID `Jornada365.RebootManager`. The installer creates a Start menu shortcut with that ID; without it Windows does not deliver desktop toasts. The agent also writes `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` ([Registry reference](Registry-Reference)).
+* Toasts are Windows app notifications sent through the AppUserModelID `Jornada365.RebootManager`. The service creates a Start menu shortcut with that ID; without it Windows does not deliver desktop toasts. The agent also writes `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` ([Registry reference](Registry-Reference)).
 * A toast contains the title, the message, the company name as attribution, the logo (the banner is not used in toasts), a progress bar (uptime relative to the deadline) and the actions **Snooze** (only when snoozing is possible and never in the final countdown) and **Open**.
-* The final countdown, and any stage when `NotificationPriority` is High or Urgent, use the Windows toast "reminder" scenario, which stays on screen until the user acts. The toast priority is High for those settings and for the Critical stage and above. With `NotificationPriority = 0` (Normal), Normal and Warning stage toasts use the default priority and no reminder scenario. The Urgent value behaves like High in this version.
+* The final countdown, and any stage when `NotificationPriority` is High, use the Windows toast scenario *reminder*, which stays on screen until the user acts. The toast priority is High for those settings and for the Critical stage and above.
+* `NotificationPriority = 2` (Urgent) uses the scenario *urgent* on Windows 11 version 22H2 and later. Such a notification can be shown although Do not disturb is on. Windows lets the user allow or disallow that for each app, and the answer can be changed in the notification settings. Older versions of Windows do not know this scenario and get *reminder*.
+* With `NotificationPriority = 0` (Normal), Normal and Warning stage toasts use the default priority and no scenario.
+* `NotificationSound = 2` (Alarm) plays the reminder sound of Windows; in the final countdown it plays the alarm sound until the user reacts.
+* A toast disappears when it is out of date: somebody answered the reminder in the window, the countdown started or the restart happened. Its buttons never act on an old state.
 * A toast expires after 12 hours (1 hour in the final countdown). With `PreventDuplicateNotifications = 1` a new reminder replaces the previous toast.
-* Do not disturb and Focus assist cannot be detected by desktop apps. Windows delivers the toast silently and the dialog fallback does not trigger. See [Known limitations](Known-Limitations).
+* Do not disturb and Focus assist cannot be detected by desktop apps. Windows then delivers the toast silently to the notification center and the window does not take over. The final countdown is not affected, because it always uses the window. See [Known limitations](Known-Limitations).
 
 ## The reminder window
 
 * 560 px wide, never modal, placed on the monitor under the mouse pointer according to `DialogPosition` (16 px margin). It is a normal window, not a modal dialog.
 * **Esc** closes the choice panel or the window (when closing is allowed).
 * If the user ignores the window for `IgnoredNotificationTimeoutMinutes` (default 10), it closes and the reminder is reported as ignored. This does not happen in the final countdown. `IgnoredNotificationBehavior` decides whether it consumes a snooze ([Snooze strategies](Snooze-Strategies)).
-* **Schedule** offers up to six times: the first half-hour mark at least 15 minutes ahead, then 1, 2, 4 and 8 hours later, and 08:00 the next day, all before the deadline.
+* **Schedule** offers up to six times: the first half-hour mark at least 15 minutes ahead, then 1, 2, 4 and 8 hours later, and 08:00 the next day, all before the deadline. **Cancel schedule** undoes the choice until the restart begins.
+* A reminder comes to the front but does not take the keyboard, so nobody presses a button by accident while typing. Only a window that the user opens gets the keyboard.
+* The window stays inside the visible area, also with large text or when the screen changes.
 
 ### Final countdown visibility
 
@@ -124,6 +138,10 @@ The agent holds reminders (it shows them later) while it detects a presentation,
 * `SharedDeviceBehavior = 1` limits reminders to the console session ([Shared and multi-user devices](Shared-and-Multi-User-Devices)).
 * The agent exits after 10 minutes without a connection to the service.
 * The agent is single-instance per session.
+
+### If the agent cannot run
+
+Security software may block the agent, or somebody may end it. When it has been silent for one minute of the final countdown, Windows itself shows a plain message with an OK button in the session: the display name of the product and the time of the restart. This happens once per countdown, and event 2101 records it. The other reminders need the agent.
 
 ## Interface language
 

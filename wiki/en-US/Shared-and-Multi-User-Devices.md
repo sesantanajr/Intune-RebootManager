@@ -2,66 +2,70 @@
 
 Português (Brasil): [Dispositivos compartilhados e multiusuário](Dispositivos-Compartilhados)
 
-A restart affects every session on a device, so the product keeps **one cycle per device** and lets you choose how reminders reach several users and when the restart may happen. This page explains how sessions, snoozes and exceptions behave on shared computers, kiosks, labs and multi-session hosts, which settings to use and what is not covered. Windows Server and multi-session editions are not among the tested platforms.
+A restart ends the session of everybody. This page explains what the product does when several people use one computer, at the same time or one after the other, and which settings fit.
 
-## How the product treats several users
+## How it works
 
 | Topic | Behavior |
 |---|---|
-| Cycle | One cycle per device. Uptime, deadline, snoozes and the exception budget belong to the device, not to a user. |
-| Snoozes | Counted per device. A snooze by one user uses one of the shared snoozes. |
-| Agents | The service starts one user agent in each eligible session (one agent per session, single-instance mutex). Each agent shows reminders in its own session. |
-| Actions | Any signed-in interactive user can snooze, schedule or restart now. A restart ends all sessions on the device. |
-| Identity | The service identifies each caller from the pipe handle, so a user cannot act on behalf of another ([Security model](Security-Model)). |
-| Logs | Notification events name the user and the channel ([Event IDs](Event-IDs)). |
+| Cycle | One for each computer. Uptime, deadline, postponements and the exception budget belong to the computer, not to a person |
+| Reminders | Everybody who is signed in gets them in their own session and in the language of their Windows |
+| Postpone, schedule | Everybody who gets reminders can do it, and it counts for all. Closing or ignoring a reminder changes nothing for the others, unless `IgnoredNotificationBehavior = 1` lets an ignored one use up a postponement |
+| Restart now | Restarts the computer for all. When other people are signed in, the window always asks first and says that their sessions end too, even if `ConfirmRestartNow` is off |
+| Final countdown | Visible in every session at the same time |
+| Logs and events | Each notification and each action is recorded with the name of the person ([Event IDs](Event-IDs)) |
 
 ## Settings
 
-| Setting | Registry value | Default | Values |
-|---|---|---|---|
-| Shared device behavior | `SharedDeviceBehavior` | 0 | 0 NotifyAllSessions, 1 NotifyConsoleOnly, 2 DeferWhileMultipleUsers |
-| Locked session behavior | `LockedSessionBehavior` | 1 | 0 ContinueCountdown, 1 DeferWhileLocked |
-| No user behavior | `NoUserBehavior` | 0 | 0 RestartAtDeadline, 1 WaitForUser |
-| Deadline precedence | `DeadlinePrecedence` | 0 | 0 DeadlineWins, 1 WindowsAndExceptionsFirst |
-| Maintenance window | `MaintenanceWindowEnabled` and related | 0 | See [Maintenance windows](Maintenance-Windows) |
+| Setting | Values (default first) |
+|---|---|
+| `SharedDeviceBehavior` | **0** NotifyAllSessions: everybody gets reminders. 1 NotifyConsoleOnly: only the person at the screen gets reminders and can act. 2 DeferWhileMultipleUsers: everybody gets reminders, and the automatic restart waits while more than one person is signed in |
+| `LockedSessionBehavior` | **1** DeferWhileLocked: waits while all sessions are locked. 0 ContinueCountdown: does not wait |
+| `NoUserBehavior` | **0** RestartAtDeadline: when nobody is signed in, restarts at the deadline without a countdown. 1 WaitForUser: waits until somebody signs in, then a grace period and the countdown follow |
+| `DeferDuringRdp` | **0** Off. 1: waits while a remote session is active |
 
-* **NotifyAllSessions (0)**: every session with an eligible user receives reminders.
-* **NotifyConsoleOnly (1)**: only the console session is notified; remote sessions are not.
-* **DeferWhileMultipleUsers (2)**: reminders go to all sessions, and the automatic restart is deferred (reason `MultipleUsers`) while more than one distinct user is signed in. The deferral counts against the exception budget `MaximumExceptionMinutes` (default 120 minutes per cycle). When the budget is used up, exceptions are ignored for the rest of the cycle ([Exceptions and deferrals](Exceptions-and-Deferrals)).
+DeferWhileMultipleUsers, DeferWhileLocked and DeferDuringRdp are exceptions like the others. Two limits apply to them:
 
-## Locked sessions and no user
+* The budget `MaximumExceptionMinutes` (120 minutes for each cycle). When it is used up, the restart no longer waits.
+* The absolute deadline. With `DeadlinePrecedence = 0` (default) it does not wait for exceptions or maintenance windows; with `1` it does ([Exceptions and deferrals](Exceptions-and-Deferrals)).
 
-* With `LockedSessionBehavior = 1` (default) the countdown waits while every session is locked, within the exception budget. With `0` the countdown proceeds even when all sessions are locked.
-* With no user signed in and `NoUserBehavior = 0` the device restarts at the deadline without a countdown, because nobody can be warned; the calendar and exceptions apply unless the absolute deadline wins. With `1` it waits for a user to sign in and then applies the post-logon grace period and the countdown ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
+## The SharedDevices profile
 
-## SharedDevices profile
-
-The reference profile for shared computers combines one counter, all sessions notified and restarts in a night window:
+One cycle, three postponements, reminders for everybody and restarts only at night. All values: [Reference profiles](Reference-Profiles).
 
 | Value | Data |
 |---|---|
-| `MaximumUptimeHours` / `WarningThresholdHours` | 168 / 120 |
-| `SnoozeSequence` / `MaximumSnoozes` | `240,120,60` / 3 |
+| `MaximumUptimeHours`, `WarningThresholdHours` | 168, 120 |
+| `SnoozeSequence`, `MaximumSnoozes` | `240,120,60`, 3 |
 | `FinalCountdownMinutes` | 15 |
-| `SharedDeviceBehavior` | 2 (DeferWhileMultipleUsers) |
-| `MaintenanceWindowEnabled`, `AllowedDays`, `MaintenanceStartTime`, `MaintenanceEndTime` | 1, every day, `22:00`, `05:00` |
-| `NoUserBehavior` | 0 (RestartAtDeadline) |
-| `DeadlinePrecedence` | 1 (WindowsAndExceptionsFirst) |
-| `AuditMode`, `ManagementMode`, `MandatoryRestart` | 0, 2, 1 |
+| `SharedDeviceBehavior` | 2 |
+| `MaintenanceWindowEnabled`, `MaintenanceStartTime`, `MaintenanceEndTime` | 1, `22:00`, `05:00`, every day |
+| `DeadlinePrecedence` | 1 |
+| `NoUserBehavior` | 0 |
 
-See [Reference profiles](Reference-Profiles). With `DeadlinePrecedence = 1` the night window is binding even at the deadline, so a device that is never idle in the window can stay unrestarted past the nominal deadline; monitor the compliance state ([Status and reporting](Status-and-Reporting)).
+With this profile the night window counts more than the deadline: a computer that is off every night never restarts automatically, although a full shutdown counts as a restart. Watch the compliance state ([Status and reporting](Status-and-Reporting)).
 
-## Kiosks and labs
+Try the profile on any computer; nothing is restarted. The simulation knows one person, so it does not show the waiting for several people:
 
-| Scenario | Suggested approach |
+```powershell
+.\RebootManager.Diagnostics.exe simulate --profile SharedDevices --days 14
+```
+
+## Which settings for which computer
+
+| Computer | Suggestion |
 |---|---|
-| Kiosk with an automatic sign-in | Maintenance window at night and `NoUserBehavior = 0`. `FinalCountdownVisibility = 0` keeps the countdown window on top if someone is present. |
-| Computer lab with changing students | SharedDevices profile; a night window; short snooze sequence; notify the console session (`SharedDeviceBehavior = 1`) if remote sessions should not be interrupted. |
-| Remote desktop hosts | `DeferDuringRdp = 1` defers the restart while a remote session is active. Windows Server is untested ([Known limitations](Known-Limitations)). |
+| Reception, laboratory, classroom, shifts | SharedDevices, with a window in which nobody works |
+| Kiosk that signs in by itself | A night window and `NoUserBehavior = 0`. `FinalCountdownVisibility = 0` keeps the countdown in front |
+| Computer with fast user switching | SharedDevices, or the default with a short list of postponements: each person can use them up for the others |
+| Computer that people also use remotely | `DeferDuringRdp = 1`. Do not use NotifyConsoleOnly there: remote users would not get any reminder |
 
-## Things to know
+Use a group of **devices** for shared computers and give it a policy of its own ([Rollout strategy](Rollout-Strategy)). Tell people that a postponement and *Restart now* count for all.
 
-* One user's snooze affects everyone: communicate the policy to all users of the device.
-* Reminders reach the users who are signed in at that moment; a user who signs in later gets the current reminder and, when a sign-in grace applies, a delay before the countdown can end in a restart ([Deadlines and final countdown](Deadlines-and-Final-Countdown)).
-* The product does not save work or log users off before the restart. It relies on the normal Windows shutdown, which asks apps to close; `RestartBehavior = 2` forces them ([Restart modes](Restart-Modes)).
-* Fast Startup affects shared devices like any other device ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
+## What Windows does with several people
+
+Windows refuses the usual restart request while more than one person is signed in (error 1191). The service then uses an older function of Windows without that check. This was tested with two people signed in at the same time on Windows Server 2022 and 2025; Windows 10 and 11 with fast user switching were not tested ([Validation](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
+
+That function cannot take the place of a shutdown that somebody else has scheduled, for example with `shutdown.exe` (error 1190). With several people signed in, only a restart that closes the apps by force (`RestartBehavior = 2`) can do that ([Known limitations](Known-Limitations)).
+
+The product does not sign people out and does not save their work. Windows asks the apps to close, as in any other restart ([Restart modes](Restart-Modes)).

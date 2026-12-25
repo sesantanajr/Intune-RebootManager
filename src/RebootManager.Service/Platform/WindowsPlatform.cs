@@ -10,8 +10,9 @@ using RebootManager.Core.Policy;
 
 namespace RebootManager.Service.Platform;
 
-/// <summary>Signals an event when anything under HKLM\SOFTWARE\Policies changes (the product key may not exist yet).</summary>
-internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : IDisposable
+/// <summary>Reports that something under HKLM\SOFTWARE\Policies has changed (the product key may not exist yet). What is written while a
+/// change is handled is reported too.</summary>
+internal sealed class PolicyChangeWatcher(Action changed, Action<string> log, Func<RegistryKey?>? open = null, TimeSpan? pause = null) : IDisposable
 {
     private readonly CancellationTokenSource _cts = new();
 
@@ -19,12 +20,12 @@ internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : 
 
     private async Task Loop()
     {
+        var noticed = false;
         while (!_cts.IsCancellationRequested)
         {
             try
             {
-                using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-                using var key = hklm.OpenSubKey(@"SOFTWARE\Policies", writable: false);
+                using var key = (open ?? OpenPolicies)();
                 using var evt = new AutoResetEvent(false);
                 if (key is null)
                 {
@@ -39,14 +40,20 @@ internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : 
                     return;
                 }
 
+                if (noticed)
+                {
+                    noticed = false;
+                    changed(); // only now: Windows reports what is written from here on
+                }
+
                 await Task.Run(() => WaitHandle.WaitAny([evt, _cts.Token.WaitHandle]), _cts.Token).ConfigureAwait(false);
                 if (_cts.IsCancellationRequested)
                 {
                     return;
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(3), _cts.Token).ConfigureAwait(false); // GP writes many values: debounce
-                changed();
+                noticed = true;
+                await Task.Delay(pause ?? TimeSpan.FromSeconds(3), _cts.Token).ConfigureAwait(false); // Group Policy writes many values at once
             }
             catch (OperationCanceledException)
             {
@@ -65,6 +72,12 @@ internal sealed class PolicyChangeWatcher(Action changed, Action<string> log) : 
         _cts.Cancel();
         _cts.Dispose();
     }
+
+    private static RegistryKey? OpenPolicies()
+    {
+        using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        return hklm.OpenSubKey(@"SOFTWARE\Policies", writable: false);
+    }
 }
 
 internal static class SystemClock
@@ -76,115 +89,132 @@ internal static class SystemClock
     public static bool ShuttingDown => Native.GetSystemMetrics(Native.SM_SHUTTINGDOWN) != 0;
 }
 
-/// <summary>Reads boot-related events from the System log. Event 27 of Microsoft-Windows-Kernel-Boot (boot type 0x1 = Fast Startup,
-/// 0x2 = resume from hibernation) is not formally documented by Microsoft and may be absent on some builds; when it is absent a Fast
-/// Startup boot is simply not recognized, which is the conservative outcome. User32 1074 identifies the previous shutdown kind and
-/// EventLog 6008 an unexpected shutdown.</summary>
-internal sealed class BootInspector(Action<string> log)
+/// <summary>Identity of the running kernel: a value in a volatile registry key, which Windows discards when the kernel stops. It survives
+/// sleep, hibernation and Fast Startup, which keep the kernel, and it does not depend on any clock.</summary>
+internal static class KernelSession
 {
-    private static readonly string[] RestartWords = ["restart", "reiniciar", "reinício", "reinicio", "neustart", "redémarrer", "redemarrer", "riavvia", "riavvio", "herstarten"];
-    private static readonly string[] PowerOffWords = ["power off", "shutdown", "desligar", "desligamento", "apagar", "ausschalten", "arrêter", "arreter", "spegnimento", "uitschakelen"];
+    private const string SubKey = "KernelSession";
+    private const string IdValue = "Id";
+    private static string? _id;
+
+    /// <summary>Null when the registry cannot be used: the engine then relies on the clocks.</summary>
+    public static string? Id(Action<string> log)
+    {
+        if (_id is null)
+        {
+            try
+            {
+                using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+                _id = ReadOrCreate(hklm, ProductPaths.ProductRegistryKey);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                log("The identity of the kernel session is not available: " + ex.Message);
+            }
+        }
+
+        return _id;
+    }
+
+    internal static string ReadOrCreate(RegistryKey root, string productKey)
+    {
+        root.CreateSubKey(productKey)!.Dispose(); // the missing parents of a volatile key would be created volatile as well
+        using var key = root.CreateSubKey(productKey + "\\" + SubKey, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile)!;
+        if (key.GetValue(IdValue) is string existing && Guid.TryParse(existing, out _))
+        {
+            return existing;
+        }
+
+        var id = Guid.NewGuid().ToString();
+        key.SetValue(IdValue, id);
+        return id;
+    }
+}
+
+/// <summary>Reads the shutdown and boot events of the System log, from the newest back to the start of the previous kernel, and lets
+/// <see cref="BootEvidence"/> interpret them. Kernel-Boot 27 and Kernel-Power 109 are not formally documented by Microsoft: when they are
+/// absent, a Fast Startup boot is not recognized and the text of User32 1074 is used, which are the conservative outcomes.</summary>
+internal sealed class BootInspector(Action<string> log, string logName = "System")
+{
+    private const string Query =
+        "*[System[(Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=12)" +
+        " or (Provider[@Name='Microsoft-Windows-Kernel-Boot'] and EventID=27)" +
+        " or (Provider[@Name='Microsoft-Windows-Kernel-Power'] and (EventID=41 or EventID=109))" +
+        " or (Provider[@Name='EventLog'] and EventID=6008)" +
+        " or (Provider[@Name='User32'] and EventID=1074)]]";
 
     public BootObservation Observe(DateTime kernelBootUtc)
     {
         try
         {
-            return new BootObservation
-            {
-                Available = true,
-                PreviousShutdown = PreviousShutdown(kernelBootUtc),
-                LastHybridBootUtc = LastKernelBoot(kernelBootUtc, 1),
-                LastHibernateResumeUtc = LastKernelBoot(kernelBootUtc, 2),
-            };
+            return BootEvidence.Classify(Records(), kernelBootUtc);
         }
-        catch (Exception ex) when (ex is EventLogException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is EventLogException or UnauthorizedAccessException or InvalidOperationException or IOException)
         {
             log("Boot events could not be read: " + ex.Message);
-            return new BootObservation { Available = Environment.TickCount64 > 0, PreviousShutdown = ShutdownKind.Unknown };
+            return new BootObservation { Available = false };
         }
     }
 
-    private static ShutdownKind PreviousShutdown(DateTime kernelBootUtc)
+    private IEnumerable<BootRecord> Records()
     {
-        var from = kernelBootUtc.AddDays(-30).ToString("o", CultureInfo.InvariantCulture);
-        var bootIso = kernelBootUtc.AddMinutes(-1).ToString("o", CultureInfo.InvariantCulture);
-        var unexpected = Query($"*[System[Provider[@Name='EventLog'] and (EventID=6008) and TimeCreated[@SystemTime>='{bootIso}']]]", 1);
-        if (unexpected.Count > 0)
+        using var reader = new EventLogReader(new EventLogQuery(logName, PathType.LogName, Query) { ReverseDirection = true });
+        while (reader.ReadEvent() is { } record)
         {
-            return ShutdownKind.Unexpected;
-        }
-
-        var until = kernelBootUtc.AddMinutes(1).ToString("o", CultureInfo.InvariantCulture);
-        var initiated = Query($"*[System[Provider[@Name='User32'] and (EventID=1074) and TimeCreated[@SystemTime>='{from}' and @SystemTime<='{until}']]]", 1);
-        if (initiated.Count == 0)
-        {
-            return ShutdownKind.Unknown;
-        }
-
-        using var e = initiated[0];
-        var type = e.Properties.Count > 4 ? (e.Properties[4].Value as string ?? "").ToLowerInvariant() : "";
-        if (RestartWords.Any(type.Contains))
-        {
-            return ShutdownKind.Restart;
-        }
-
-        return PowerOffWords.Any(type.Contains) ? ShutdownKind.PowerOff : ShutdownKind.Unknown;
-    }
-
-    private static DateTime? LastKernelBoot(DateTime kernelBootUtc, int bootType)
-    {
-        var since = kernelBootUtc.AddMinutes(2).ToString("o", CultureInfo.InvariantCulture);
-        var events = Query($"*[System[Provider[@Name='Microsoft-Windows-Kernel-Boot'] and (EventID=27) and TimeCreated[@SystemTime>='{since}']]]", 20);
-        DateTime? latest = null;
-        foreach (var e in events)
-        {
-            using (e)
+            using (record)
             {
-                if (e.Properties.Count > 0 && Convert.ToInt32(e.Properties[0].Value, CultureInfo.InvariantCulture) == bootType && e.TimeCreated is DateTime t)
+                var utc = record.TimeCreated?.ToUniversalTime() ?? DateTime.MinValue;
+                switch (record.Id)
                 {
-                    var utc = t.ToUniversalTime();
-                    if (latest is null || utc > latest)
-                    {
-                        latest = utc;
-                    }
+                    case 12:
+                        yield return new BootRecord(BootRecordKind.KernelStart, utc);
+                        break;
+                    case 27:
+                        yield return new BootRecord(BootRecordKind.KernelBootType, utc, Number(record));
+                        break;
+                    case 41 or 6008:
+                        yield return new BootRecord(BootRecordKind.UnexpectedShutdown, utc);
+                        break;
+                    case 109:
+                        yield return new BootRecord(BootRecordKind.ShutdownTransition, utc, Number(record));
+                        break;
+                    case 1074:
+                        yield return new BootRecord(BootRecordKind.ShutdownRequested, utc, 0, record.Properties.Count > 4 ? record.Properties[4].Value as string ?? "" : "");
+                        break;
                 }
             }
         }
-
-        return latest;
     }
 
-    private static List<EventRecord> Query(string xpath, int max)
+    private static int Number(EventRecord record)
     {
-        var list = new List<EventRecord>();
-        var query = new EventLogQuery("System", PathType.LogName, xpath) { ReverseDirection = true };
-        using var reader = new EventLogReader(query);
-        for (var i = 0; i < max; i++)
+        try
         {
-            var r = reader.ReadEvent();
-            if (r is null)
-            {
-                break;
-            }
-
-            list.Add(r);
+            return record.Properties.Count > 0 ? Convert.ToInt32(record.Properties[0].Value, CultureInfo.InvariantCulture) : -1;
         }
-
-        return list;
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+        {
+            return -1;
+        }
     }
 }
+
+/// <param name="Sessions">Sessions with a signed-in user.</param>
+/// <param name="Complete">False when Windows did not answer every question: somebody else may be signed in.</param>
+internal sealed record SessionList(IReadOnlyList<SessionInfo> Sessions, bool Complete);
 
 /// <summary>Interactive sessions through the documented WTS API.</summary>
 internal static class WtsSessions
 {
-    public static IReadOnlyList<SessionInfo> Enumerate()
+    public static SessionList Enumerate()
     {
         var list = new List<SessionInfo>();
         if (!Native.WTSEnumerateSessionsW(IntPtr.Zero, 0, 1, out var buffer, out var count))
         {
-            return list;
+            return new SessionList(list, false);
         }
 
+        var complete = true;
         try
         {
             var console = (int)Native.WTSGetActiveConsoleSessionId();
@@ -197,7 +227,8 @@ internal static class WtsSessions
                     continue;
                 }
 
-                var user = QueryString(info.SessionId, Native.WTS_INFO_CLASS.WTSUserName);
+                var user = UserName(info.SessionId);
+                complete &= user is not null;
                 if (string.IsNullOrEmpty(user))
                 {
                     continue;
@@ -205,7 +236,7 @@ internal static class WtsSessions
 
                 var domain = QueryString(info.SessionId, Native.WTS_INFO_CLASS.WTSDomainName);
                 var protocol = QueryShort(info.SessionId, Native.WTS_INFO_CLASS.WTSClientProtocolType);
-                list.Add(new SessionInfo(info.SessionId, string.IsNullOrEmpty(domain) ? user : domain + "\\" + user, info.SessionId == console,
+                list.Add(new SessionInfo(info.SessionId, string.IsNullOrEmpty(domain) ? user! : domain + "\\" + user, info.SessionId == console,
                     protocol == 2, IsLocked(info.SessionId), info.State == Native.WTS_CONNECTSTATE_CLASS.WTSActive));
             }
         }
@@ -214,14 +245,22 @@ internal static class WtsSessions
             Native.WTSFreeMemory(buffer);
         }
 
-        return list;
+        return new SessionList(list, complete);
     }
 
-    private static string QueryString(int session, Native.WTS_INFO_CLASS cls)
+    /// <summary>Empty when nobody is signed in to the session, null when Windows does not tell.</summary>
+    internal static string? UserName(int session) => QueryString(session, Native.WTS_INFO_CLASS.WTSUserName);
+
+    /// <summary>Message box that Windows shows in the session, without a program of this product. It closes by itself.</summary>
+    public static bool ShowMessage(int session, string title, string text, TimeSpan visible) =>
+        Native.WTSSendMessageW(IntPtr.Zero, session, title, title.Length * 2, text, text.Length * 2, Native.MB_ICONWARNING | Native.MB_SETFOREGROUND | Native.MB_TOPMOST,
+            (int)Math.Max(1, visible.TotalSeconds), out _, wait: false);
+
+    private static string? QueryString(int session, Native.WTS_INFO_CLASS cls)
     {
         if (!Native.WTSQuerySessionInformationW(IntPtr.Zero, session, cls, out var buf, out _))
         {
-            return "";
+            return null;
         }
 
         try
@@ -346,62 +385,106 @@ internal static class UserProcessLauncher
     }
 }
 
-/// <summary>InitiateShutdownW with a zero grace period: the countdown already ran in the user interface, so there is no pending
-/// shutdown that would need AbortSystemShutdown. The solution never cancels a shutdown started by anything else.</summary>
+/// <summary>Makes the calls of <see cref="RestartPlan"/> with a zero grace period: the countdown already ran in the user interface, so there
+/// is no pending shutdown that would need AbortSystemShutdown. The solution never cancels a shutdown started by anything else.</summary>
 internal static class RestartExecutor
 {
-    public static (bool Ok, string? Error) Restart(RestartRequest request, string message)
+    private const uint Reason = Native.SHTDN_REASON_MAJOR_OTHER | Native.SHTDN_REASON_MINOR_OTHER | Native.SHTDN_REASON_FLAG_PLANNED;
+
+    /// <param name="request">What the engine authorized.</param>
+    /// <param name="message">Recorded by Windows in the event log.</param>
+    /// <param name="sessionId">Session of the user on whose behalf applications are asked to close, or null when nobody is signed in.</param>
+    public static RestartOutcome Restart(RestartRequest request, string message, int? sessionId)
     {
         EnableShutdownPrivilege();
-        var flags = Native.SHUTDOWN_RESTART;
-        if (request.ForceApplications)
+        var user = sessionId is int id ? OpenUserToken(id) : IntPtr.Zero;
+        try
         {
-            flags |= Native.SHUTDOWN_FORCE_OTHERS;
+            return RestartPlan.Execute(request, user != IntPtr.Zero, step => step.Caller == RestartCaller.Service ? Call(step, message) : CallAs(user, step, message));
         }
-
-        if (request.InstallUpdates)
+        finally
         {
-            flags |= Native.SHUTDOWN_INSTALL_UPDATES;
-        }
-
-        var reason = Native.SHTDN_REASON_MAJOR_OTHER | Native.SHTDN_REASON_MINOR_OTHER | Native.SHTDN_REASON_FLAG_PLANNED;
-        var rc = Native.InitiateShutdownW(null, message, 0, flags, reason);
-        if (rc == 0)
-        {
-            return (true, null);
-        }
-
-        if (request.InstallUpdates && rc == 87)
-        {
-            // No updates staged for installation: retry without the flag.
-            rc = Native.InitiateShutdownW(null, message, 0, flags & ~Native.SHUTDOWN_INSTALL_UPDATES, reason);
-            if (rc == 0)
+            if (user != IntPtr.Zero)
             {
-                return (true, null);
+                Native.CloseHandle(user);
             }
         }
-
-        return (false, new Win32Exception((int)rc).Message + $" (0x{rc:X})");
     }
 
-    private static void EnableShutdownPrivilege()
+    private static int Call(RestartStep step, string message)
     {
-        if (!Native.OpenProcessToken(Native.GetCurrentProcess(), Native.TOKEN_ADJUST_PRIVILEGES | Native.TOKEN_QUERY, out var token))
+        if (step.Api == RestartApi.InitiateSystemShutdown)
         {
-            return;
+            return Native.InitiateSystemShutdownExW(null, message, 0, step.Force, true, Reason) ? 0 : Marshal.GetLastWin32Error();
+        }
+
+        var flags = Native.SHUTDOWN_RESTART;
+        flags |= step.Force ? Native.SHUTDOWN_FORCE_OTHERS | Native.SHUTDOWN_FORCE_SELF : 0;
+        flags |= step.InstallUpdates ? Native.SHUTDOWN_INSTALL_UPDATES : 0;
+        flags |= step.ReopenApps ? Native.SHUTDOWN_RESTARTAPPS : 0;
+        flags |= step.ReplaceScheduledShutdown ? Native.SHUTDOWN_GRACE_OVERRIDE : 0;
+        return (int)Native.InitiateShutdownW(null, message, 0, flags, Reason);
+    }
+
+    private static int CallAs(IntPtr user, RestartStep step, string message)
+    {
+        if (!Native.ImpersonateLoggedOnUser(user))
+        {
+            return Marshal.GetLastWin32Error();
         }
 
         try
         {
-            if (Native.LookupPrivilegeValueW(null, "SeShutdownPrivilege", out var luid))
+            return Call(step, message);
+        }
+        finally
+        {
+            if (!Native.RevertToSelf())
             {
-                var tp = new Native.TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = Native.SE_PRIVILEGE_ENABLED };
-                Native.AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+                Environment.FailFast("The service could not return to its own identity.");
             }
+        }
+    }
+
+    /// <summary>Impersonation token of the user with the shutdown privilege enabled, or zero when it cannot be obtained.</summary>
+    private static IntPtr OpenUserToken(int sessionId)
+    {
+        if (!Native.WTSQueryUserToken(sessionId, out var token))
+        {
+            return IntPtr.Zero;
+        }
+
+        try
+        {
+            if (!Native.DuplicateTokenEx(token, Native.TOKEN_ALL_ACCESS, IntPtr.Zero, 2 /* SecurityImpersonation */, 2 /* TokenImpersonation */, out var copy))
+            {
+                return IntPtr.Zero;
+            }
+
+            EnableShutdownPrivilege(copy); // users who do not hold it are refused with error 5 and the service makes the call
+            return copy;
         }
         finally
         {
             Native.CloseHandle(token);
+        }
+    }
+
+    private static void EnableShutdownPrivilege()
+    {
+        if (Native.OpenProcessToken(Native.GetCurrentProcess(), Native.TOKEN_ADJUST_PRIVILEGES | Native.TOKEN_QUERY, out var token))
+        {
+            EnableShutdownPrivilege(token);
+            Native.CloseHandle(token);
+        }
+    }
+
+    private static void EnableShutdownPrivilege(IntPtr token)
+    {
+        if (Native.LookupPrivilegeValueW(null, "SeShutdownPrivilege", out var luid))
+        {
+            var tp = new Native.TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = Native.SE_PRIVILEGE_ENABLED };
+            Native.AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
         }
     }
 }
@@ -410,35 +493,23 @@ internal static class RestartExecutor
 /// Servicing RebootPending key. Heuristic only (logged, never decisive): PendingFileRenameOperations.</summary>
 internal static class PendingRestartDetector
 {
-    public static PendingRestartInfo Detect(Action<string> log)
+    public static PendingRestartInfo Detect(Action<string> log, Func<bool>? windowsUpdateAgent = null)
     {
         var sources = new List<string>();
         var heuristics = new List<string>();
+        var answered = true;
         try
         {
-            var type = Type.GetTypeFromProgID("Microsoft.Update.SystemInfo");
-            if (type is not null)
+            if ((windowsUpdateAgent ?? WindowsUpdateAgent)())
             {
-                var obj = Activator.CreateInstance(type);
-                try
-                {
-                    if (obj is not null && type.InvokeMember("RebootRequired", System.Reflection.BindingFlags.GetProperty, null, obj, null) is true)
-                    {
-                        sources.Add("WindowsUpdateAgent");
-                    }
-                }
-                finally
-                {
-                    if (obj is not null && Marshal.IsComObject(obj))
-                    {
-                        Marshal.FinalReleaseComObject(obj);
-                    }
-                }
+                sources.Add("WindowsUpdateAgent");
             }
         }
-        catch (Exception ex) when (ex is COMException or System.Reflection.TargetInvocationException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            log("Windows Update Agent query failed: " + ex.Message);
+            // The agent is a component of Windows that can be damaged in any way. The other signs below do not need it.
+            answered = false;
+            log("Windows Update Agent query failed: " + ex.GetBaseException().Message);
         }
 
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
@@ -466,7 +537,24 @@ internal static class PendingRestartDetector
             }
         }
 
-        return new PendingRestartInfo(sources.Count > 0, sources, heuristics);
+        return new PendingRestartInfo(sources.Count > 0, sources, heuristics, Known: answered || sources.Count > 0);
+    }
+
+    private static bool WindowsUpdateAgent()
+    {
+        var type = Type.GetTypeFromProgID("Microsoft.Update.SystemInfo");
+        var obj = type is null ? null : Activator.CreateInstance(type);
+        try
+        {
+            return obj is not null && type!.InvokeMember("RebootRequired", System.Reflection.BindingFlags.GetProperty, null, obj, null) is true;
+        }
+        finally
+        {
+            if (obj is not null && Marshal.IsComObject(obj))
+            {
+                Marshal.FinalReleaseComObject(obj);
+            }
+        }
     }
 }
 
@@ -504,22 +592,40 @@ internal static class HostSignals
         return set;
     }
 
-    /// <summary>Windows Installer holds the Global\_MSIExecute mutex while an installation transaction runs.</summary>
-    public static bool WindowsInstallerBusy()
+    /// <summary>Windows Installer owns the Global\_MSIExecute mutex while an installation transaction runs. The mutex itself stays
+    /// around after the transaction, so its existence alone says nothing.</summary>
+    public static bool WindowsInstallerBusy() => IsMutexOwned(@"Global\_MSIExecute");
+
+    internal static bool IsMutexOwned(string name)
     {
         try
         {
-            if (Mutex.TryOpenExisting(@"Global\_MSIExecute", out var m))
+            if (!Mutex.TryOpenExisting(name, out var mutex))
             {
-                m.Dispose();
-                return true;
+                return false;
+            }
+
+            using (mutex)
+            {
+                try
+                {
+                    if (!mutex.WaitOne(0))
+                    {
+                        return true;
+                    }
+                }
+                catch (AbandonedMutexException)
+                {
+                    // The owner ended without releasing it: this thread owns it now.
+                }
+
+                mutex.ReleaseMutex();
+                return false;
             }
         }
         catch (UnauthorizedAccessException)
         {
             return true;
         }
-
-        return false;
     }
 }

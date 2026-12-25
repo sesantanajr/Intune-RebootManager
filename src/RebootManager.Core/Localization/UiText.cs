@@ -19,6 +19,9 @@ public static class UiText
         ["Message.Normal"] = (
             "Your computer has been running for {UptimeDays} days without a restart. Restart when convenient to finish updates and keep it running well.",
             "O computador está ligado há {UptimeDays} dias sem reiniciar. Reinicie quando for conveniente para concluir atualizações e manter o bom funcionamento."),
+        ["Message.Normal.Hours"] = (
+            "Your computer has been running for {UptimeHours} hours without a restart. Restart when convenient to finish updates and keep it running well.",
+            "O computador está ligado há {UptimeHours} horas sem reiniciar. Reinicie quando for conveniente para concluir atualizações e manter o bom funcionamento."),
         ["Message.Warning"] = (
             "Your computer needs a restart. Save your work and restart before {Deadline}.",
             "O computador precisa ser reiniciado. Salve seu trabalho e reinicie antes de {Deadline}."),
@@ -31,6 +34,9 @@ public static class UiText
         ["Message.FinalCountdown"] = (
             "Your computer will restart in {Countdown}. Save your work and close your apps now.",
             "O computador será reiniciado em {Countdown}. Salve seu trabalho e feche os aplicativos agora."),
+        ["Message.Announcement"] = (
+            "Your computer will restart automatically at {0}. Save your work and close your apps now.",
+            "O computador será reiniciado automaticamente em {0}. Salve seu trabalho e feche os aplicativos agora."),
         ["Label.Uptime"] = ("Time since last restart", "Tempo desde a última reinicialização"),
         ["Label.Deadline"] = ("Restart deadline", "Prazo para reiniciar"),
         ["Label.Snoozes"] = ("Postponements left", "Adiamentos restantes"),
@@ -39,13 +45,18 @@ public static class UiText
         ["Label.Countdown"] = ("Restarting in", "Reiniciando em"),
         ["Label.SnoozedUntil"] = ("Postponed until {0}", "Adiado até {0}"),
         ["Label.ScheduledFor"] = ("Restart scheduled for {0}", "Reinicialização agendada para {0}"),
+        ["Label.LastSnooze"] = (
+            "This is the last postponement. When it ends, your computer restarts after a countdown.",
+            "Este é o último adiamento. Quando ele terminar, o computador será reiniciado após uma contagem regressiva."),
         ["Label.PendingUpdates"] = ("Windows updates are waiting for this restart.", "Atualizações do Windows aguardam esta reinicialização."),
         ["Label.Deferred"] = ("Automatic restart on hold: {0}", "Reinicialização automática em espera: {0}"),
+        ["Label.Contact"] = ("Support: {0}", "Suporte: {0}"),
         ["Label.Preview"] = ("Preview: sample data, no restart will happen", "Pré-visualização: dados de exemplo, nenhuma reinicialização ocorrerá"),
         ["Button.RestartNow"] = ("Restart now", "Reiniciar agora"),
         ["Button.Snooze"] = ("Remind me later", "Lembrar mais tarde"),
         ["Button.SnoozeFor"] = ("Postpone {0}", "Adiar {0}"),
         ["Button.Schedule"] = ("Schedule", "Agendar"),
+        ["Button.CancelSchedule"] = ("Cancel schedule", "Cancelar agendamento"),
         ["Button.Support"] = ("Get help", "Obter ajuda"),
         ["Button.Close"] = ("Close", "Fechar"),
         ["Button.Ok"] = ("OK", "OK"),
@@ -53,6 +64,9 @@ public static class UiText
         ["Button.Open"] = ("Open", "Abrir"),
         ["Confirm.Title"] = ("Restart now?", "Reiniciar agora?"),
         ["Confirm.Text"] = ("Save your work first. Open apps will be asked to close.", "Salve seu trabalho antes. Os aplicativos abertos serão solicitados a fechar."),
+        ["Confirm.TextOthers"] = (
+            "Other people are signed in to this computer. Restarting ends their sessions too, and they can lose unsaved work. Save your own work first.",
+            "Outras pessoas estão conectadas a este computador. Reiniciar encerra também as sessões delas, e elas podem perder trabalho não salvo. Salve o seu trabalho antes."),
         ["Schedule.Title"] = ("Schedule the restart", "Agendar a reinicialização"),
         ["Schedule.Text"] = ("Choose when your computer should restart. The time must be before the deadline.", "Escolha quando o computador deve reiniciar. O horário precisa ser anterior ao prazo."),
         ["Snooze.Choose"] = ("Postpone for", "Adiar por"),
@@ -62,7 +76,25 @@ public static class UiText
         ["Result.Snoozed"] = ("Reminder postponed.", "Lembrete adiado."),
         ["Result.Scheduled"] = ("Restart scheduled.", "Reinicialização agendada."),
         ["Result.Restarting"] = ("Restart requested. Windows is closing your apps.", "Reinicialização solicitada. O Windows está fechando os aplicativos."),
+        ["Result.ScheduleCancelled"] = ("Scheduled restart cancelled.", "Agendamento cancelado."),
+        ["Result.NotRestarted"] = (
+            "The restart did not happen. An app may have stopped it. Save your work, close your apps and try again.",
+            "A reinicialização não aconteceu. Um aplicativo pode ter impedido. Salve seu trabalho, feche os aplicativos e tente de novo."),
         ["Result.Rejected"] = ("The request was not accepted: {0}", "A solicitação não foi aceita: {0}"),
+        ["Rejected.NotAllowed"] = ("This option is not available at the moment.", "Esta opção não está disponível no momento."),
+        ["Rejected.AlreadySnoozed"] = ("The reminder is already postponed.", "O lembrete já está adiado."),
+        ["Rejected.NoSnoozeLeft"] = ("There are no postponements left.", "Não há mais adiamentos disponíveis."),
+        ["Rejected.InvalidDuration"] = ("This postponement is no longer available. Choose another one.", "Este adiamento não está mais disponível. Escolha outro."),
+        ["Rejected.InvalidTime"] = (
+            "This time is no longer available. Choose a time at least 15 minutes from now and before the deadline.",
+            "Este horário não está mais disponível. Escolha um horário a pelo menos 15 minutos de agora e antes do prazo."),
+        ["Rejected.CountdownActive"] = ("The restart can no longer be postponed. Save your work now.", "A reinicialização não pode mais ser adiada. Salve seu trabalho agora."),
+        ["Rejected.RateLimited"] = ("Too many requests in a short time. Wait a minute and try again.", "Muitas solicitações em pouco tempo. Aguarde um minuto e tente de novo."),
+        ["Rejected.Busy"] = ("The service is busy and did nothing. Try again in a minute.", "O serviço está ocupado e não fez nada. Tente de novo em um minuto."),
+        ["Rejected.Denied"] = ("This session cannot control the restart of this computer.", "Esta sessão não pode controlar a reinicialização deste computador."),
+        ["Rejected.RestartRefused"] = (
+            "Windows did not accept the restart: {0}. Save your work and restart from the Start menu.",
+            "O Windows não aceitou a reinicialização: {0}. Salve seu trabalho e reinicie pelo menu Iniciar."),
         ["Error.Service"] = ("The Reboot Manager service is not available. Try again in a few minutes.", "O serviço do Reboot Manager não está disponível. Tente novamente em alguns minutos."),
         ["Reason.Presentation"] = ("presentation in progress", "apresentação em andamento"),
         ["Reason.Meeting"] = ("meeting in progress", "reunião em andamento"),
@@ -80,6 +112,7 @@ public static class UiText
         ["Reason.RebootLoopProtection"] = ("paused after several recent restarts", "pausada após várias reinicializações recentes"),
         ["Reason.WaitingForUserSession"] = ("waiting for a user to sign in", "aguardando um usuário entrar"),
         ["Reason.SystemShuttingDown"] = ("Windows is already shutting down", "o Windows já está desligando"),
+        ["Reason.BootInformationUnavailable"] = ("Windows has not reported its last start yet", "o Windows ainda não informou a última inicialização"),
         ["Reason.Other"] = ("{0}", "{0}"),
         ["Duration.Days"] = ("{0} d {1} h", "{0} d {1} h"),
         ["Duration.Hours"] = ("{0} h {1} min", "{0} h {1} min"),
@@ -106,7 +139,7 @@ public static class UiText
     public static string DeferralReason(string code, string language)
     {
         var body = code.StartsWith("Exception:", StringComparison.Ordinal) ? code["Exception:".Length..] : code;
-        var parts = body.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(part =>
+        var parts = body.SplitTrimmed(removeEmpty: true).Select(part =>
         {
             var colon = part.IndexOf(':');
             var kind = colon < 0 ? part : part[..colon];

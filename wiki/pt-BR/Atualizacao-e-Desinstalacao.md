@@ -2,98 +2,89 @@
 
 English: [Upgrade and Uninstall](Upgrade-and-Uninstall)
 
-Esta página descreve como atualizar o Reboot Manager sem perder o ciclo dos dispositivos, como desinstalá-lo e o que permanece depois. Em todos os casos o `Install.ps1` e o `Uninstall.ps1` **nunca reiniciam** o computador e **nunca alteram a política** de configuração: ela pertence ao Intune ou ao Group Policy.
+Uma atualização troca a versão instalada no lugar e mantém o ciclo de reinicialização. Se algo der errado, a versão anterior volta. A desinstalação remove os programas e o ciclo, mas não toca na sua política. **Nenhuma dessas operações reinicia o computador.**
 
-## Atualizar
+## Atualizar pelo Intune
 
-A atualização é uma nova execução do `Install.ps1` com o pacote da versão mais recente.
+1. Crie um novo app Win32 com os arquivos da nova release ([Intune: app Win32](Intune-App-Win32)).
+2. Na página **Supersedence** (Substituição), adicione o app da versão antiga e defina *Uninstall previous version* como **No**. A versão nova troca a antiga no lugar; uma desinstalação no meio jogaria o ciclo fora.
+3. Atribua o app novo primeiro a um grupo piloto e depois aos grupos do app antigo. Um app que substitui outro não é instalado sozinho: precisa da própria atribuição.
 
-### O que acontece
+Também é possível trocar o arquivo do pacote e o script de detecção no app existente. Nesse caso não há fase piloto.
 
-1. O script verifica o `manifest.json` do pacote (SHA-256 de cada arquivo). Se algo não corresponder, termina com código **1603** e não toca na instalação existente.
-2. Registra a versão anterior e a nova nos logs (`Installing version X (previous: Y)`).
-3. Para o serviço (espera até 60 segundos) e os agentes.
-4. Copia os binários para uma pasta de preparação (`...\RebootManager.staging`), renomeia a pasta antiga para `.old`, promove a nova e apaga a antiga. Uma cópia que falha não deixa a instalação pela metade.
-5. Mantém **estado, cache e logs existentes**, reaplica as permissões e copia de novo as imagens de identidade visual do pacote, se houver.
-6. Registra a origem de eventos e o serviço de novo, grava a nova versão em `HKLM\SOFTWARE\Jornada365\RebootManager\Version` e inicia o serviço.
-7. Ao iniciar, o serviço detecta que a versão mudou e registra o evento **1800** ("Application updated from X to Y; the cycle continues").
+Vem da versão 1.0? Leia antes [Novidades da versão 2.0](Novidades): as reinicializações automáticas que a versão 1.0 não conseguia fazer agora acontecem de verdade.
 
-### O ciclo continua
+## O que o instalador faz
 
-O estado do ciclo (último boot válido, adiamentos, prazos) é preservado. Um dispositivo que já usou três dos cinco adiamentos continua com dois. A atualização não reinicia o computador nem zera o uptime do ciclo. O teste de ponta a ponta do repositório inclui o caso "reinstalar mantém o ciclo". Veja [Testes e simulação](Testes-e-Simulacao).
+O `Install.ps1` funciona como uma transação. A versão instalada continua funcionando até que tudo esteja pronto.
 
-### Pelo Intune
+| Etapa | O que acontece | Se falhar |
+|---|---|---|
+| 1. Conferir | Direitos de administrador, nenhuma outra instalação em andamento, SHA-256 de cada arquivo do pacote, versão do Windows, arquitetura, .NET Framework, espaço em disco, nenhuma versão mais nova instalada | Nada foi mudado. Código 1603, 1618, 1633, 1638 ou 1 |
+| 2. Preparar | Os arquivos novos são copiados para uma pasta ao lado da instalação e conferidos de novo | Nada foi mudado |
+| 3. Trocar | O caminho de volta é anotado, o serviço e os agentes param, os arquivos são trocados e o serviço é registrado | A versão anterior volta e é iniciada |
+| 4. Confirmar | O novo serviço precisa iniciar e responder em até 90 segundos. Só então a nova versão e a entrada em *Configurações > Aplicativos* são registradas | A versão anterior volta e é iniciada |
+| 5. Limpar | Os arquivos antigos são removidos e as imagens de identidade visual do pacote são copiadas | Só um aviso; a próxima instalação limpa |
 
-A regra de detecção do app (`Detect.ps1`) considera o app instalado quando a versão registrada é **igual ou maior** que a versão carimbada no script. Para publicar uma versão nova:
+**Quando a instalação é interrompida** na etapa 3 ou 4, por exemplo por falta de energia, a anotação do caminho de volta fica ao lado da instalação (`C:\Program Files\Jornada365\RebootManager.undo`). A próxima instalação primeiro traz a versão anterior de volta e depois recomeça. A [correção de saúde](Intune-Correcoes) e o `Repair.ps1` também a trazem de volta. Até lá, o Intune não detecta o app e o instala de novo.
 
-1. Gere o novo pacote e o novo `Detect.ps1` com `Build-IntunePackage.ps1` (a versão esperada é carimbada nele). Veja [Compilando o código](Compilando-o-Codigo).
-2. Atualize o app Win32 existente com o novo `.intunewin` e o novo script de detecção, ou crie um novo app e use a funcionalidade de substituição do Intune. O repositório documenta o comportamento dos scripts; os detalhes de substituição e dependência são do Intune e não são verificados aqui.
-3. Atribua primeiro a um grupo piloto, como na primeira implantação. Veja [Estratégia de implantação](Estrategia-de-Implantacao).
-
-Como a detecção é "maior ou igual", um pacote **mais antigo** não substitui uma versão mais nova (o Intune a considera instalada). O `Install.ps1`, por si só, não impede um downgrade se for executado manualmente; o repositório não define uma regra de bloqueio de versões anteriores.
-
-### Atualizar as políticas
-
-Versões novas podem acrescentar políticas. Atualize o ADMX/ADML no Group Policy (basta substituir os arquivos) ou no Intune (veja as regras de reenvio em [Intune: importação de ADMX](Intune-Importacao-ADMX)). Valores já configurados permanecem. O produto ignora valores desconhecidos com um aviso. Leia o `CHANGELOG.md` do repositório antes de atualizar.
-
-## Reparar
-
-Se o serviço, as pastas ou as permissões estiverem danificados e os binários existirem, execute `Repair.ps1` (instalado em `Program Files\Jornada365\RebootManager\Scripts`). Ele recria as pastas e permissões, registra de novo a origem de eventos e o serviço e o inicia, mantendo o estado. Códigos: `0` reparado ou saudável, `1` falha, `2` binários ausentes (reimplante o app). Veja [Referência dos scripts](Referencia-dos-Scripts).
-
-## Redefinir o estado do ciclo
-
-Para suporte, `Reset-State.ps1` move `state.json` e seu backup para a pasta `Diagnostics` (com sufixo `.reset-<data e hora>`) e inicia o serviço. O novo ciclo parte do boot atual, com a carência da primeira instalação e o aviso mínimo, de modo que não há reinicialização imediata. A política não muda.
+O `State\state.json`, os logs e a política não são tocados. O serviço registra o evento 1800 (*Application updated from … to …; the cycle continues*). Adiamentos, prazos e o orçamento de exceções continuam, a menos que reinicializações automáticas da versão anterior tenham falhado no computador: nesse caso os lembretes recomeçam com todos os adiamentos e o aviso mínimo inteiro, e um segundo evento 1800 diz isso.
 
 ```powershell
-& "$env:ProgramFiles\Jornada365\RebootManager\Scripts\Reset-State.ps1" -WhatIf
-& "$env:ProgramFiles\Jornada365\RebootManager\Scripts\Reset-State.ps1" -Force
+# Só confere o pacote e este computador; nada é mudado
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1 -WhatIf
 ```
+
+## Voltar a uma versão mais antiga
+
+O `Install.ps1` se recusa a trocar uma versão mais nova (código 1638). Para voltar de propósito, use o pacote da versão mais antiga com `-AllowDowngrade`. Os pacotes da versão 1.0 não têm essa verificação. No Intune, use também o script de detecção da versão mais antiga, porque a detecção aceita a mesma versão ou uma mais nova. Todas as releases continuam na página [Releases](https://github.com/sesantanajr/Intune-RebootManager/releases).
+
+Para parar as reinicializações automáticas sem mexer no software, defina `AuditMode = 1` ou `Enabled = 0` na política ([Estratégia de implantação](Estrategia-de-Implantacao)).
 
 ## Desinstalar
 
-Comando de desinstalação do app Win32:
+No Intune, use o comando de desinstalação do app. Em um único computador, use *Configurações > Aplicativos > Jornada 365 Reboot Manager* ou execute o script:
 
-```text
+```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1
-```
-
-| O que o `Uninstall.ps1` faz | Detalhe |
-|---|---|
-| Serviço | Para (espera até 60 segundos) e remove `J365RebootManager`. Se o serviço ficar "marcado para exclusão", ele some quando os handles forem fechados. |
-| Agentes | Fecha os agentes em execução. |
-| Atalho | Remove o atalho do menu Iniciar usado para o AppUserModelID, quando está dentro da pasta de programas de todos os usuários. |
-| Binários | Remove `C:\Program Files\Jornada365\RebootManager` (e a pasta `Jornada365` se ficar vazia). |
-| Dados | Remove `State` e `Cache`. Com `-RemoveAllData`, remove a pasta de dados inteira (inclusive `Logs`, `Assets` e `Diagnostics`). |
-| Registro do produto | Remove `HKLM\SOFTWARE\Jornada365\RebootManager`, incluindo `Status`. |
-| Origem de eventos | Remove `Jornada365-RebootManager` somente com `-RemoveAllData`. |
-
-Códigos de saída: `0` sucesso, `1` falha.
-
-### O que permanece
-
-| Item | Observação |
-|---|---|
-| **Política** (`HKLM\SOFTWARE\Policies\Jornada365\RebootManager`) | **Nunca é removida pelo script.** Remova a atribuição do perfil do Intune ou do GPO para limpá-la. O desinstalador registra uma nota no log quando ela existe. |
-| Logs e diagnósticos | Permanecem sem `-RemoveAllData`. Logs gravados na pasta do Intune Management Extension não pertencem à pasta de dados e permanecem mesmo com `-RemoveAllData`. |
-| `HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager` | Chave de cada usuário (nome e ícone do toast); **não é removida** pelo script. É inofensiva sem o produto. |
-| Modelo ADMX | Continua importado no Intune ou no Central Store até você removê-lo. |
-
-### Desinstalação completa
-
-Para remover logs e a origem de eventos, o comando precisa do parâmetro. O Intune permite informar o comando de desinstalação que você preferir:
-
-```text
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Uninstall.ps1 -RemoveAllData
 ```
 
-Depois, remova a atribuição da política (perfil do Intune e GPO) e, se quiser, o modelo ADMX. A desinstalação sempre descarta o estado do ciclo (`State`): uma nova instalação depois dela começa um ciclo novo, com a carência da primeira instalação. Para manter o ciclo, **atualize** (reexecute o `Install.ps1`) em vez de desinstalar.
+Códigos de saída: 0 removido (ou não estava instalado), 1 falhou, 1602 o usuário recusou os direitos de administrador (`-Elevate`), 1618 outra instalação em andamento ou arquivos em uso. Um arquivo aberto por outro programa não segura o resto: o produto é removido, e o arquivo sai quando o script roda de novo.
 
-### Desinstalar sem a política
+| Item | Desinstalação | Com `-RemoveAllData` |
+|---|---|---|
+| Serviço, agentes, programas, atalho do menu Iniciar, entrada em *Configurações > Aplicativos*, chave do produto | Removidos | Removidos |
+| Ciclo (`State`) e cache de imagens (`Cache`) | Removidos | Removidos |
+| Identidade das notificações no registro dos usuários conectados | Removida | Removida |
+| Logs, diagnósticos, `Assets` | **Mantidos** | Removidos |
+| Origem de eventos `Jornada365-RebootManager` | Mantida | Removida |
+| Chave de política `HKLM\SOFTWARE\Policies\Jornada365\RebootManager` | **Mantida**: pertence ao Intune ou à Política de Grupo | Mantida |
+| Logs na pasta do Intune Management Extension | Mantidos | Mantidos |
 
-Se você desinstalar o produto e mantiver a política, os valores permanecem no registro sem efeito. Se reinstalar depois, a política antiga volta a valer imediatamente: confira os valores (`Get-Configuration.ps1`) antes de reinstalar.
+Usuários que não estão conectados durante a remoção ficam com uma entrada de registro sem uso, com o nome e o ícone das notificações (`HKCU\Software\Classes\AppUserModelId\Jornada365.RebootManager`).
 
-## Veja também
+Uma instalação posterior começa um ciclo novo, com a carência da primeira instalação. Se a política ainda estiver atribuída, ela volta a valer imediatamente.
 
-* [Intune: app Win32](Intune-App-Win32)
-* [Solução de problemas](Solucao-de-Problemas)
-* [Registros de log](Registros-de-Log)
+## Reparar
+
+O `Repair.ps1` traz a versão anterior de volta quando a última instalação foi interrompida. Nos outros casos, compara os arquivos instalados com a lista do pacote, restaura permissões, origem de eventos, serviço e ações de recuperação, e inicia o serviço. Um serviço que está em execução mas não responde é reiniciado. O ciclo é mantido.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Jornada365\RebootManager\Scripts\Repair.ps1"
+```
+
+Códigos de saída: 0 o serviço funciona e responde, 1 falhou, 2 não instalado ou arquivos danificados (implante o app de novo), 1618 outra instalação em andamento ou arquivos em uso. A correção de saúde do Intune executa este script ([Intune: Correções](Intune-Correcoes)).
+
+## Redefinir o ciclo
+
+O `Reset-State.ps1` é para suporte. Ele para o serviço, move o ciclo para a pasta `Diagnostics` e inicia o serviço. O novo ciclo tem a carência da primeira instalação e o aviso mínimo; por isso, nunca causa uma reinicialização imediata ([Referência dos scripts](Referencia-dos-Scripts)).
+
+## Remover o produto por completo
+
+1. Remova a atribuição do perfil do Intune, ou desvincule a GPO, para que os valores de política desapareçam.
+2. Desinstale o app; em dispositivos de laboratório, com `-RemoveAllData`.
+3. Exclua o perfil e depois o ADMX importado no Intune, se não precisar mais deles.
+4. Exclua as Correções e a política de conformidade, se você as criou.
+
+O log de instalação e remoção é `J365-RebootManager-Install.log` ([Registros de log](Registros-de-Log)). Os testes de ponta a ponta cobrem instalação, atualização da versão 1.0, atualizações que falham ou são interrompidas, reparo e remoção em computadores Windows reais ([Testes e simulação](Testes-e-Simulacao)).

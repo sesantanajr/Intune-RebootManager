@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using RebootManager.Core.Localization;
 using RebootManager.Core.Policy;
 using RebootManager.Core.Templating;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 
@@ -68,9 +68,33 @@ public sealed partial class LocalizationTests
         }
     }
 
-    private static string RepoRoot()
+    [Theory]
+    [InlineData("en-US", "Example: ")]
+    [InlineData("pt-BR", "Exemplo: ")]
+    public void Examples_in_the_help_texts_are_valid_policies(string language, string label)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        var help = XDocument.Load(Path.Combine(RepoRoot(), "policies", language, "Intune-RebootManager.adml"));
+        var examples = help.Descendants().Where(e => e.Name.LocalName == "string").SelectMany(e => e.Value.Split('\n')).Where(l => l.StartsWith(label, StringComparison.Ordinal)).ToList();
+        Assert.Equal(102, examples.Count);
+        foreach (var example in examples)
+        {
+            var values = new Dictionary<string, object>();
+            foreach (var pair in Regex.Split(example.Trim().Substring(label.Length), @"; (?=\w+=)"))
+            {
+                var name = pair.Substring(0, pair.IndexOf('='));
+                var text = pair.Substring(name.Length + 1).Trim('"'); // texts are between quotes, as in a .reg file
+                values[name] = PolicyCatalog.Values.Single(v => v.ValueName == name).Kind == PolicyValueKind.Text ? text : int.Parse(text, CultureInfo.InvariantCulture);
+            }
+
+            var result = PolicyLoader.Load(values);
+            Assert.True(result.IsValid && !result.Issues.Any(i => values.ContainsKey(i.ValueName)), $"{example}: {string.Join("; ", result.Issues)}");
+        }
+    }
+
+    /// <summary>From the location of this source file, so the tests can be built into any folder.</summary>
+    private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "")
+    {
+        var dir = new FileInfo(source).Directory;
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
         {
             dir = dir.Parent;
@@ -87,8 +111,7 @@ public sealed partial class LocalizationTests
     public void Deferral_codes_are_shown_as_text(string code, string language, string expected) =>
         Assert.Equal(expected, UiText.DeferralReason(code, language));
 
-    private static string[] Placeholders(string s) => [.. PlaceholderRegex().Matches(s).Select(m => m.Value).Order(StringComparer.Ordinal)];
+    private static string[] Placeholders(string s) => [.. PlaceholderPattern.Matches(s).Cast<Match>().Select(m => m.Value).OrderBy(v => v, StringComparer.Ordinal)];
 
-    [GeneratedRegex(@"\{[A-Za-z0-9]+(:[^}]*)?\}")]
-    private static partial Regex PlaceholderRegex();
+    private static readonly Regex PlaceholderPattern = new(@"\{[A-Za-z0-9]+(:[^}]*)?\}", RegexOptions.CultureInvariant);
 }

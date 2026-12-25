@@ -11,9 +11,9 @@ O Reboot Manager convive com o Windows Update, o Intune e o Configuration Manage
 | `WindowsUpdateAgent` | `Microsoft.Update.SystemInfo.RebootRequired` (API do Windows Update Agent) | Sinal oficial da Microsoft |
 | `WindowsUpdateRebootRequiredKey` | Chave `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` | Convenção, não contrato de API |
 | `ComponentBasedServicing` | Chave `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` | Convenção, não contrato de API |
-| `PendingFileRenameOperations` | Valor em `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` | Heurística: só registrada, nunca dispara nada sozinha |
+| `PendingFileRenameOperations` | Valor em `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` | Só um indício: vai para o log do serviço, nunca dispara nada |
 
-Qualquer um dos três primeiros sinais marca a reinicialização como pendente. A Microsoft documenta oficialmente apenas a API do Windows Update Agent; o significado das chaves de registro é uma convenção usada pela comunidade e pode mudar. O resultado é guardado em cache por 5 minutos.
+Qualquer um dos três primeiros sinais marca a reinicialização como pendente. A Microsoft documenta oficialmente apenas a API do Windows Update Agent; o significado das chaves de registro é uma convenção usada pela comunidade e pode mudar. O resultado é guardado em cache por 5 minutos. A chave de status mostra o resultado (`PendingUpdateRestart`), e uma linha no log do serviço diz quais são os sinais sempre que eles mudam ([Status e relatórios](Status-e-Relatorios), [Registros de log](Registros-de-Log)).
 
 ## Políticas
 
@@ -23,7 +23,7 @@ Qualquer um dos três primeiros sinais marca a reinicialização como pendente. 
 | Coordenar com Solicitações de Reinicialização Existentes | `CoordinateRestartRequests` | Habilitado (1) | Nunca solicita reinicialização enquanto o Windows já está desligando e usa `SHUTDOWN_INSTALL_UPDATES` quando há atualização pendente. Desabilitado: a reinicialização é solicitada sem esse sinalizador (as demais proteções sempre se aplicam). |
 | Configurar a Notificação de Reinicialização Pendente | `PendingRestartNotification` | `0` = KeepUptimeCycle | `0`: a pendência só é mencionada nas mensagens. `1` (AdvanceCycle): a fase de aviso começa imediatamente e o prazo passa a ser o menor entre o prazo de uptime e `PendingRestartDeadlineHours`. |
 | Configurar o Prazo da Reinicialização Pendente | `PendingRestartDeadlineHours` | 72 (faixa 1 a 720) | Horas após a primeira detecção até o prazo, quando `AdvanceCycle` está selecionado. O aviso mínimo e as carências continuam valendo. |
-| Evitar Notificações de Reinicialização Duplicadas | `PreventDuplicateNotifications` | Habilitado (1) | Um único lembrete combinado quando o ciclo de uptime e uma atualização pendente exigem reinicialização. As notificações próprias do Windows Update são controladas pelo Windows e **não** são suprimidas. |
+| Evitar Notificações de Reinicialização Duplicadas | `PreventDuplicateNotifications` | Habilitado (1) | Mantém um canal por vez: uma notificação nova substitui a anterior, e a janela não aparece junto com a notificação, exceto no modo `ToastAndDialog`. As notificações próprias do Windows Update são controladas pelo Windows e **não** são suprimidas. |
 
 ### Efeito de `AdvanceCycle`
 
@@ -36,7 +36,7 @@ Os pisos de proteção continuam valendo: aviso mínimo, carência da primeira i
 
 ## Instalação de atualizações na reinicialização
 
-Quando o Reboot Manager solicita a reinicialização com `CoordinateRestartRequests` e `DetectPendingRestart` habilitadas e há pendência, o pedido inclui `SHUTDOWN_INSTALL_UPDATES`. O evento 1600 registra `install updates: True` e o log do serviço registra "install updates" no envio. Se o Windows rejeitar o sinalizador (`ERROR_INVALID_PARAMETER`), o serviço repete a chamada sem ele. Como o Windows decide quais atualizações são aplicadas nessa reinicialização não é detalhado além da documentação da API `InitiateShutdownW`.
+Quando o Reboot Manager solicita a reinicialização com `CoordinateRestartRequests` e `DetectPendingRestart` habilitadas e há pendência, o pedido inclui `SHUTDOWN_INSTALL_UPDATES`. O evento 1600 registra `install updates: True` e o log do serviço registra "install updates" no envio. Se o Windows rejeitar as opções (`ERROR_INVALID_PARAMETER`), o serviço repete a chamada sem elas; se `InitiateShutdownW` não aceitar o pedido de forma alguma, a função usada no lugar não tem opções. A reinicialização acontece mesmo assim e o Windows Update instala as atualizações do seu jeito. Como o Windows decide quais atualizações são aplicadas nessa reinicialização não é detalhado além da documentação da API `InitiateShutdownW`.
 
 ## Mensagens
 
@@ -56,4 +56,4 @@ O Windows Update, o Intune ou o Configuration Manager podem reiniciar o disposit
 
 * [Modos de reinicialização](Modos-de-Reinicializacao)
 * [Referência de políticas](Referencia-de-Politicas)
-* [Limitações conhecidas](Limitacoes-Conhecidas) (item 9)
+* [Limitações conhecidas](Limitacoes-Conhecidas)

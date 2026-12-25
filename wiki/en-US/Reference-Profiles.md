@@ -16,7 +16,7 @@ They are generated from `tools/policy_catalog.py` together with the ADMX. To app
 | Profile | Maximum uptime | Warning at | Snoozes | Countdown | Restarts automatically |
 |---|---|---|---|---|---|
 | Audit | 168 h (7 d) | 120 h (5 d) | n/a | n/a | No, shows nothing |
-| NotificationOnly | 168 h | 120 h | 5: 8 h, 4 h, 2 h, 1 h, 30 min | none (no countdown) | No |
+| NotificationOnly | 168 h | 120 h | 5: 8 h, 4 h, 2 h, 1 h, 30 min | 15 min, only for a restart that the user schedules | No |
 | Relaxed | 336 h (14 d) | 240 h (10 d) | 6: 24 h, 12 h, 8 h, 4 h, 2 h, 1 h | 30 min | Yes |
 | Balanced | 168 h (7 d) | 120 h (5 d) | 5: 8 h, 4 h, 2 h, 1 h, 30 min | 15 min | Yes |
 | Strict | 120 h (5 d) | 96 h (4 d) | 4: 4 h, 2 h, 1 h, 30 min | 15 min | Yes |

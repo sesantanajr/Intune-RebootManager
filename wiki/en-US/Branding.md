@@ -20,8 +20,9 @@ Reminders can carry your company name, colors, logo, banner and notification ico
 | Support e-mail | `SupportEmail` | empty | 254 characters |
 | Support phone | `SupportPhone` | empty | 40 characters |
 
-* `ApplicationDisplayName` also names the Start menu shortcut that carries the toast identity (`Jornada365.RebootManager`). The service creates the shortcut in the common Programs folder when it starts and, when the name has changed, removes the previous one and creates the new one (so a new name takes effect after a service restart); its path is stored in the product key as `ShortcutPath`. Windows shows this name as the toast sender.
-* The support link opens only `https` URLs and `mailto:` addresses. When no valid https URL is set, a valid `SupportEmail` is used as a `mailto:` link.
+* `CompanyName` and `DepartmentName` are shown in the header of the window. Both are plain text.
+* `ApplicationDisplayName` also names the shortcut in the Start menu that carries the identity of the toasts (`Jornada365.RebootManager`). Windows shows this name as the sender. When the policy changes the name, the service replaces the shortcut at once.
+* `SupportPhone` and `SupportEmail` are shown as text at the bottom of the window. The button **Get help** opens `SupportUrl` (only `https`), or a message to `SupportEmail` when there is no address of a page. `ShowSupportLink = 0` hides all of this.
 * Colors are used as accents. In Windows high contrast mode the system colors always win. Text on accent colors is adjusted automatically for contrast ([Accessibility](Accessibility)).
 * The stage colors are warning and critical accents; the final countdown uses the critical color.
 
@@ -44,11 +45,11 @@ Validation applies to all of them:
 
 | Rule | Detail |
 |---|---|
-| Format | PNG, JPEG or ICO, recognized by the file header, not by the extension |
+| Format | PNG, JPEG or ICO. The extension must be `.png`, `.jpg`, `.jpeg` or `.ico`, and the content decides which format it is |
 | Size | At most 2 MB and 4096 pixels per side |
 | Hash | If a SHA-256 is configured, it must match |
 | Path | No `..` segments, no device paths, no reparse points (symbolic links and junctions) |
-| Cache | A validated copy is stored in `C:\ProgramData\Jornada365\RebootManager\Cache` as `<asset>-<first 16 hex of the hash>.<extension>`, and user sessions read only that cache |
+| Cache | The service stores a checked copy in `C:\ProgramData\Jornada365\RebootManager\Cache`, and the reminders read only that copy. Users cannot write there |
 | Failure | The image is skipped, event 2200 is logged (Warning) and the built-in image is used |
 
 An ICO file is the only format used for the notification area icon; PNG and JPEG files are ignored there and the default icon is shown.
@@ -63,16 +64,16 @@ Remote branding is **off by default** (`AllowRemoteBranding = 0`). To use it:
 
 Rules:
 
-* Redirects are followed up to 4 hops, and each hop is checked against the allowed hosts.
+* At most 4 requests in a row (the address and its redirects), and each one is checked against the allowed hosts.
 * The download times out after 15 seconds.
-* UNC paths are read with the computer account (SYSTEM), not the user's.
+* UNC paths are read with the account of the computer, not with that of the user, and the name of the server must be in `AllowedBrandingHosts` too.
 * Pin the image with the matching SHA-256 value when the host is not fully under your control.
 
-The cache means the device keeps showing the last validated image when the network or host is unavailable.
+When the network or the host is not available, the last checked copy of the same address stays in use and the service tries again later.
 
 ## Packaged assets
 
-The Intune package builder accepts `-AssetsPath <folder>`. Files in that folder with the extensions `png`, `jpg`, `jpeg` and `ico`, up to 2 MB each, are placed in the package `Assets` folder, and `Install.ps1` copies them to `C:\ProgramData\Jornada365\RebootManager\Assets`. Standard users can read that folder. Then point `LogoPath` and the other settings at those files. See [Building from source](Building-from-Source).
+The simplest way needs no build: extract [Intune-RebootManager-2.0.0-Package.zip](https://github.com/sesantanajr/Intune-RebootManager/releases/download/v2.0.0/Intune-RebootManager-2.0.0-Package.zip), put your images (`png`, `jpg`, `jpeg`, `ico`, up to 2 MB each) into a folder `Assets` next to `Install.ps1` and create the `.intunewin` file from the folder with the Microsoft Win32 Content Prep Tool. `Install.ps1` copies them to `C:\ProgramData\Jornada365\RebootManager\Assets`, where users can read but not write. Then point `LogoPath` and the other settings at those files. If you build the package yourself, `-AssetsPath <folder>` does the same ([Building from source](Building-from-Source)).
 
 ## Message texts
 

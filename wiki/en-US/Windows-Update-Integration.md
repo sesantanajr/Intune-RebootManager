@@ -23,7 +23,7 @@ The service checks, at most every 5 minutes:
 | `Microsoft.Update.SystemInfo` `RebootRequired` (Windows Update Agent API) | Pending restart (named source `WindowsUpdateAgent`) |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired` key exists | Pending restart (`WindowsUpdateRebootRequiredKey`) |
 | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending` key exists | Pending restart (`ComponentBasedServicing`) |
-| `PendingFileRenameOperations` in `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` | Recorded as a **heuristic** only; it never triggers anything alone |
+| `PendingFileRenameOperations` in `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` | A hint only: written to the service log, it never triggers anything |
 
 Only the Windows Update Agent API is an official signal. The registry keys are conventions that Microsoft does not document as an API contract, so treat them as best effort ([Known limitations](Known-Limitations)). When a pending restart is detected, the dialog adds the note "Windows updates are waiting for this restart.", and the status key publishes `PendingUpdateRestart = 1`.
 
@@ -41,7 +41,7 @@ Pending-restart detection must be enabled for either to take effect (`DetectPend
 With `CoordinateRestartRequests = 1` and `DetectPendingRestart = 1`:
 
 * The service never requests a restart while Windows is already shutting down (event 1604).
-* When updates are pending, the restart request carries `SHUTDOWN_INSTALL_UPDATES`, so the restart also installs them. If Windows rejects the flag (`ERROR_INVALID_PARAMETER`), the request is retried without it.
+* When updates are pending, the restart request carries `SHUTDOWN_INSTALL_UPDATES`, so the restart also installs them. If Windows rejects the options (`ERROR_INVALID_PARAMETER`), the request is repeated without them, and if `InitiateShutdownW` does not accept the request at all, the function that is used instead knows no options. The restart then still happens; Windows Update installs the updates in its own way.
 * With `CoordinateRestartRequests = 0` the restart is requested without that flag; the other protections always apply.
 
 The product never calls `AbortSystemShutdown`. A Windows Update, Intune or Configuration Manager restart that happens before the Reboot Manager deadline is a normal new kernel boot and counts as a valid boot, which starts a new cycle ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
@@ -64,4 +64,4 @@ The product never calls `AbortSystemShutdown`. A Windows Update, Intune or Confi
 | Make devices with pending updates restart sooner | `PendingRestartNotification = 1` with a `PendingRestartDeadlineHours` that fits your SLA |
 | Restart without installing updates | `CoordinateRestartRequests = 0` |
 
-You can see detection results in the status key and the Verbose log ([Logs](Logs), [Status and reporting](Status-and-Reporting)).
+The status key shows the result (`PendingUpdateRestart`), and a line in the service log names the signs whenever they change ([Status and reporting](Status-and-Reporting), [Logs](Logs)).

@@ -19,7 +19,7 @@ public static class ImageValidator
     public const int MaxBytes = 2 * 1024 * 1024;
     public const int MaxDimension = 4096;
 
-    public static ImageCheck Check(ReadOnlySpan<byte> data, string? expectedSha256 = null)
+    public static ImageCheck Check(byte[] data, string? expectedSha256 = null)
     {
         var sha = Convert.ToHexString(SHA256.HashData(data));
         if (data.Length == 0)

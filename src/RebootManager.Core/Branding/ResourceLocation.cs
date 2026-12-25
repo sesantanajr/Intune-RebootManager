@@ -12,7 +12,7 @@ public enum ResourceLocationKind
 /// non-https URLs, URLs with credentials and unsupported extensions.</summary>
 public sealed record ResourceLocation(ResourceLocationKind Kind, string Value, string? Error)
 {
-    public static readonly IReadOnlySet<string> AllowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".ico" };
+    public static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".ico" };
 
     public bool IsValid => Error is null && Kind != ResourceLocationKind.None;
 
@@ -27,7 +27,7 @@ public sealed record ResourceLocation(ResourceLocationKind Kind, string Value, s
 
     public static ResourceLocation Parse(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (text is null || string.IsNullOrWhiteSpace(text))
         {
             return new ResourceLocation(ResourceLocationKind.None, "", null);
         }
@@ -58,6 +58,11 @@ public sealed record ResourceLocation(ResourceLocationKind Kind, string Value, s
             return Invalid("Device paths are not accepted.");
         }
 
+        if (text.Any(c => c < ' ' || c is '*' or '?' or '"' or '<' or '>' or '|'))
+        {
+            return Invalid("Invalid characters in path.");
+        }
+
         var segments = text.Replace('/', '\\').Split('\\');
         if (segments.Any(s => s is ".." or "."))
         {
@@ -66,7 +71,7 @@ public sealed record ResourceLocation(ResourceLocationKind Kind, string Value, s
 
         if (text.StartsWith(@"\\", StringComparison.Ordinal))
         {
-            var parts = text[2..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
+            var parts = text[2..].Split(['\\'], StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 3)
             {
                 return Invalid(@"UNC path must be \\server\share\file.");
@@ -80,7 +85,7 @@ public sealed record ResourceLocation(ResourceLocationKind Kind, string Value, s
             return CheckExtension(new ResourceLocation(ResourceLocationKind.Unc, text, null), text);
         }
 
-        if (text.Length < 4 || !char.IsAsciiLetter(text[0]) || text[1] != ':' || text[2] != '\\')
+        if (text.Length < 4 || text[0] is not (>= 'A' and <= 'Z' or >= 'a' and <= 'z') || text[1] != ':' || text[2] != '\\')
         {
             return Invalid("Local path must be absolute (for example C:\\ProgramData\\...).");
         }
@@ -88,11 +93,6 @@ public sealed record ResourceLocation(ResourceLocationKind Kind, string Value, s
         if (text.IndexOf(':', 2) >= 0)
         {
             return Invalid("Alternate data streams are not accepted.");
-        }
-
-        if (text.IndexOfAny(['*', '?', '"', '<', '>', '|']) >= 0)
-        {
-            return Invalid("Invalid characters in path.");
         }
 
         return CheckExtension(new ResourceLocation(ResourceLocationKind.LocalFile, text, null), text);

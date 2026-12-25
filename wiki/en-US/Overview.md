@@ -2,56 +2,69 @@
 
 Português (Brasil): [Visão geral](Visao-Geral)
 
-Devices that are never restarted keep pending updates, pending driver changes and long-running memory pressure. Intune Reboot Manager tells users when their computer needs a restart, lets them postpone within limits you define and, only if you enable it, restarts the device at a deadline after a visible countdown. This page explains what the product does, what it deliberately does not do, and how its three operating modes relate to each other.
+Computers that are never restarted keep pending updates, old drivers and memory leaks. Reboot Manager tells people when their computer needs a restart, lets them postpone it within your limits and, **only if you enable it**, restarts the computer at a deadline after a visible countdown.
+
+| Reminder | Final countdown |
+|---|---|
+| ![Reminder with the buttons Postpone, Schedule and Restart now](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-Warning-light.png) | ![Final countdown before the restart, dark theme](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/en-US-FinalCountdown-dark.png) |
+
+*Pictures of the application itself, with sample data.*
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Last restart] --> B[Observe]
+  B -->|after 120 h| C[Reminders and postponements]
+  C -->|"only if you enabled restarts: 15 min before 168 h, or after the last postponement"| D[Countdown, 15 min]
+  D --> E[Restart]
+  E --> A
+```
+
+The numbers are the defaults, and all of them can be changed. The full story: [How the restart cycle works](How-the-Restart-Cycle-Works).
 
 ## What it does
 
-* **Measures the restart cycle.** Uptime is counted from the last valid boot with a monotonic clock. Sleep, hibernation, sign-out and user switching never reset it. Fast Startup shutdowns are recognized explicitly. See [Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup).
-* **Reminds users progressively.** After a warning threshold (default 120 hours) the user sees toasts and an accessible reminder window, with a snooze sequence that gets shorter (default 8 h, 4 h, 2 h, 1 h, 30 min). See [Snooze strategies](Snooze-Strategies) and [Notifications](Notifications).
-* **Enforces a deadline, if you ask for it.** When the deadline arrives (default 168 hours) or the snoozes are used, a final countdown (default 15 minutes) runs and the service requests a restart. See [Deadlines and final countdown](Deadlines-and-Final-Countdown) and [Restart modes](Restart-Modes).
-* **Respects the user's situation.** Presentations, full-screen apps, meetings (heuristic), remote desktop, battery, critical applications, locked sessions, maintenance windows, active hours and weekends can hold the countdown within a budget you set. See [Exceptions and deferrals](Exceptions-and-Deferrals) and [Maintenance windows](Maintenance-Windows).
-* **Uses your brand.** Company and application names, colors, logo, banner, icon, message texts with 15 variables and support links. See [Branding](Branding) and [Message variables](Message-Variables).
-* **Reports locally.** CMTrace logs, Application Event Log entries and a status registry key that Intune Remediations and Custom Compliance can read. See [Status and reporting](Status-and-Reporting).
+* **Measures the time since the last real restart.** Sleep, hibernation, signing out and shutdowns with Fast Startup do not reset it, and changing the clock moves nothing ([Boot detection and Fast Startup](Boot-Detection-and-Fast-Startup)).
+* **Reminds progressively.** Notification, window and tray icon. The postponements get shorter: 8 h, 4 h, 2 h, 1 h, 30 min ([Snooze strategies](Snooze-Strategies), [Notifications](Notifications)).
+* **Enforces a deadline, if you ask for it** ([Deadlines and final countdown](Deadlines-and-Final-Countdown), [Restart modes](Restart-Modes)).
+* **Respects the situation.** Presentations, full-screen apps, meetings, remote sessions, battery and critical apps can hold the restart within a budget; maintenance windows, active hours and weekends move it to an allowed time. At the absolute deadline the restart comes anyway, unless you decide otherwise ([Exceptions and deferrals](Exceptions-and-Deferrals), [Maintenance windows](Maintenance-Windows)).
+* **Looks like your organization.** Names, colors, logo, banner, icon and texts are yours to change ([Branding](Branding)).
+* **Reports.** Logs, events, a status that Intune can read and a tool that explains in words what will happen and why ([Status and reporting](Status-and-Reporting), [Diagnostics CLI](Diagnostics-CLI)).
 
-## What it does not do
+## What it never does
 
-* It does not create Microsoft Defender exclusions, change UAC, change the PowerShell execution policy, download or run code, store credentials or send telemetry.
-* It never disables Fast Startup or Windows Update.
-* It never cancels a restart started by Windows Update, Intune or Configuration Manager. Such a restart can happen before the Reboot Manager deadline and counts as a valid boot.
-* It is **not tamper-proof against local administrators**: an administrator can stop or delete the service or change its registry values and files. The product reports this through Remediations and Custom Compliance instead of hiding or protecting itself.
-* It has no central dashboard. Reporting is local plus whatever you collect through Intune.
+* Restart a computer without the three settings below, or because of an invalid policy.
+* Cancel a restart of Windows Update, Intune or Configuration Manager. Such a restart counts as a restart.
+* Disable Fast Startup or Windows Update, change Microsoft Defender, UAC or the execution policy.
+* Download or run code, store passwords or send telemetry.
+* Hide from administrators: a local administrator can stop the service or change its values. Remediations and custom compliance show it ([Security model](Security-Model)).
 
-## Operating modes
+## Three modes
 
-The effective mode is calculated from several policies. The defaults can never restart a device.
-
-| Mode | What the user sees | Restarts the device | How to get it |
+| Mode | What users see | Does it restart? | How to get it |
 |---|---|---|---|
-| Audit only | Nothing | Never | Default (`AuditMode = 1`) |
-| Notification only | Reminders and snoozes, up to the Critical stage; no countdown | Never on its own (the user can choose Restart now or schedule a restart) | `AuditMode = 0`, `ManagementMode = 1` (NotifyOnly) or `MandatoryRestart = 0` |
-| Enforce | Reminders, snoozes, final countdown | Yes, after the countdown | `AuditMode = 0`, `ManagementMode = 2` (Enforce), `MandatoryRestart = 1` |
+| Observe | Nothing | Never | Default (`AuditMode = 1`) |
+| Remind | Reminders and postponements, no countdown | Only when the user chooses it | `AuditMode = 0`, `ManagementMode = 1` |
+| Restart | Reminders, postponements, countdown | Yes, after the countdown | `AuditMode = 0`, `ManagementMode = 2` **and** `MandatoryRestart = 1` |
 
-An automatic restart needs the three explicit settings together. Setting `ManagementMode = Enforce` without `MandatoryRestart = 1` behaves like Notification only, and the diagnostics report the inconsistency. Details are in [Restart modes](Restart-Modes).
+Without `AuditMode = 0` nothing is shown at all; if one of the other two is missing, the product only reminds. `status` says which one it is ([Restart modes](Restart-Modes)).
 
-## Components
+## The parts
 
-| Component | Role |
+| Part | Task |
 |---|---|
-| `RebootManager.Service.exe` | LocalSystem Windows service. Reads policy, owns the cycle state machine, inspects boot events, starts the agent in user sessions, executes restarts and publishes status. |
-| `RebootManager.UI.exe` | User agent started by the service with the user's own token (never elevated, never in session 0). Shows toasts, the reminder window and a notification area icon. |
-| `RebootManager.Diagnostics.exe` | Command-line tool: status, policy validation, simulation, preview. It cannot restart the computer. See [Diagnostics CLI](Diagnostics-CLI). |
-| PowerShell scripts | Install, uninstall, detect, repair, status, configuration, diagnostics export, Remediations and Custom Compliance. See [Scripts reference](Scripts-Reference). |
-| ADMX/ADML templates | 101 policies for Intune (en-US ADML only) and Group Policy (en-US and pt-BR). |
+| `RebootManager.Service.exe` | Windows service (LocalSystem). Reads the policy, runs the cycle, starts the agent in the sessions, restarts the computer |
+| `RebootManager.UI.exe` | Agent in the session of the user, never elevated. Shows the reminders; all decisions stay with the service |
+| `RebootManager.Diagnostics.exe` | Command-line tool: status, check of the policy, simulation, preview. It cannot restart anything |
+| PowerShell scripts | Installation, repair, removal, support, Intune detection, Remediations and custom compliance |
+| ADMX and ADML | 102 policies for Intune and Group Policy, in English and Portuguese |
 
-A fuller description is on [Architecture](Architecture).
+How they work together: [Architecture](Architecture).
 
-## Reference profiles
+## Next steps
 
-Seven ready-made value sets (Audit, NotificationOnly, Relaxed, Balanced, Strict, Critical, SharedDevices) are documented on [Reference profiles](Reference-Profiles). Start every rollout in audit mode and move in stages, as described in [Rollout strategy](Rollout-Strategy).
-
-## Where to go next
-
-* Prerequisites: [Requirements](Requirements).
-* Step-by-step cycle: [How the restart cycle works](How-the-Restart-Cycle-Works).
-* Deployment: [Intune Win32 app](Intune-Win32-App), [Intune ADMX import](Intune-ADMX-Import), [Group Policy deployment](Group-Policy-Deployment).
-* Limits you should know before a rollout: [Known limitations](Known-Limitations).
+1. [Download](Download) and [requirements](Requirements)
+2. [Intune deployment step by step](Intune-Deployment-Step-by-Step) or [Group Policy deployment](Group-Policy-Deployment)
+3. [Reference profiles](Reference-Profiles) and [rollout strategy](Rollout-Strategy)
+4. [Known limitations](Known-Limitations), before you start with automatic restarts

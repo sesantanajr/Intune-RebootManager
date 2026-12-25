@@ -2,110 +2,122 @@
 
 English: [Troubleshooting](Troubleshooting)
 
-Esta página reúne os sintomas mais comuns, as causas prováveis (derivadas do comportamento do código) e como confirmar cada uma com os comandos e logs do produto. Comece pelas verificações básicas e, se não resolver, exporte os diagnósticos. Nenhum comando desta página reinicia o computador.
+Comece pelas primeiras verificações: na maioria dos casos elas já dizem a causa. Depois procure o sintoma. Nenhum comando desta página reinicia o computador, e só os marcados como *reparo* mudam alguma coisa.
 
-## Verificações básicas
-
-Em um PowerShell elevado no dispositivo:
+## Primeiras verificações
 
 ```powershell
-Get-Service J365RebootManager
-$cli = "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe"
-& $cli status
-& $cli validate-policy
-& "$env:ProgramFiles\Jornada365\RebootManager\Scripts\Get-Status.ps1"
+& "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" status
+& "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe" validate-policy
 ```
 
-| Resultado | Significa |
+| O que aparece | O que significa |
 |---|---|
-| Serviço `Running`, `status` responde | O serviço está ativo; veja `Mode`, `Stage` e `Deferral`. |
-| `status` retorna código 2 e mostra o último status | O serviço não responde (parado, iniciando ou pipe indisponível). |
-| `Result: INVALID` | Política inválida: nenhuma reinicialização automática. Veja os problemas listados e o `Policy.log`. |
-| `Mode = AuditOnly` | Modo de auditoria (padrão): nada é exibido nem reiniciado. |
+| `Automatic restart: yes, …` | Este computador será reiniciado no prazo, ou antes, depois do último adiamento |
+| `Automatic restart: no (AuditMode = 1, …)` | As configurações entre parênteses impedem a reinicialização |
+| `Mode: AuditOnly` | O produto só observa: sem lembretes e sem reinicializações. É o padrão |
+| `Deferral: …` | O que está segurando a reinicialização agora (tabela [abaixo](#o-computador-não-reiniciou)) |
+| `Service not reachable`, código 2 | O serviço está parado, iniciando ou travado. Aparece o último status conhecido |
+| `Result: INVALID` | Há um valor errado. As linhas acima dizem qual. Os lembretes continuam com a última política válida; nada reinicia automaticamente |
 
-Logs: veja [Registros de log](Registros-de-Log). Eventos: [IDs de evento](IDs-de-Evento).
+Mais detalhes estão no log `J365-RebootManager-Service.log` ([Registros de log](Registros-de-Log)) e no log de eventos de Aplicativo, origem `Jornada365-RebootManager` ([IDs de evento](IDs-de-Evento)).
 
-## O usuário não vê nenhuma notificação
+## Instalação
 
-| Causa provável | Como confirmar | O que fazer |
+| Sintoma | Causa | O que fazer |
 |---|---|---|
-| Modo de auditoria (padrão) | `Mode = AuditOnly` ou `AuditMode = 1` | Mude para notificar quando estiver pronto ([Estratégia de implantação](Estrategia-de-Implantacao)). |
-| Ainda não atingiu o limite de aviso | `Stage = None`; `UptimeHours` menor que `WarningThresholdHours` (padrão 120 h) | Esperado. Nenhum agente é iniciado antes do aviso. |
-| Produto desativado | `Enabled = 0` ou `Mode = Disabled` | Habilite a política. |
-| Fim de semana pausado | `WeekendBehavior = 1` em sábado ou domingo | Esperado. |
-| Lembrete retido por apresentação, tela cheia ou reunião | Log `UI`: "Reminder held in this session..." | Esperado abaixo do estágio Critical. |
-| Agente não iniciado | Evento 2101 ("Run Repair.ps1") ou ausência de 2100 | Execute `Repair.ps1`; confira se `RebootManager.UI.exe` existe. O serviço tenta de novo a cada 2 minutos por sessão. |
-| Sessão não elegível | `SharedDeviceBehavior = 1` e a sessão não é o console | Veja [Dispositivos compartilhados](Dispositivos-Compartilhados). |
-| Toast silenciado pelo Windows | Assistente de foco ou Não incomodar ativos (não detectável) | Veja [Notificações](Notificacoes); use `ToastAndDialog` ou `DialogOnly`. A contagem final sempre usa a janela. |
-| Toast falhou | Evento 1202 | Verifique o atalho do menu Iniciar (`ShortcutPath` na chave do produto) e se `ToastFallback` permite a janela. |
+| Código 1603 | Um arquivo do pacote não confere com o `manifest.json` | Baixe o `.intunewin` de novo, compare com o `SHA256SUMS.txt` e envie outra vez |
+| Código 1618 | Outra instalação do produto está em andamento, ou há um arquivo ou o serviço em uso | Nada: o Intune tenta de novo |
+| Código 1633 | Windows, arquitetura, .NET Framework ou espaço em disco sem suporte | O log de instalação diz o motivo ([Requisitos](Requisitos)) |
+| Código 1638 | Há uma versão mais nova instalada | Use o pacote mais novo, ou `-AllowDowngrade` de propósito ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)) |
+| Código 1 | Qualquer outra coisa, por exemplo o novo serviço não respondeu | Leia o `J365-RebootManager-Install.log`. A versão anterior está de volta e funcionando |
+| Há um arquivo `RebootManager.undo` ao lado da pasta de instalação | Uma instalação foi interrompida, por exemplo por falta de energia | Nada: a próxima instalação ou a correção de saúde traz a versão anterior de volta ([Atualização e desinstalação](Atualizacao-e-Desinstalacao)) |
+| O Intune diz *not detected* depois de uma instalação bem-sucedida | Script de detecção e pacote de versões diferentes, ou o serviço foi removido | Use o `Detect.ps1` e o `.intunewin` da mesma release ([Intune: app Win32](Intune-App-Win32)) |
+| O Intune diz *Not applicable* | Os requisitos do app excluem o dispositivo | Selecione x64 **e** ARM64, e Windows 10 1809 como mínimo. Um só pacote atende aos dois |
 
-## O dispositivo não reiniciou no prazo
+## O serviço
 
-| Causa provável | Como confirmar | O que fazer |
+| Sintoma | Causa | O que fazer |
 |---|---|---|
-| Não está em modo de imposição | `Mode` diferente de `MandatoryRestart`, `GracefulRestart` ou `ForceRestartAfterCountdown` | Exige `ManagementMode = 2`, `MandatoryRestart = 1` e `AuditMode = 0` ([Modos de reinicialização](Modos-de-Reinicializacao)). |
-| Política inválida | `PolicyValid = 0`, evento 1101 | Corrija a política; use `validate-policy`. |
-| Exceção ativa | `Deferral = Exception:...`, eventos 1400 | Esperado até o orçamento acabar (evento 1401). Veja [Exceções e adiamentos automáticos](Excecoes). |
-| Calendário de manutenção | `Deferral = MaintenanceWindow`, `ActiveHours` ou `Weekend` | Ajuste a janela ou `DeadlinePrecedence` ([Janelas de manutenção](Janelas-de-Manutencao)). |
-| Esperando usuário | `Deferral = WaitingForUserSession` | `NoUserBehavior = 1`; espera o logon. |
-| Carência ou aviso mínimo | Eventos 1014; instalação recente | Pisos do prazo ([Prazos e contagem final](Prazos-e-Contagem-Final)). |
-| Proteção contra loop | Evento 1603, `Deferral = RebootLoopProtection` | Bloqueio de 24 horas; investigue por que as reinicializações anteriores ocorreram. |
-| Tentativas esgotadas | `State = RestartPending`, evento 1602 | Aplicativos podem ter bloqueado; veja a mensagem do 1602. |
-| Boot inconclusivo | Evento 1900 | Corrija a leitura dos eventos de boot ou do Log do Sistema. |
-| Windows já estava desligando | Evento 1604 | Esperado. |
+| Serviço parado ou desabilitado | Alguém o parou, ou ele terminou por erros repetidos (evento 1002) | *Reparo:* execute o `Repair.ps1`. A correção de saúde do Intune faz isso por você ([Intune: Correções](Intune-Correcoes)) |
+| O serviço está em execução, mas não responde | Travou ou ainda está iniciando | Espere um minuto; depois, *reparo:* o `Repair.ps1` o reinicia |
+| `Repair.ps1` termina com 2 | Não instalado, ou arquivos de programa ausentes ou danificados | Implante o app de novo |
+| Evento 1002 | Uma avaliação falhou. O serviço tenta de novo; após cinco falhas seguidas ele termina e o Windows o inicia outra vez | O evento contém o erro. Por favor, [relate](https://github.com/sesantanajr/Intune-RebootManager/issues) |
+| Evento 1700 | O arquivo com o ciclo estava danificado | Nada: o backup é usado, ou começa um ciclo novo com a carência da primeira instalação |
+| Não há chave de status no registro | `ComplianceReporting = 0`, ou ainda não houve avaliação | Esperado. O `status` pergunta direto ao serviço |
 
-## O computador reiniciou sem aviso
+## A política
 
-1. Procure os eventos 1500, 1501 e 1600 e 1601 no log do produto: se existirem, a reinicialização foi do Reboot Manager, após a contagem final.
-2. Se não existirem, a causa é outra: Windows Update, Intune, Configuration Manager, o usuário ou uma falha. O produto não os cancela. Veja o evento 1074 do log Sistema e o `events-boot.txt` de um diagnóstico exportado.
-3. Confira `ManagementMode`, `MandatoryRestart` e `AuditMode` no dispositivo e no perfil do Intune ou GPO: um perfil de imposição aplicado a um grupo errado é a causa mais provável de uma reinicialização do produto inesperada.
+| Sintoma | Causa | O que fazer |
+|---|---|---|
+| `Get-Configuration.ps1` não lista nada | O perfil não chegou, ou está atribuído a usuários | Atribua a **dispositivos** e sincronize ([Intune: importação de ADMX](Intune-Importacao-ADMX)) |
+| `PolicyValid = 0`, evento 1101; estado `PolicyError`, ou `AuditOnly` quando ainda não houve uma política válida | Um valor tem o tipo errado ou está fora da faixa, ou há valores que se contradizem (por exemplo, o limite de aviso não é menor que o tempo máximo) | O `validate-policy` diz qual. Corrija o perfil |
+| Modo `AuditOnly`, mas você quer reinicializações, `PolicyValid = 1` | `AuditMode` ainda é 1. *Not configured* não o desliga: defina *Enable Audit Mode* como **Disabled** | [Modos de reinicialização](Modos-de-Reinicializacao) |
+| Modo `NotifyOnly`, mas `ManagementMode = 2` | `MandatoryRestart` não é 1 | Habilite *Enable Mandatory Restart* |
+| Uma configuração não tem efeito | Nome ou tipo errado. Valores desconhecidos são ignorados com um aviso no `J365-RebootManager-Policy.log` | Compare com a [Referência de políticas](Referencia-de-Politicas) |
+| A importação do ADMX falha | ADML em português, ou namespace em uso | [Intune: importação de ADMX](Intune-Importacao-ADMX#problemas) |
 
-## O uptime não zera depois de "Desligar"
+## Os usuários não veem lembretes
 
-* Com o **Fast Startup**, o desligamento hiberna a sessão do kernel: o próximo boot é *híbrido*. Por padrão ele **não** reinicia o ciclo (`AcceptHybridShutdown = 0`). O evento 1011 explica. Veja [Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup).
-* Uma reinicialização sempre cria uma nova sessão de kernel.
-* Se o evento 27 do Kernel-Boot (não documentado oficialmente) não está legível, o Fast Startup não é reconhecido: resultado conservador.
-* Com `AcceptFullShutdown = 0`, um desligamento completo também não zera o ciclo.
+| Sintoma | Causa | O que fazer |
+|---|---|---|
+| Nada, modo `AuditOnly` ou `Disabled` | É assim por projeto | Avance para *Lembrar* ([Estratégia de implantação](Estrategia-de-Implantacao)) |
+| Nada ainda, estado `Monitoring` ou `Snoozed` | O primeiro lembrete vem após 120 horas por padrão, ou há um adiamento em curso | Esperado |
+| A notificação aparece só na central de notificações | *Não incomodar* está ligado. O Windows não informa isso aos programas | `NotificationMode` 1 ou 2 também abre a janela. A contagem final sempre abre ([Notificações](Notificacoes)) |
+| O lembrete espera durante uma apresentação, uma reunião ou um aplicativo em tela cheia (este só com `DeferDuringFullScreen = 1`) | É assim por projeto, até as últimas quatro horas antes do prazo | [Exceções e adiamentos automáticos](Excecoes) |
+| Sem lembretes no sábado e no domingo | `WeekendBehavior = 1` | [Janelas de manutenção](Janelas-de-Manutencao) |
+| Evento 2101 | O agente não pôde ser iniciado na sessão, ou não responde | *Reparo:* `Repair.ps1`. O serviço tenta de novo a cada dois minutos. Veja também se outro software de segurança bloqueia o `RebootManager.UI.exe` |
+| Uma mensagem simples do Windows, com um botão OK, diz a que horas o computador reinicia | Nenhum agente respondeu durante a contagem final, então o próprio Windows avisou o usuário (evento 2101) | O mesmo que para o evento 2101 |
+| Só um de vários usuários vê os lembretes | `SharedDeviceBehavior = 1`: só quem está na tela do computador | [Dispositivos compartilhados](Dispositivos-Compartilhados) |
+| A janela diz *O serviço está ocupado e não fez nada* | O clique teve de esperar mais de dez segundos, por exemplo porque o computador está muito carregado. Também não acontece nada mais tarde | Tente de novo em um minuto. Se continuar, *reparo:* `Repair.ps1` |
+| A reinicialização que o usuário agendou sumiu, evento 1304 | O prazo agora vem antes daquele horário, por exemplo por causa de uma política nova ou de uma atualização que aguarda reinicialização. Ou a política agora ativa a auditoria ou desativa o produto | Esperado. No primeiro caso os lembretes voltaram, e dá para escolher um horário mais cedo |
+| A janela fecha sozinha | Ninguém respondeu por 10 minutos (`IgnoredNotificationTimeoutMinutes`) | Esperado; ela volta. A contagem final fica |
 
-## Política
+## O computador não reiniciou
 
-| Sintoma | Verificar |
+A linha `Deferral` na saída do `status` diz o que está segurando:
+
+| Deferral | Significado |
 |---|---|
-| A política do Intune não chega | Perfil atribuído a **dispositivos**? Dispositivo sincronizado? `Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'` |
-| A importação do ADMX falha | Foi enviado o ADML pt-BR? Arquivo maior que 1 MB? Namespace em uso? Veja [Intune: importação de ADMX](Intune-Importacao-ADMX). |
-| `INVALID` | O `validate-policy` e o `Policy.log` listam cada valor (fora da faixa, tipo errado, sequência não decrescente, horário inválido etc.). |
-| GPO não aparece | ADMX na raiz e ADML na subpasta do idioma do Central Store ([Implantação via Group Policy](Implantacao-via-Group-Policy)). |
-| Mudança não refletida | O serviço relê a política cerca de 3 segundos depois da mudança; confirme o hash em `validate-policy` e o evento 1102. |
+| `MaintenanceWindow`, `ActiveHours`, `Weekend` | O calendário não permite agora ([Janelas de manutenção](Janelas-de-Manutencao)) |
+| `Exception:…` | Apresentação, reunião, bateria, aplicativo crítico ou outra exceção, até o orçamento acabar ([Exceções e adiamentos automáticos](Excecoes)) |
+| `WaitingForUserSession` | Ninguém está conectado e `NoUserBehavior = 1` |
+| `RebootLoopProtection` | Evento 1603: reinicializações automáticas demais em pouco tempo. Elas ficam suspensas por 24 horas. Descubra por que o computador reiniciou tantas vezes |
 
-## Serviço e instalação
-
-| Sintoma | Causa e ação |
+| Outras causas | Como reconhecer |
 |---|---|
-| Serviço parado | Procure o evento 1001 e o `Service.log`. Execute `Repair.ps1` ou a correção de saúde ([Intune: Correções](Intune-Correcoes)). O serviço tem ações de recuperação (reinício após 1 minuto, 1 minuto e 5 minutos). |
-| `Install.ps1` termina com 1603 | O `manifest.json` não confere com os arquivos: pacote adulterado ou incompleto. Baixe o `.intunewin` de novo, confira com o `SHA256SUMS.txt` (`Get-FileHash <arquivo> -Algorithm SHA256`) e envie outra vez. |
-| `Install.ps1` termina com 1 | Veja `J365-RebootManager-Install.log`: o serviço não parou em 60 segundos, direitos insuficientes etc. |
-| O Intune mostra "não detectado" | Use o `Win32-app\Detect.ps1` da mesma versão do `.intunewin` (versão carimbada), execute-o como 64 bits e confira `Version` em `HKLM\SOFTWARE\Jornada365\RebootManager`. |
-| O Intune mostra o app como "Not applicable" | Pacote x64 em um dispositivo Arm, ou Windows abaixo da versão mínima. Use o pacote ARM64 nos dispositivos Arm e confira os requisitos do app. |
-| Estado recuperado | Evento 1700: o estado do ciclo foi restaurado de um backup ou recriado. Um novo ciclo começa com a carência da primeira instalação. |
-| Mudança de relógio | Evento 1012. Os prazos usam relógio monotônico e não se movem; só a hora exibida muda. |
+| O produto não deve reiniciar este computador | `Automatic restart: no (…)` |
+| **Um aplicativo segura a reinicialização** | O evento 1600 diz *accepted by Windows*, mas o computador continua ligado. O Windows espera um aplicativo com trabalho não salvo. Após 10 minutos vem o evento 1602 e, por padrão, uma nova contagem. `RestartBehavior = 2` fecha os aplicativos à força ([Modos de reinicialização](Modos-de-Reinicializacao)) |
+| O Windows recusou o pedido | Evento 1602 com o último código de erro. A linha com *Calls:* no `J365-RebootManager-Service.log` traz cada chamada tentada. O erro 1191 nela é normal quando há várias pessoas conectadas: o serviço usa então outra chamada |
+| Outro programa ou usuário agendou um desligamento | Evento 1602 com o erro 1190. O serviço tenta de novo depois do intervalo (30 minutos por padrão) e não conta como tentativa. 24 horas depois da primeira recusa, a reinicialização toma o lugar daquele desligamento ([exceção](Limitacoes-Conhecidas): várias pessoas conectadas). O evento 1074 do log **Sistema** diz qual programa e qual usuário. Se alguém agenda desligamentos para fugir da reinicialização, você pode retirar o direito de usuário *Desligar o sistema*: o menu Iniciar deixa de oferecer a reinicialização, mas o *Reiniciar agora* do lembrete continua funcionando |
+| O Windows já está desligando | Evento 1604 |
+| As tentativas acabaram | Estado `RestartPending`. Os lembretes continuam até a próxima reinicialização. As reinicializações automáticas voltam antes se a política permitir mais tentativas (`RestartRetryLimit`) ou outro comportamento (`RestartBehavior`) |
+| Os registros de boot não podem ser lidos | Evento 1900: as reinicializações automáticas esperam até o log Sistema poder ser lido de novo |
 
-## Identidade visual
+A versão 1.0 não conseguia reiniciar um computador com usuário conectado, a menos que os aplicativos fossem fechados à força. Se você vê o evento 1602 com o erro 1191 como única chamada, [atualize](Atualizacao-e-Desinstalacao).
 
-| Sintoma | Causa e ação |
+## O computador reiniciou sem que você esperasse
+
+1. Procure o evento **1600** no log de Aplicativo. Ele diz o motivo: *Maximum uptime deadline* (prazo), *All snoozes used* (adiamentos esgotados), *Deadline reached with no user signed in* (prazo sem usuário conectado), *Restart scheduled by the user* (agendada pelo usuário) ou *Restart now by …* (pedida pelo usuário).
+2. Não há evento 1600? Então não foi este produto. O evento 1074 do log **Sistema** diz qual programa e qual usuário, por exemplo o Windows Update.
+3. Se foi este produto e não deveria ter sido: veja qual perfil dá a este dispositivo `ManagementMode = 2`, `MandatoryRestart = 1` e `AuditMode = 0`.
+
+## O tempo não recomeça depois de desligar
+
+*Desligar* com a Inicialização Rápida mantém o próprio Windows na memória; por isso, não é uma reinicialização. O evento 1011 diz isso. Use *Reiniciar*, ou aceite essas partidas com `AcceptHybridShutdown = 1` ([Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup)).
+
+Se uma reinicialização de verdade não foi reconhecida, exporte os diagnósticos: o `events-boot.txt` contém os eventos que o Windows registrou (Kernel-Boot 27, Kernel-General 12, Kernel-Power 41 e 109, User32 1074, EventLog 6008).
+
+## Textos, cores e imagens
+
+| Sintoma | Causa |
 |---|---|
-| Aparece a imagem interna em vez da sua | Evento 2200 no `Service.log` traz o motivo: arquivo ausente, formato ou tamanho inválidos, host fora da lista, recurso remoto desabilitado (`AllowRemoteBranding = 0`) ou SHA-256 diferente. Veja [Identidade visual](Identidade-Visual). |
-| Cor não aplicada | Valor fora do formato `#RRGGBB`, ou alto contraste do Windows ativo (que prevalece). |
-| Texto com `{Variavel}` literal | Nome de variável desconhecido ou com maiúsculas diferentes ([Variáveis de mensagem](Variaveis-de-Mensagem)). |
+| Aparece a imagem interna em vez da sua | O evento 2200 diz o motivo: arquivo ausente, formato, tamanho, host fora da lista ou SHA-256 diferente ([Identidade visual](Identidade-Visual)) |
+| Uma cor não é usada | O valor não está no formato `#RRGGBB`, ou o alto contraste do Windows está ligado, e ele prevalece |
+| Um texto mostra `{Algo}` | A variável não existe ou está escrita de outro jeito ([Variáveis de mensagem](Variaveis-de-Mensagem)) |
 
-## Coletar informações para suporte
+## Relatar um problema
 
-1. Exporte os diagnósticos: [Exportando diagnósticos](Exportando-Diagnosticos).
-2. Se precisar de mais detalhe, habilite `DiagnosticMode` por pouco tempo (nível Verbose e `last-decision.json`), reproduza e exporte de novo.
-3. Em uma instalação via Intune, veja também `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs`.
-4. Abra uma issue no repositório com a versão, o ZIP anonimizado e o que era esperado; para vulnerabilidades, use o relato privado ([Modelo de segurança](Modelo-de-Seguranca)).
-
-## Veja também
-
-* [Perguntas frequentes](Perguntas-Frequentes)
-* [Limitações conhecidas](Limitacoes-Conhecidas)
-* [CLI de diagnóstico](CLI-de-Diagnostico)
+1. Exporte os diagnósticos ([Exportando diagnósticos](Exportando-Diagnosticos)). Nomes de computadores e usuários são trocados. Olhe os arquivos antes de compartilhar.
+2. Se precisar de mais detalhes, defina `DiagnosticMode = 1` por pouco tempo, repita o problema e exporte de novo.
+3. Abra uma [issue](https://github.com/sesantanajr/Intune-RebootManager/issues) com a versão (`RebootManager.Diagnostics.exe version`), a versão do Windows, o que aconteceu e o que você esperava. Relate vulnerabilidades [em particular](https://github.com/sesantanajr/Intune-RebootManager/security/policy).

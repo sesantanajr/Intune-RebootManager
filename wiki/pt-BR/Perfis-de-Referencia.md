@@ -15,7 +15,7 @@ Colunas em horas, minutos e quantidades; "Modo" mostra o que o perfil faz quando
 | Balanced | Reinicialização automática | 120 h (5 dias) | 168 h (7 dias) | `480,240,120,60,30` | 5 | 15 min |
 | Strict | Reinicialização automática | 96 h (4 dias) | 120 h (5 dias) | `240,120,60,30` | 4 | 15 min |
 | Critical | Reinicialização automática | 48 h (2 dias) | 72 h (3 dias) | `120,60,30` | 3 | 10 min |
-| NotificationOnly | Somente notificar | 120 h (5 dias) | 168 h (7 dias) | `480,240,120,60,30` | 5 | padrão |
+| NotificationOnly | Somente notificar | 120 h (5 dias) | 168 h (7 dias) | `480,240,120,60,30` | 5 | padrão, só para uma reinicialização que o usuário agenda |
 | SharedDevices | Reinicialização automática em janela noturna | 120 h (5 dias) | 168 h (7 dias) | `240,120,60` | 3 | 15 min |
 
 "Padrão" significa que o perfil não define o valor e vale o padrão do produto (veja [Referência de políticas](Referencia-de-Politicas)).
@@ -141,7 +141,7 @@ Os `.reg` ativam a reinicialização automática nos perfis de imposição. Impo
 
 ## Aplicar e testar
 
-1. Escolha o perfil e configure as políticas correspondentes no Intune ([Intune: importação de ADMX](Intune-Importacao-ADMX)) ou no Group Policy ([Implantação via Group Policy](Implantacao-via-Group-Policy)).
+1. Escolha o perfil e configure as políticas correspondentes no Intune ([Intune: importação de ADMX](Intune-Importacao-ADMX)) ou na Política de Grupo ([Implantação via Política de Grupo](Implantacao-via-Group-Policy)).
 2. Valide o arquivo do perfil: `RebootManager.Diagnostics.exe validate-policy --file examples\Policies\Balanced.json`.
 3. Simule o comportamento ao longo de dias, sem tocar em nenhum dispositivo: `RebootManager.Diagnostics.exe simulate --profile Strict --user AlwaysSnooze --days 10`.
 4. Liste os perfis embutidos: `RebootManager.Diagnostics.exe profiles`.

@@ -2,108 +2,94 @@
 
 English: [Scripts Reference](Scripts-Reference)
 
-O repositório inclui scripts PowerShell para instalar, reparar, detectar, consultar e diagnosticar o produto, além de scripts para o Intune (Remediations e Conformidade personalizada). Esta página lista cada script com a finalidade, os parâmetros, os códigos de saída e o que ele faz ou não faz. **Nenhum script reinicia o computador.** Todos são compatíveis com Windows PowerShell 5.1, usam apenas ASCII e não alteram política de execução, Defender, UAC nem o Windows Update.
+O produto traz scripts do Windows PowerShell para instalação, suporte, Correções (Remediations) e Conformidade personalizada do Intune. **Nenhum deles reinicia o computador** e nenhum altera a política de execução, o Microsoft Defender, o UAC ou o Windows Update. Esta página lista cada script com parâmetros, códigos de saída e arquivo de log.
 
 ## Onde ficam
 
-| Origem no repositório | Onde o script fica depois da compilação |
+| Local | Conteúdo |
 |---|---|
-| `scripts\Install\` (Install, Uninstall, Repair, Detect) | `out\package-<rid>` (Install, Uninstall e Repair) e `out\intune-<rid>` (Detect carimbado com a versão) |
-| `scripts\Common\RebootManager.Common.psm1` | `Scripts\` do pacote; módulo compartilhado dos scripts de instalação e das ferramentas |
-| `scripts\Tools\` (cinco ferramentas) | `Scripts\` do pacote e, depois de instalado, `C:\Program Files\Jornada365\RebootManager\Scripts` |
-| `scripts\Remediations\` e `scripts\Compliance\` | `out\intune-<rid>`; **não** são instalados no dispositivo, só enviados ao Intune |
+| Pacote do app Win32 (`.intunewin`, ou o `Package.zip` de uma release) | `Install.ps1`, `Uninstall.ps1`, `Repair.ps1`, `Scripts\`, `bin\` e `manifest.json` |
+| Instalado: `C:\Program Files\Jornada365\RebootManager\Scripts` | `Uninstall.ps1`, `Repair.ps1`, as ferramentas de suporte, seus dois módulos e `manifest.json` |
+| `Intune-files.zip` de uma release | `Win32-app\Detect.ps1`, `Remediations\` (quatro scripts), `Compliance\` (script e regras), `ADMX\` |
 
-`Install.ps1` copia também `Uninstall.ps1`, `Repair.ps1` e `manifest.json` para a pasta `Scripts` instalada. Veja [Compilando o código](Compilando-o-Codigo).
+Cada script traz a própria ajuda, em inglês, por exemplo `Get-Help .\Install.ps1 -Full`.
 
-## Regras comuns
+Todos funcionam no Windows PowerShell 5.1. Quando o Intune os inicia em PowerShell de 32 bits, eles se iniciam de novo no de 64 bits ou leem a visão de 64 bits do registro; por isso, a opção "Executar script como processo de 32 bits" não faz diferença. Onde o App Control ou o AppLocker restringe o PowerShell, os scripts de detecção, de saúde, de tempo sem reiniciar e de conformidade funcionam sem assinatura. Os scripts de instalação e de suporte, e com eles o reparo feito pela correção de saúde, param com uma mensagem e não mudam nada.
 
-* Os scripts de instalação (`Install`, `Uninstall`, `Repair`) se relançam em um processo de 64 bits (`SysNative`) quando iniciados em um de 32 bits.
-* Os registros dos scripts de instalação e das ferramentas de suporte usam o formato CMTrace: `J365-RebootManager-Install.log` (Install e Uninstall), `-Repair.log` (Repair e Reset-State) e `-Diagnostics.log`, na pasta de logs do Intune Management Extension quando ela existe e, caso contrário, em `C:\ProgramData\Jornada365\RebootManager\Logs`. Cada arquivo gira ao passar de 2 MB, com até três arquivos antigos. Veja [Registros de log](Registros-de-Log).
-* Os scripts que alteram o sistema pedem administrador ou SYSTEM e dão suporte a `-WhatIf` quando aplicável.
+## Scripts de instalação
 
-## Instalação e manutenção
+| Script | Parâmetros | Códigos de saída | Log |
+|---|---|---|---|
+| `Install.ps1` | `-NoStart` instala sem iniciar o serviço (laboratório); `-AllowDowngrade` substitui uma versão mais nova; `-WhatIf` confere o pacote e o computador e não muda nada | 0, 1, 1603, 1618, 1633, 1638 | `J365-RebootManager-Install.log` |
+| `Uninstall.ps1` | `-RemoveAllData` remove também logs, diagnósticos, imagens e a origem de eventos; `-Elevate` pede direitos de administrador (usado em Configurações > Aplicativos) | 0, 1, 1602, 1618 | `J365-RebootManager-Install.log` |
+| `Repair.ps1` | nenhum | 0, 1, 2, 1618 | `J365-RebootManager-Repair.log` |
+| `Detect.ps1` | nenhum | Sempre 0; detectado só quando escreve texto | nenhum |
 
-### Install.ps1
+| Código | Significado | O que o Intune faz |
+|---|---|---|
+| 0 | Instalado, removido ou reparado (ou nada a remover) | Sucesso |
+| 1 | Falhou. Depois de uma instalação que falhou, a versão anterior está de volta e funcionando | Falha; tenta de novo |
+| 2 | Só no `Repair.ps1`: não instalado, ou arquivos danificados. Implante o app de novo | Não se aplica |
+| 1602 | Só no `Uninstall.ps1 -Elevate`: o usuário recusou os direitos de administrador | Não se aplica |
+| 1603 | O pacote está danificado: um arquivo não confere com o `manifest.json` | Falha |
+| 1618 | Outra instalação está em andamento, ou há arquivos ou o serviço em uso | Repetição (código padrão do Intune) |
+| 1633 | Versão do Windows, arquitetura, .NET Framework ou espaço em disco sem suporte | Falha |
+| 1638 | Há uma versão mais nova instalada | Falha |
 
-Instala ou atualiza o produto a partir do pacote.
-
-| Item | Detalhe |
-|---|---|
-| Parâmetros | `-NoStart` (não inicia o serviço no fim) |
-| Códigos de saída | `0` sucesso, `1` falha, `1603` verificação do pacote falhou |
-| Ações | Verifica o `manifest.json` (SHA-256 de cada arquivo); para serviço e agentes; copia em pasta temporária e renomeia; cria pastas de dados e permissões; copia imagens de identidade; registra a origem de eventos e o serviço; grava a chave do produto; inicia o serviço |
-| Nunca faz | Reiniciar o computador; alterar política, Defender, UAC, política de execução ou Windows Update |
-
-Detalhes e uso no Intune: [Intune: app Win32](Intune-App-Win32).
-
-### Uninstall.ps1
-
-| Item | Detalhe |
-|---|---|
-| Parâmetros | `-RemoveAllData` (remove também logs, diagnósticos e a origem de eventos) |
-| Códigos de saída | `0` sucesso, `1` falha |
-| Remove | Serviço, agentes, atalho do menu Iniciar, binários, estado e cache, chave do produto (inclusive `Status`) |
-| Mantém | A política (`HKLM\SOFTWARE\Policies\Jornada365\RebootManager`) e, sem `-RemoveAllData`, os logs, os diagnósticos e a origem de eventos. A chave `HKCU` do AppUserModelID também não é removida |
-
-Veja [Atualização e desinstalação](Atualizacao-e-Desinstalacao).
-
-### Repair.ps1
-
-Recria as pastas de dados e permissões, registra de novo a origem de eventos e o serviço (caminho, início automático com atraso e ações de recuperação) e inicia o serviço. Mantém o estado do ciclo. Códigos: `0` reparado ou saudável, `1` falha, `2` binários ausentes ou produto não instalado (reimplante o app Win32). Não reinstala nem baixa arquivos.
-
-### Detect.ps1
-
-Script de detecção do app Win32. Termina sempre com 0 e escreve `Jornada 365 Reboot Manager <versão> detected.` quando o serviço, os binários e a versão do registro (igual ou superior à versão carimbada) estão presentes. Sem saída, o Intune considera o app não detectado. Use o `Detect.ps1` de `out\intune-<rid>`.
+* **Install.ps1** confere o pacote e o computador e prepara os arquivos novos enquanto a versão instalada continua funcionando. Só então para o serviço, troca os arquivos e inicia a versão nova. A instalação termina quando o novo serviço responde. Se algo falhar antes disso, a versão anterior volta. Se ela for interrompida, a próxima instalação ou o reparo faz isso primeiro. As etapas estão em [Intune: app Win32](Intune-App-Win32) e [Atualização e desinstalação](Atualizacao-e-Desinstalacao).
+* **Repair.ps1** traz a versão anterior de volta quando a última instalação foi interrompida. Nos outros casos, compara os arquivos instalados com o `manifest.json`, restaura as permissões, a origem de eventos, o serviço com suas ações de recuperação e a entrada em Configurações > Aplicativos, e inicia o serviço. Um serviço que está em execução mas não responde é reiniciado. O ciclo é mantido.
+* **Uninstall.ps1** remove o serviço, os agentes, os programas, o atalho do menu Iniciar, a chave do produto, o ciclo e o cache de imagens. Nunca toca nos valores de política: eles pertencem ao Intune ou à Política de Grupo. Quando outro programa tem um arquivo aberto, todo o resto é removido e o código de saída é 1618.
 
 ## Ferramentas de suporte
 
-Instaladas em `C:\Program Files\Jornada365\RebootManager\Scripts`. Execute em PowerShell 5.1.
+Execute-as na pasta `Scripts` instalada.
 
-| Script | Finalidade | Parâmetros | Saída |
+| Script | Parâmetros | Códigos de saída | Direitos |
 |---|---|---|---|
-| `Get-Status.ps1` | Mostra instalação, serviço, ciclo, prazo, adiamentos e conformidade lidos do status publicado no registro, além do uptime do Windows (`OsUptimeHours`) para comparação. Somente leitura. | `-AsJson` (JSON comprimido em vez de objeto) | `0` lido, `2` não instalado |
-| `Get-Configuration.ps1` | Lista os valores de política configurados no registro (visão de 64 bits). Somente leitura. | `-Effective` (executa `effective-policy` e mostra todos os valores com padrões) | `0` sucesso, `1` erro |
-| `Test-Configuration.ps1` | Valida a política do registro ou um arquivo de exemplo com o validador do produto (`validate-policy`). Somente leitura. | `-File` (JSON de `examples/Policies`), `-DiagnosticsPath` (caminho do `RebootManager.Diagnostics.exe`) | `0` válida, `1` inválida ou erro |
-| `Export-Diagnostics.ps1` | Reúne logs, status, política, configuração do serviço, eventos e estado em um ZIP, anonimizado por padrão. | `-NoAnonymize`, `-OutputDirectory` | `0` sucesso, `1` falha |
-| `Reset-State.ps1` | Uso de suporte: para o serviço, move `state.json` e o backup para `Diagnostics` (com sufixo `.reset-<data e hora>`) e inicia o serviço. O novo ciclo parte do boot atual, com a carência da primeira instalação e o aviso mínimo, de modo que **nunca** causa reinicialização imediata. A política não muda. | `-Force` (sem confirmação), `-WhatIf` | `0` sucesso, `1` falha |
+| `Get-Status.ps1` | `-AsJson` devolve uma linha de JSON | 0 lido, 2 não instalado | Qualquer usuário |
+| `Get-Configuration.ps1` | `-Effective` mostra cada valor como o produto o usa | 0 sucesso, 1 não instalado ou política inválida | Qualquer usuário |
+| `Test-Configuration.ps1` | `-File <policy.json>` confere um arquivo em vez do registro; `-DiagnosticsPath <exe>` usa a ferramenta de um pacote ou de uma compilação | 0 válida, 1 inválida ou erro | Qualquer usuário |
+| `Export-Diagnostics.ps1` | `-NoAnonymize`, `-OutputDirectory <pasta>` | 0 sucesso, 1 falha | Administrador ou SYSTEM |
+| `Reset-State.ps1` | `-WhatIf` mostra o plano; `-Force` dispensa a confirmação | 0 feito ou não confirmado, 1 falha, 1618 instalação em andamento | Administrador ou SYSTEM |
 
-Veja [Exportando diagnósticos](Exportando-Diagnosticos), [CLI de diagnóstico](CLI-de-Diagnostico) e [Status e relatórios](Status-e-Relatorios).
+```powershell
+Set-Location 'C:\Program Files\Jornada365\RebootManager\Scripts'
+.\Get-Status.ps1
+.\Get-Configuration.ps1 -Effective
+.\Test-Configuration.ps1
+.\Export-Diagnostics.ps1
+.\Reset-State.ps1 -WhatIf
+```
 
-## Intune: Correções (Remediations)
+* `Get-Status.ps1` pergunta ao serviço. Quando ele não responde, aparece o último status publicado; o campo `Source` diz `service` ou `registry` ([Status e relatórios](Status-e-Relatorios)).
+* `Test-Configuration.ps1` também diz se a política reinicia o computador automaticamente e, se não, por quê ([CLI de diagnóstico](CLI-de-Diagnostico)).
+* `Export-Diagnostics.ps1` está descrito em [Exportando diagnósticos](Exportando-Diagnosticos).
+* `Reset-State.ps1` começa um ciclo novo: para o serviço, move o `state.json` e o backup para a pasta `Diagnostics` e inicia o serviço. O novo ciclo tem a carência de uma primeira instalação e o aviso mínimo; por isso, nunca causa uma reinicialização imediata. Só para suporte: descarta a contagem de adiamentos.
 
-Executar como SYSTEM, em 64 bits, com saída de uma linha (limite do Intune: 2048 caracteres). Veja [Intune: Correções](Intune-Correcoes).
+## Scripts para o Intune
 
-| Script | Finalidade | Saída | Código |
-|---|---|---|---|
-| `Detect-RebootManagerHealth.ps1` | Verifica binários, serviço, última avaliação (mais de 2 horas parada) e política válida | `Reboot Manager healthy.` ou `Reboot Manager unhealthy: <problemas>` | `1` = problema |
-| `Remediate-RebootManagerHealth.ps1` | Restaura o início automático com atraso, as ações de recuperação e inicia o serviço; chama `Repair.ps1` se o serviço não existir. Nunca reinstala nem baixa nada | `Reboot Manager remediation: <ações>` | `0` ok, `1` falha |
-| `Detect-RebootCompliance.ps1` | Relata `Compliance`, uptime, estágio, modo, prazo e adiamentos; falha quando `Compliance = Overdue`. Sem status, compara o uptime do Windows com `MaximumUptimeHours` | Uma linha de campos | `1` = vencido |
-| `Remediate-RebootCompliance.ps1` | Executa `RebootManager.Diagnostics.exe reevaluate`. **Não reinicia** | `Re-evaluation requested; ...` | `0` ok, `1` falha |
+| Script | Finalidade | Códigos de saída |
+|---|---|---|
+| `Detect-RebootManagerHealth.ps1` | O produto está instalado por completo, em execução e funcionando? | 0 saudável, 1 problema |
+| `Remediate-RebootManagerHealth.ps1` | Executa o `Repair.ps1` que está no computador, também depois de uma instalação interrompida; nunca baixa nada | 0 reparado, 1 não reparado |
+| `Detect-RebootCompliance.ps1` | O dispositivo está há mais tempo sem reiniciar do que a política permite? | 0 dentro do limite ou não conferido, 1 vencido |
+| `Remediate-RebootCompliance.ps1` | Pede ao serviço que avalie agora, para que o usuário receba o lembrete atual; nunca reinicia | 0 pedido feito, 1 não foi possível |
+| `Discovery-RebootCompliance.ps1` | Conformidade personalizada: uma linha de JSON para as regras de `RebootCompliance.json` | 0 |
 
-## Intune: Conformidade personalizada
+Veja [Intune: Correções](Intune-Correcoes) e [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada).
 
-| Arquivo | Finalidade |
-|---|---|
-| `Discovery-RebootCompliance.ps1` | Imprime uma linha de JSON comprimido com `RebootManagerInstalled`, `ServiceRunning`, `PolicyValid`, `WithinMaximumUptime`, `UptimeHours`, `ComplianceState` e `ManagementMode`. Lê o registro na visão de 64 bits |
-| `RebootCompliance.json` | Três regras (`IsEquals` `Boolean` `true`) sobre `RebootManagerInstalled`, `ServiceRunning` e `WithinMaximumUptime`, com textos `en_US` |
+## Logs
 
-Veja [Intune: Conformidade personalizada](Intune-Conformidade-Personalizada).
+Os scripts de instalação e as ferramentas que mudam algo gravam logs em formato CMTrace na pasta do Intune Management Extension, quando ela existe, ou na pasta `Logs` do produto. Um log maior que 2 MB é renomeado na execução seguinte e três arquivos antigos são mantidos. Instalação e desinstalação usam `J365-RebootManager-Install.log`; reparo e reset, `J365-RebootManager-Repair.log`. A exportação não grava log ([Registros de log](Registros-de-Log)).
 
-## Scripts de compilação
+## Módulos
 
-| Script | Finalidade |
-|---|---|
-| `build\Build.ps1` | Executa os testes unitários e publica Service, Diagnostics e UI autossuficientes em `out\<rid>\bin`. Parâmetros: `-Runtime`, `-Configuration`, `-SkipTests`, `-Version`, `-OutputRoot` |
-| `build\Build-IntunePackage.ps1` | Monta `out\package-<rid>` e `out\intune-<rid>`; com `-IntuneWinAppUtilPath`, gera o `.intunewin`. Parâmetros: `-Runtime`, `-OutputRoot`, `-Version`, `-AssetsPath`, `-IntuneWinAppUtilPath` |
+`RebootManager.Common.psm1` (caminhos, log, início em 64 bits, status, anonimização) e `RebootManager.Setup.psm1` (conferência do pacote, preparação, anotação do caminho de volta, serviço, permissões, retorno à versão anterior) são as peças dos scripts. Não foram feitos para uso direto e podem mudar em qualquer versão.
 
-Veja [Compilando o código](Compilando-o-Codigo).
+## Assinatura
 
-## Garantias verificadas por teste
+Os scripts e programas da release oficial não têm assinatura de código. O Intune os executa com `-ExecutionPolicy Bypass`. Se os seus dispositivos só permitem código assinado (AppLocker, App Control for Business, política de execução AllSigned), gere o pacote e assine com o seu certificado: `Build-IntunePackage.ps1 -SigningCertificateThumbprint` assina programas, módulos e scripts e calcula os hashes depois ([Compilando o código](Compilando-o-Codigo)).
 
-O teste Pester de análise estática (`tests/Pester/Scripts.Static.Tests.ps1`) falha se um script do repositório tiver erro de sintaxe, caracteres fora de ASCII, ausência de ajuda com `.SYNOPSIS`, operadores exclusivos do PowerShell 7 ou um comando que case com a lista proibida (reinicialização, alterações de segurança, downloads, `AbortSystemShutdown`, `wuauserv`). Isso é uma verificação estática: não executa os scripts em um dispositivo. Veja [Testes e simulação](Testes-e-Simulacao).
+## Regras garantidas por testes
 
-## Veja também
-
-* [Intune: app Win32](Intune-App-Win32)
-* [Solução de problemas](Solucao-de-Problemas)
-* [Modelo de segurança](Modelo-de-Seguranca)
+Testes estáticos falham quando um script tem erro de sintaxe, caractere fora de ASCII, falta de ajuda, sintaxe que exige PowerShell 7 ou um comando de uma lista proibida: comandos de reinicialização, downloads, `Invoke-Expression`, `Set-ExecutionPolicy`, mudanças no Defender ou no UAC, `AbortSystemShutdown`, `wuauserv`. O PSScriptAnalyzer passa por todos os scripts, e o instalador é testado em computadores Windows reais a cada compilação ([Testes e simulação](Testes-e-Simulacao)).

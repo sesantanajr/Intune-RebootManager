@@ -1,94 +1,111 @@
 # Validation
 
-Status of version 1.0.0 (released 2026-12-12). Every **PASSED** line names the
-environment and the evidence. Nothing here was validated on a physical or virtual Windows 10/11 client, and **no real restart was
-ever executed**: that was a deliberate rule of the development process.
+What was tested for version 2.0.0, how, and what was not. Statuses: **PASSED**, **PARTIALLY VALIDATED**, **NOT TESTED**, **BLOCKED**.
 
-Statuses: **PASSED**, **FAILED**, **NOT TESTED**, **BLOCKED**, **PARTIALLY VALIDATED**.
+In short:
 
-Environments:
+* Every change is installed, broken, repaired, upgraded from version 1.0.0 and removed on three versions of Windows, with reminders in the
+  session of a real signed-in user.
+* Real restarts were carried out on disposable machines: automatic, by a click, with unsaved work, by force, with two people signed in,
+  without the reminder program, and with another shutdown scheduled.
+* **Not done yet:** delivery through Intune to a device, an import of the new ADMX in a tenant, and a pilot on Windows 10 or 11 on x64.
+  Do these with your pilot group ([before production](#before-production)).
 
-* **Linux dev**: Ubuntu, .NET SDK 10.0.404 (`EnableWindowsTargeting`), Python 3. Builds the Windows projects; runs only
-  platform-independent code.
-* **CI Windows**: GitHub-hosted `windows-2025` runner (Windows Server 2025, Windows PowerShell 5.1), run
-  [49000456734](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/49000456734) on commit `d735dbe`, plus the earlier
-  runs listed under *Defects found*. A CI runner is a server SKU without an interactive user session.
-* The branch history was later rewritten only to correct the commit author; every tree is identical. The CI runs keep the
-  original hashes: `d735dbe` is now `ba70aaa`, and the run numbers below refer to the original commits.
-* **CI Linux**: `ubuntu-24.04` runner, same run.
+## Environments
+
+| Name | What it is |
+|---|---|
+| CI | Machines of GitHub Actions: Windows Server 2022 (build 20348), Windows Server 2025 (build 26100), Windows 11 for ARM64 (build 26200), Ubuntu 24.04. They have a signed-in user with a desktop. Every machine is new and is deleted afterwards |
+| Restart proof | The same kinds of machines in temporary runs, with the installed product and automatic restarts turned on |
+| Developer PC | Windows 11 Pro, x64, in Portuguese. Build, unit tests and the window with sample data. The product was not installed there, and nothing was restarted |
+| Tenant | Intune admin center on 2026-12-12, with the files of version 1.0.0 |
 
 ## Results
 
-| Area | Check | Environment | Status | Evidence |
-|---|---|---|---|---|
-| Build | 6 projects, warnings as errors | Linux dev, CI Windows | PASSED | `dotnet build RebootManager.slnx -c Release`: 0 warnings, 0 errors |
-| Core logic | xUnit: state machine, snooze, deadlines, calendar, exceptions, boot tracker, state store, policy validation, branding, templates, localization, simulator | Linux dev, CI Windows | PASSED | 127 passed, 0 failed |
-| Policies | ADMX/ADML well-formed, en-US and pt-BR parity, IDs, value names, ranges, size under 1 MB, no `comboBox`, generator up to date | Linux dev, CI Linux | PASSED | `python3 -m unittest discover -s tests/ADMX` (15 OK), `python3 tools/generate.py --check` |
-| Policies | Every registry value consumed by code (traceability) | Linux dev, CI Linux | PASSED | [docs/TRACEABILITY.md](docs/TRACEABILITY.md): 114 values, 0 without consumer |
-| Policies | Import into a real Intune tenant | Intune admin center, 2026-12-12 | PASSED | ADMX + en-US ADML imported with status Available; a profile from *Imported Administrative templates* was created with the 8 Balanced settings, no assignment. Screenshots: `docs/images/intune/01` to `11`. Delivery to a device (CSP) was not tested |
-| Policies | Group Policy Central Store with GPMC | - | NOT TESTED | |
-| Scripts | Parse, ASCII only, comment help, no PowerShell 7 syntax, forbidden commands absent, functional checks of the common module | CI Windows | PASSED | Pester static and functional: 92 passed, 0 failed |
-| Scripts | PSScriptAnalyzer | CI Windows | PASSED | 0 errors; remaining warnings: `PSUseSingularNouns` on internal helper names |
-| Scripts | Run locally on the dev machine | Linux dev | BLOCKED | No PowerShell on the dev machine (installing it was not possible); covered by CI Windows instead |
-| Package | `Build.ps1` + `Build-IntunePackage.ps1`: self-contained win-x64, manifest with SHA-256, stamped detection script, no `.intunewin` | CI Windows | PASSED | 318 files, 183 MB (78 MB zipped) |
-| Package | `.intunewin` creation with the Microsoft tool | CI windows-2025 (workflow *Intune package*, run 49002300680) | PASSED | Tool downloaded at run time, Microsoft Authenticode signature checked; `Install.intunewin` 82 MB |
-| Package | Upload of the release `.intunewin` to Intune as a Win32 app | Intune admin center, 2026-12-12 | PARTIALLY VALIDATED | `Intune-RebootManager-1.0.0-win-arm64.intunewin` (73.74 MiB; the same file is now published as `Intune-RebootManager-1.0.0-ARM64.intunewin`, SHA-256 unchanged) uploaded with the documented commands, ARM64 requirement and `Detect-win-arm64.ps1`; Intune finished processing the content, app created without assignment. Screenshots: `docs/images/intune/19` to `29`. The x64 package was not uploaded (same steps). Installation on a device through Intune: NOT TESTED |
-| Install | Install as LocalSystem service, Win32 detection script, data folder ACL, status in audit mode | CI Windows | PASSED | E2E `tests/E2E/Install.E2E.Tests.ps1`: 14 passed, 0 failed |
-| IPC | Status over the named pipe from an administrator process | CI Windows | PASSED | E2E |
-| IPC | Agent in a user session (CreateProcessAsUser, interactive-user checks, snooze and restart requests) | - | NOT TESTED | CI runners have no interactive user session |
-| Policy changes | NotificationOnly profile applied live, never an automatic restart mode; invalid policy reported, service keeps running | CI Windows | PASSED | E2E |
-| Remediations | Health detection, compliance discovery output | CI Windows | PASSED | E2E (scripts run locally on the runner) |
-| Compliance | Custom compliance discovery script and policy in Intune | Intune admin center, 2026-12-12 | PARTIALLY VALIDATED | Script uploaded and `RebootCompliance.json` accepted by the portal validation (3 rules listed); policy created without assignment. Evaluation on a device: NOT TESTED |
-| Remediations | Deployment through Intune Remediations | Intune admin center, 2026-12-12 | BLOCKED | *Create* disabled in the documentation tenant: Windows license verification is not enabled (screenshot `12`). Not changed, because it is a tenant setting |
-| Operations | Repair restarts a stopped service; anonymized diagnostics export; reinstall keeps the cycle; tampered package refused (1603); uninstall keeps policies | CI Windows | PASSED | E2E |
-| User interface | Rendering of the reminder window: 4 stages x 2 languages x light/dark | CI Windows | PASSED | Preview mode with sample data, [docs/images/ui](docs/images/ui) |
-| User interface | Toast delivery, notification area icon, focus and keyboard flow in a real session, multi-monitor, high-DPI hardware | - | NOT TESTED | Implemented; needs a Windows 10/11 VM with a signed-in user |
-| Accessibility | Screen readers (Narrator, NVDA), high contrast in a real session | - | NOT TESTED | UI Automation names, keyboard access, high-contrast colors and live regions are implemented, not verified with assistive technology |
-| Boot detection | Classification of 1074 / 6008 / Kernel-Boot 27, tick rollback, sleep and resume | Linux dev | PARTIALLY VALIDATED | Unit tests with simulated events; on the runner only the first observation ran. Real restarts, shutdowns with Fast Startup, sleep and hibernation: NOT TESTED |
-| Restart | Automatic restart (Graceful, Mandatory, ForceAppsAfterCountdown), `InitiateShutdownW` flags, reboot-loop protection on a device | - | NOT TESTED | Decision logic covered by unit tests and the simulator; the call itself was never executed |
-| Windows Update | Pending-restart detection on a device with pending updates | - | NOT TESTED | |
-| Simulator | `simulate --profile Balanced --user AlwaysSnooze` timeline | Linux dev | PASSED | Warning at 120 h, 5 progressive snoozes, final countdown, simulated restart near 135.8 h |
-| Platforms | Windows 10 22H2 and Windows 11 clients | - | NOT TESTED | Only Windows Server 2025 runners were used |
-| Platforms | ARM64 | - | NOT TESTED | |
-| Docs | Relative links in README, docs and wiki (98 files) | Linux dev, CI Linux | PASSED | `python3 tools/check_links.py`: 0 broken |
-| Release | Code signing | - | BLOCKED | Needs the publishing organization's certificate (never stored in this repository) |
-| Release | Draft release workflow | - | NOT TESTED | Manual, needs approval in the `release` environment; not run |
+| Area | Check | Environment | Status |
+|---|---|---|---|
+| Build | All projects, warnings are errors; one package for x64 and ARM64; the same files are tested and published | CI | PASSED |
+| Rules | 597 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
+| Rules | 400 simulated computers with random policies, users and accidents live through 3 to 22 days each. Every step is compared with what the documentation promises | CI, developer PC; more than 100,000 computers on the developer PC before the release | PASSED |
+| Policies | ADMX and ADML: structure, equal in both languages, value names and types of version 1.0 unchanged, limits of Intune, every value is used by the code | CI | PASSED |
+| Policies | Import of the new ADMX in Intune, next to the old one | – | NOT TESTED. The ADMX of version 1.0.0, with the same structure, was imported and used in a profile ([pictures 01 to 11](docs/images/intune)) |
+| Policies | Group Policy editor, in English and in Portuguese: no message, 13 categories, 102 policies ([run](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51712829425)) | Temporary run on all three systems | PASSED |
+| Policies | All 102 policies enabled in the editor: the 115 values in the registry are the expected ones ([run](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51714189091)) | Temporary run: Windows Server 2025, Windows 11 for ARM64 | PASSED |
+| Policies | Central Store of a domain | – | NOT TESTED |
+| Installer | Installation as SYSTEM from a 32-bit process, as Intune does it; rights of the folders; detection in both kinds of PowerShell; list of installed apps | CI: all three systems | PASSED |
+| Installer | Upgrade from the published version 1.0.0, also while its files are in use; return to version 1.0.0 when the upgrade fails | CI: all three systems | PASSED |
+| Installer | Setup interrupted at three points, as by a power failure: the next setup or the health remediation puts the previous version back | CI: all three systems | PASSED |
+| Installer | Refuses changed, incomplete and older packages before it touches anything; leaves nothing behind when a first installation fails | CI: all three systems | PASSED |
+| Installer | Signed package where only signed scripts may run | CI: all three systems, with a test certificate | PASSED |
+| Service | Runs as LocalSystem, is started again after it was killed, keeps the cycle; a service that hangs is found and restarted by the remediation | CI: all three systems | PASSED |
+| Reminders | Notification and window in the session of the signed-in user after a simulated uptime of 130 hours | CI: all three systems | PASSED |
+| Reminders | Notification, window and countdown on the screen, checked in pictures; two people signed in at the same time | Restart proof | PASSED |
+| Restart | [Real restarts](#real-restarts) | Restart proof | PASSED up to the moment in which Windows goes down |
+| Restart | Confirmation after the start (event 1601), another attempt after a restart that did not happen (event 1602) | Unit tests, with records of a real Windows 11 log | PARTIALLY VALIDATED. The machines of GitHub do not come back after a restart |
+| Boot detection | Restart, shutdown, Fast Startup, hibernation, crash | Unit tests, with records of a real Windows 11 log | PARTIALLY VALIDATED. Not observed with the installed product |
+| Scripts for Intune | Remediations and custom compliance in the 32-bit and the 64-bit PowerShell: healthy, stopped, disabled, hanging | CI: all three systems | PASSED |
+| Scripts for Intune | Upload and assignment | Tenant | PARTIALLY VALIDATED with version 1.0.0: Win32 app created ([pictures 19 to 29](docs/images/intune)), custom compliance accepted ([13 to 18](docs/images/intune)). Remediations BLOCKED: the tenant had no confirmed license ([12](docs/images/intune/12-remediations-license-prereq.png)) |
+| Intune | Delivery of the app and of the policy to a device | – | NOT TESTED |
+| Support | Export of diagnostics without names, reset, status, configuration | CI: all three systems | PASSED |
+| Accessibility | A screen reader finds the visible elements, and only these, with their names; keyboard; contrast of the colors | CI, developer PC | PARTIALLY VALIDATED. Not tried with Narrator or NVDA |
+| Window | Several monitors, high resolution, touch | – | NOT TESTED by hand. The position on the screen is covered by unit tests |
+| Windows Update | Computer with updates that wait for a restart | – | NOT TESTED |
+| Platforms | Windows 11 for ARM64 | CI, restart proof | PASSED |
+| Platforms | Windows 10 and Windows 11 on x64, with a real user | Developer PC: only unit tests and the window | NOT TESTED with the installed product. Windows Server 2025 has the same build as Windows 11 version 24H2 |
+| Speed | Size, memory and start of the window compared with version 1.0.0 | Developer PC | PASSED: numbers in [ADR 0001](docs/adr/0001-runtime.md) |
+| Release | Files built from the tag, checksums, attestation of origin | CI | See the [release](https://github.com/sesantanajr/Intune-RebootManager/releases/latest) |
+| Release | Code signing | – | BLOCKED: needs a certificate of the publisher. You can [sign the package yourself](wiki/en-US/Building-from-Source.md#your-signature) |
 
-No check is currently **FAILED**.
+Runs: [all runs of CI](https://github.com/sesantanajr/Intune-RebootManager/actions/workflows/ci.yml).
 
-## Defects found by the Windows runs and fixed
+## Real restarts
 
-| Defect | Found by | Fix |
+Version 1.0.0 had never restarted a computer in a test, and that hid its worst defect. For version 2.0.0 this was made up for in temporary runs
+on disposable machines: first the calls to Windows alone
+([run](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51681925799)), then the installed product
+([first](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51696566545),
+[unsaved work](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51698015198),
+[two people](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51702118357),
+[without the reminder program](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51726573426),
+[with another shutdown scheduled](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51760531692),
+[once more with the program that is published](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51797281603)). GitHub
+shows these runs as cancelled or failed, because a machine that restarts never reports back. The proof is what each machine had sent before:
+[records of the last run](docs/REAL-RESTARTS.md).
+
+| Situation | Systems | What happened |
 |---|---|---|
-| The pipe server impersonated the client before reading, which Windows does not allow: every connection was dropped | E2E, run 48997031465 | `9e8e563` |
-| LSA name lookup inside Identification-level impersonation threw outside the catch filter: empty response, nothing logged | E2E, run 48998331746 | `baf07f2` |
-| `icacls /inheritance:r ... /T` left files with an empty DACL: after Repair or reinstall even SYSTEM could not read the state | E2E, run 48997031465 | `8f3ee83` |
-| `$version` and the validated `-Version` parameter are the same variable in PowerShell | CI, run 48995998584 | `245ff8e` |
-| Traceability matrix depended on local `bin`/`obj` folders | CI Linux, run 48995998584 | `245ff8e` |
-| `Invoke-ScriptAnalyzer -Path` accepts one path | CI, run 48996358494 | `bccefa5` |
+| The call of version 1.0.0, with a user signed in | Windows Server 2025, Windows 11 for ARM64 | Refused by Windows: error 1191. This is the defect of version 1.0.0 |
+| Click on *Restart now* and on the answer to the question | Windows Server 2025, Windows 11 for ARM64 | Accepted by Windows, the machine went down |
+| Deadline, app with unsaved work, `RestartBehavior` 0 and 1 | Windows Server 2025, Windows 11 for ARM64 | Accepted. The app was asked and could say no. Windows recorded a planned restart by the service on behalf of the user (event 1074) |
+| Deadline, app with unsaved work, `RestartBehavior` 2 | Windows Server 2025, Windows 11 for ARM64 | Accepted. The app was told that the session ends |
+| Deadline, two people signed in | Windows Server 2022, Windows Server 2025 | Both saw the notification and the countdown. The first call was refused with 1191, the second one was accepted |
+| Deadline, the reminder program is missing | Windows Server 2025, Windows 11 for ARM64 | After one minute Windows itself showed the time of the restart (event 2101). Accepted at that time |
+| Deadline, another program has scheduled a shutdown in a year, `RestartBehavior` 2 | Windows Server 2025, Windows 11 for ARM64 | Refused with 1190, not counted as an attempt, new countdown. After the 24 hours of waiting, which the test had moved forward, the restart took the place of that shutdown: accepted |
 
-A review of the documentation against the code (`91a8a08`, `f3f668e`) also corrected the ADMX/ADML explanations (dialog
-position, final countdown visibility, meeting and presentation detection, toast priority, banner, icon, duplicate notifications,
-snooze persistence, supported-on text) and aligned two behaviors with the documented intent: the final countdown always opens
-the window, and toasts disabled by policy fall back to the window.
+The tests in real sessions also found two more defects, both corrected and tried again: the first notification of a user was never sent, and
+the reminder program was started again in sessions that Windows was closing.
 
-## How to reproduce
+## Reproduce the tests
 
-```bash
-dotnet build RebootManager.slnx -c Release
-dotnet test tests/RebootManager.Core.Tests -c Release
-python3 tools/generate.py --check
-python3 -m unittest discover -s tests/ADMX -v
-python3 tools/check_links.py
+```powershell
+.\build\Build.ps1                                   # build and unit tests
+.\build\Build-IntunePackage.ps1                     # package
+.\tests\Invoke-ScriptTests.ps1 -Suite Scripts       # scripts, installer, package
+.\tests\Invoke-ScriptTests.ps1 -Suite Analyzer      # PSScriptAnalyzer
+python tools/generate.py --check                    # generated files
+python -m unittest discover -s tests/ADMX -v        # ADMX, ADML, links, wiki
+python tools/check_links.py
+
+$env:RM_RANDOM_COMPUTERS = 50000                    # more simulated computers, about ten minutes
+dotnet test tests/RebootManager.Core.Tests -c Release --filter RandomDaysTests
 ```
 
-On Windows (Windows PowerShell 5.1, Pester 5.7.1): `.\build\Build.ps1`, `.\build\Build-IntunePackage.ps1` and
-`Invoke-Pester tests/Pester`. The E2E suite installs a service: run it only on a disposable VM with `RM_E2E_ALLOWED=1`.
+`-Suite E2E` installs, breaks and removes the real product. Use it only on a disposable computer. It refuses to run elsewhere unless
+`RM_E2E_ALLOWED=1` is set.
 
 ## Before production
 
-1. Pilot on Windows 10 22H2 and Windows 11 VMs in audit mode, then NotificationOnly, with a real signed-in user.
-2. On a disposable VM, enable an automatic restart profile and confirm the countdown, the restart and the boot confirmation.
-3. Import the ADMX in a test tenant; deploy the Win32 app, Remediations and Custom Compliance to a pilot group.
-4. Screen reader pass with Narrator and NVDA.
-5. Sign the binaries and scripts with your organization's certificate.
+1. Import the ADMX, create a profile and deploy the app to a few devices of your own ([deployment guide](docs/en-US/DEPLOYMENT-GUIDE.md)).
+2. Let one device go through the whole cycle, with a low `MaximumUptimeHours`, up to the restart and event 1601 after it.
+3. Try your most important apps with unsaved work.
+4. Then continue with the [rollout strategy](wiki/en-US/Rollout-Strategy.md): observe, remind, restart.

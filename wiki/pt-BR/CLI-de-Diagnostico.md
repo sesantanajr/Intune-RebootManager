@@ -2,35 +2,35 @@
 
 English: [Diagnostics CLI](Diagnostics-CLI)
 
-`RebootManager.Diagnostics.exe` é a ferramenta de linha de comando do produto para consultar o status, validar a política, ver a política efetiva, simular ciclos, visualizar a janela de lembrete e pedir uma reavaliação. Esta página descreve cada comando, as opções e os códigos de saída. **A ferramenta nunca reinicia o computador.** Ela fica em `C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe`.
+`RebootManager.Diagnostics.exe` é a ferramenta de linha de comando para ler o status, conferir uma política, simular um perfil e ver a janela de lembrete. **Ela não consegue reiniciar o computador.** Fica ao lado do serviço, em `C:\Program Files\Jornada365\RebootManager`.
 
 ```powershell
-$cli = "$env:ProgramFiles\Jornada365\RebootManager\RebootManager.Diagnostics.exe"
-& $cli version
+$cli = 'C:\Program Files\Jornada365\RebootManager\RebootManager.Diagnostics.exe'
+& $cli status
+& $cli validate-policy
 ```
 
 ## Comandos
 
 | Comando | Finalidade |
 |---|---|
-| `status [--json]` | Status do ciclo pedido ao serviço; se o serviço não responde, mostra o último status publicado no registro. |
-| `validate-policy [--file <policy.json>]` | Valida a política do registro ou um arquivo JSON de exemplo. |
-| `effective-policy` | Valores efetivos da política (JSON), depois dos padrões e da normalização. |
-| `simulate --profile <nome> [...]` | Executa o motor real em um relógio virtual com um perfil de referência. |
-| `preview --stage <estágio> [...]` | Mostra a janela de lembrete com dados de exemplo. |
-| `reevaluate` | Pede ao serviço que releia a política e avalie agora (administradores). |
-| `profiles` | Lista os perfis de referência. |
-| `version` | Versão do produto. |
+| `status [--json]` | Status em tempo real pedido ao serviço; se ele não responde, o último status publicado |
+| `validate-policy [--file <policy.json>]` | Confere a política do registro ou um arquivo JSON e diz se ela reinicia o computador automaticamente |
+| `effective-policy` | Valores efetivos da política, depois dos padrões e da normalização, em JSON |
+| `simulate [opções]` | Executa o motor real em um relógio virtual com um perfil de referência |
+| `preview [opções]` | Mostra a janela de lembrete com dados de exemplo |
+| `reevaluate` | Pede ao serviço que releia a política e avalie agora (administradores) |
+| `profiles` | Lista os perfis de referência |
+| `version` | Versão do produto |
+| `help` | Texto de ajuda, também mostrado sem nenhum comando |
 
-Sem argumentos, ou com um comando desconhecido, a ferramenta imprime a ajuda.
-
-### Códigos de saída
-
-| Código | Significado |
+| Código de saída | Significado |
 |---|---|
-| 0 | Sucesso. |
-| 1 | Erro ou política inválida. |
-| 2 | Serviço inacessível no comando `status` (que ainda imprime o último status publicado). Nos demais comandos que falam com o serviço, como `reevaluate`, uma falha de comunicação termina com 1. |
+| 0 | Sucesso |
+| 1 | Erro, política inválida, ou comando, opção ou valor digitado errado |
+| 2 | O serviço não responde (`status`, `reevaluate`) |
+
+Uma opção digitada errada é um erro e mostra os valores aceitos. Ela nunca é ignorada, para que um script não teste algo diferente do que pediu.
 
 ## status
 
@@ -39,11 +39,11 @@ Sem argumentos, ou com um comando desconhecido, a ferramenta imprime a ajuda.
 & $cli status --json
 ```
 
-Pede o status ao serviço pelo pipe nomeado (tempo limite de 10 segundos). A saída de texto mostra:
+Pede o status ao serviço pelo pipe nomeado. A saída em texto tem uma linha para cada item: versão do serviço, última avaliação, política (válida ou INVALID), conformidade, estado, modo, reinicialização automática, estágio, ciclo, uptime do ciclo, último boot válido, prazo, fim da contagem, fim do adiamento, reinicialização agendada, adiamentos usados e restantes, reinicialização pendente do Windows Update e o motivo pelo qual uma reinicialização está em espera (*Deferral*). Os horários são locais.
 
-`State`, `Mode`, `Stage`, `Cycle`, uptime do ciclo (`d.hh:mm`), último boot válido, prazo, fim da contagem, adiamento até, reinicialização agendada, adiamentos usados e restantes, reinicialização pendente do Windows Update e o motivo de deferimento (`Deferral`, por exemplo `Exception:Presentation`, `MaintenanceWindow`).
+A linha **Automatic restart** responde à pergunta mais frequente. Ela diz `yes, after 168 h without a restart, or earlier after the last snooze; signed-in users see a countdown of 15 min` ou `no`, seguido das configurações que impedem a reinicialização.
 
-Com `--json`, a saída é o status em JSON (sem os textos da interface). Se o serviço não responde, a ferramenta imprime os valores da chave `Status` do registro e termina com código **2**. Veja [Status e relatórios](Status-e-Relatorios) e [Referência do registro](Referencia-do-Registro).
+Com `--json`, os mesmos dados saem em JSON, sem as configurações da interface. Se o serviço não responde (parado, não instalado, conexão recusada), a ferramenta mostra os valores da chave de status do registro como último status publicado e termina com 2. A saída em JSON é então um objeto com `ServiceReachable = false`, `Error` e `LastPublished`. Veja [Status e relatórios](Status-e-Relatorios).
 
 ## validate-policy
 
@@ -52,12 +52,14 @@ Com `--json`, a saída é o status em JSON (sem os textos da interface). Se o se
 & $cli validate-policy --file .\examples\Policies\Balanced.json
 ```
 
-Mostra a origem (registro ou arquivo), a quantidade de valores configurados, o **modo efetivo**, o hash da política e a lista de problemas (erros e avisos), terminando com:
+Lê a política de `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`, ou de um arquivo JSON de até 256 KB como os de `examples/Policies`, e mostra:
 
-* `Result: VALID` (código 0);
-* `Result: INVALID (no automatic restart while invalid; last-known-good is kept)` (código 1).
+* a origem, a quantidade de valores configurados, o modo efetivo e o hash da política;
+* se a política reinicia o computador automaticamente e, se não, quais configurações impedem isso;
+* cada problema com a sua gravidade. Avisos não invalidam a política; erros invalidam;
+* o resultado: `Result: VALID` ou `Result: INVALID (no automatic restart while invalid; last-known-good is kept)`.
 
-O arquivo pode ser um JSON de `examples/Policies` (objeto `values`) ou um objeto simples com nome e valor; o tamanho máximo é **256 KB**. É útil para validar um perfil **antes** de implantá-lo. O `Test-Configuration.ps1` é um invólucro deste comando. Veja [Referência dos scripts](Referencia-dos-Scripts).
+Tipos errados, valores fora da faixa e contradições invalidam a política, por exemplo um limite de aviso que não é menor que o uptime máximo. O `Test-Configuration.ps1` usa este comando ([Referência dos scripts](Referencia-dos-Scripts)). Veja também [Solução de problemas](Solucao-de-Problemas).
 
 ## effective-policy
 
@@ -65,11 +67,9 @@ O arquivo pode ser um JSON de `examples/Policies` (objeto `values`) ou um objeto
 & $cli effective-policy
 ```
 
-Imprime em JSON todos os valores efetivos, depois de aplicar padrões e normalizar a política do registro. Termina com 1 se a política for inválida. Equivale a `Get-Configuration.ps1 -Effective`.
+Mostra em JSON cada configuração depois dos padrões e da normalização. O código de saída é 1 quando a política é inválida. O `Get-Configuration.ps1 -Effective` usa este comando.
 
 ## simulate
-
-Executa o **motor real** em um relógio virtual, sem tocar no sistema, com um dos perfis de [Perfis de referência](Perfis-de-Referencia).
 
 ```powershell
 & $cli simulate --profile Balanced
@@ -77,33 +77,35 @@ Executa o **motor real** em um relógio virtual, sem tocar no sistema, com um do
 & $cli simulate --profile SharedDevices --uptime-hours 100 --json
 ```
 
-| Opção | Padrão | Descrição |
-|---|---|---|
-| `--profile <nome>` | `Balanced` | `Audit`, `Relaxed`, `Balanced`, `Strict`, `Critical`, `NotificationOnly` ou `SharedDevices`. Nome desconhecido: erro, código 1. |
-| `--user <comportamento>` | `AlwaysSnooze` | `AlwaysSnooze` (adia sempre que pode), `Ignore` (ignora as notificações) ou `RestartAtFirstReminder` (reinicia no primeiro lembrete). |
-| `--days <n>` | 10 | Duração simulada, de 1 a 60 dias. Valor fora da faixa ou inválido: usa 10. |
-| `--uptime-hours <n>` | 0 | Uptime com que o dispositivo "começa", de 0 a 2000 horas (somam-se 5 minutos). Fora da faixa: usa 0. |
-| `--json` | desligado | Saída em JSON com `profile`, `user`, `days`, `mode` e `steps`. |
+Executa o mesmo motor do serviço em um relógio virtual. **Nenhuma reinicialização acontece; a que aparece na saída é simulada.**
 
-O relógio virtual começa em 5 de janeiro de 2026, 08:00 UTC. A saída em texto tem uma linha por evento: hora virtual (UTC), uptime, estado, estágio e o que aconteceu (por exemplo, notificação mostrada, adiamento concedido, contagem iniciada, reinicialização solicitada). **É uma simulação do motor de decisão**: não envolve o serviço, o agente, o registro nem eventos do Windows, e não substitui um piloto real. Veja [Testes e simulação](Testes-e-Simulacao).
+| Opção | Valores | Padrão |
+|---|---|---|
+| `--profile` | Audit, Relaxed, Balanced, Strict, Critical, NotificationOnly, SharedDevices | `Balanced` |
+| `--user` | `AlwaysSnooze` (adia sempre), `Ignore` (nunca reage), `RestartAtFirstReminder` (reinicia no primeiro lembrete) | `AlwaysSnooze` |
+| `--days` | 1 a 60 | 10 |
+| `--uptime-hours` | 0 a 2000: uptime do dispositivo no início da simulação | 0 |
+| `--json` | JSON com perfil, usuário, dias, modo e passos | Tabela |
+
+O relógio virtual começa em 5 de janeiro de 2026, às 08:00 UTC, então os resultados podem ser reproduzidos. A tabela mostra a hora virtual, o uptime, o estado, o estágio e o evento. A simulação cobre só as decisões: não envolve o serviço, o agente, o registro nem o Windows e não substitui um piloto. Veja [Testes e simulação](Testes-e-Simulacao).
 
 ## preview
-
-Abre a janela de lembrete do agente com **dados de exemplo**; nenhuma reinicialização ocorre.
 
 ```powershell
 & $cli preview --stage Critical --lang pt-BR --theme Dark
 & $cli preview --stage FinalCountdown --screenshot "$env:TEMP\contagem.png"
 ```
 
+Mostra a janela de lembrete com dados de exemplo e espera até que ela seja fechada. A janela não se conecta ao serviço e mostra a faixa "Pré-visualização: dados de exemplo, nenhuma reinicialização ocorrerá".
+
 | Opção | Valores | Padrão |
 |---|---|---|
-| `--stage` | `Normal`, `Warning`, `Critical`, `FinalCountdown` | `Warning` |
-| `--lang` | `en-US`, `pt-BR` | idioma de exibição do Windows: pt-BR se começar com `pt`, senão en-US |
-| `--theme` | `Light`, `Dark` | tema padrão da política (`System`: segue o Windows) |
-| `--screenshot <arquivo.png>` | grava a imagem da janela e encerra | desligado |
+| `--stage` | `Normal`, `Warning`, `Critical`, `FinalCountdown`, `Scheduled` | `Warning` |
+| `--lang` | `en-US`, `pt-BR` | Idioma de exibição do usuário |
+| `--theme` | `Light`, `Dark` | Tema do Windows |
+| `--screenshot` | Arquivo PNG: a janela é desenhada no arquivo com o dobro do tamanho, sem aparecer na tela, e a ferramenta termina | Nenhum |
 
-O comando inicia `RebootManager.UI.exe --preview` na mesma pasta e espera o término. Se o `RebootManager.UI.exe` não estiver ao lado, a ferramenta termina com erro. A janela mostra a faixa "Pré-visualização: dados de exemplo, nenhuma reinicialização ocorrerá". As imagens da wiki foram geradas assim. Veja [Notificações](Notificacoes) e [Identidade visual](Identidade-Visual).
+Todas as imagens da janela nesta wiki foram feitas com este comando (`tools/Save-Screenshots.ps1`: dois idiomas, dois temas, cinco situações). Elas estão em [Notificações](Notificacoes).
 
 ## reevaluate
 
@@ -111,31 +113,20 @@ O comando inicia `RebootManager.UI.exe --preview` na mesma pasta e espera o tér
 & $cli reevaluate
 ```
 
-Pede ao serviço que releia a política e avalie imediatamente, de modo que o usuário receba o lembrete atual. A saída é `Re-evaluation requested.` (código 0) ou `Refused: <motivo>` (código 1). Exige **administrador ou SYSTEM**: o serviço rejeita o pedido de outros usuários. O comando **não reinicia** o computador; a decisão de reiniciar continua sendo do serviço, conforme a política. É o que usa a correção [Remediate-RebootCompliance](Intune-Correcoes).
-
-## profiles e version
-
-```powershell
-& $cli profiles
-& $cli version
-```
-
-`profiles` lista os perfis embutidos que o simulador aceita; `version` imprime a versão do produto (três componentes, por exemplo `1.0.0`).
+Pede ao serviço que releia a política e avalie imediatamente. O serviço aceita isso só de um administrador ou do LocalSystem. A ferramenta mostra `Re-evaluation requested.` (0), `Refused: <motivo>` (1) ou `Service not reachable` (2). O comando não inicia uma reinicialização; o motor continua seguindo a política. Uma política que acabou de mudar passa a valer dez segundos depois. O `Remediate-RebootCompliance.ps1` usa este comando ([Intune: Correções](Intune-Correcoes)).
 
 ## Usos comuns
 
 | Objetivo | Comando |
 |---|---|
 | O produto está funcionando? | `status` |
-| Minha política é válida e qual será o modo efetivo? | `validate-policy` |
+| Minha política é válida e ela reinicia o computador? | `validate-policy` |
 | Como ficaria o ciclo com o perfil X? | `simulate --profile X` |
 | Como o usuário verá o aviso? | `preview --stage Warning --lang pt-BR` |
-| Forçar uma nova avaliação depois de mudar a política | `reevaluate` |
+| Avaliar logo depois de mudar a política | `reevaluate` |
 
-Se um comando falha, veja [Solução de problemas](Solucao-de-Problemas) e [Exportando diagnósticos](Exportando-Diagnosticos).
+## Observações
 
-## Veja também
-
-* [Referência dos scripts](Referencia-dos-Scripts)
-* [Registros de log](Registros-de-Log)
-* [Modelo de segurança](Modelo-de-Seguranca)
+* Todos os comandos, exceto `reevaluate`, só leem.
+* A ferramenta fala com o serviço pelo pipe nomeado `\\.\pipe\Jornada365.RebootManager.v1`; o serviço confere quem está chamando ([Modelo de segurança](Modelo-de-Seguranca)).
+* Em scripts, use `--json` e o código de saída em vez de ler a saída em texto.

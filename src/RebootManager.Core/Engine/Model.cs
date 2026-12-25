@@ -78,6 +78,7 @@ public static class EventIds
 {
     public const int ServiceStarted = 1000;
     public const int ServiceStopped = 1001;
+    public const int ServiceError = 1002;
     public const int BootValidated = 1010;
     public const int BootNotAccepted = 1011;
     public const int ClockChanged = 1012;
@@ -96,6 +97,7 @@ public static class EventIds
     public const int SnoozeGranted = 1301;
     public const int SnoozeRejected = 1302;
     public const int RestartScheduledByUser = 1303;
+    public const int ScheduleCancelled = 1304;
     public const int ExceptionApplied = 1400;
     public const int ExceptionBudgetExhausted = 1401;
     public const int DeadlineReached = 1500;
@@ -141,9 +143,14 @@ public sealed record ExceptionSignals
     public static ExceptionSignals None { get; } = new();
 }
 
-public sealed record PendingRestartInfo(bool Required, IReadOnlyList<string> Sources, IReadOnlyList<string> Heuristics)
+/// <param name="Required">Updates of Windows wait for a restart.</param>
+/// <param name="Sources">Signs that say so.</param>
+/// <param name="Heuristics">Signs that prove nothing. They are only logged.</param>
+/// <param name="Known">False when Windows did not answer: what was known before still counts.</param>
+public sealed record PendingRestartInfo(bool Required, IReadOnlyList<string> Sources, IReadOnlyList<string> Heuristics, bool Known = true)
 {
     public static PendingRestartInfo None { get; } = new(false, [], []);
+    public static PendingRestartInfo Unknown { get; } = new(false, [], [], Known: false);
 }
 
 /// <summary>Boot information gathered by the platform at evaluation time.</summary>
@@ -175,9 +182,19 @@ public sealed record EvaluationContext
     /// <summary>Milliseconds since kernel start excluding sleep and hibernation (QueryUnbiasedInterruptTime).</summary>
     public required long UnbiasedMs { get; init; }
 
+    /// <summary>Identity of the running kernel, kept where it disappears when the kernel stops (volatile registry key).
+    /// Null when it is not available: the clocks decide then.</summary>
+    public string? KernelSessionId { get; init; }
+
     public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Utc;
     public BootObservation Boot { get; init; } = BootObservation.Unknown;
     public IReadOnlyList<SessionInfo> Sessions { get; init; } = [];
+
+    /// <summary>False while the policy changes: what is in use may no longer be wanted, so nothing restarts by itself.</summary>
+    public bool PolicySettled { get; init; } = true;
+
+    /// <summary>False when Windows did not tell who is signed in: somebody may be working.</summary>
+    public bool SessionsKnown { get; init; } = true;
     public ExceptionSignals Signals { get; init; } = ExceptionSignals.None;
     public PendingRestartInfo Pending { get; init; } = PendingRestartInfo.None;
     public bool SystemShuttingDown { get; init; }
@@ -189,7 +206,14 @@ public sealed record EvaluationContext
     public bool PolicyValid { get; init; } = true;
 }
 
-public sealed record RestartRequest(Guid Id, bool UserInitiated, bool ForceApplications, bool InstallUpdates, string Reason);
+/// <param name="Id">Identity of the request in the state and in the logs.</param>
+/// <param name="UserInitiated">A user asked for this restart, now or for this time.</param>
+/// <param name="ForceApplications">Applications are closed without a question.</param>
+/// <param name="InstallUpdates">Windows installs the updates that wait for a restart.</param>
+/// <param name="Reason">For the logs of Windows and of the product.</param>
+/// <param name="ReopenApps">Windows opens the applications again that support it.</param>
+/// <param name="ReplaceScheduledShutdown">The restart takes the place of a shutdown that something else has scheduled.</param>
+public sealed record RestartRequest(Guid Id, bool UserInitiated, bool ForceApplications, bool InstallUpdates, string Reason, bool ReopenApps = false, bool ReplaceScheduledShutdown = false);
 
 /// <summary>Result of an evaluation or a user action: what the service must publish, show and do.</summary>
 public sealed record EngineDecision
@@ -212,6 +236,7 @@ public sealed record EngineDecision
     public IReadOnlyList<int> SnoozeOptionsMinutes { get; init; } = [];
     public bool CanSnooze { get; init; }
     public bool CanSchedule { get; init; }
+    public bool CanCancelSchedule { get; init; }
     public bool CanRestartNow { get; init; }
     public DateTime? SnoozeUntilUtc { get; init; }
     public DateTime? CountdownEndsUtc { get; init; }
@@ -219,7 +244,6 @@ public sealed record EngineDecision
     public bool NotificationDue { get; init; }
     public long NotificationSeq { get; init; }
     public RestartRequest? Restart { get; init; }
-    public IReadOnlyList<string> ActiveExceptions { get; init; } = [];
     public string? DeferralReason { get; init; }
     public ComplianceStatus Compliance { get; init; }
     public bool PendingUpdateRestart { get; init; }

@@ -1,7 +1,6 @@
 using RebootManager.Core.Engine;
 using RebootManager.Core.Policy;
 using RebootManager.Core.State;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 
@@ -38,7 +37,7 @@ public class EngineTests
     [Fact]
     public void Progressive_snoozes_follow_sequence_then_final_countdown_and_restart()
     {
-        var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(120));
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(119));
         var granted = new List<long>();
         EngineDecision d;
         for (var i = 0; i < 5; i++)
@@ -270,6 +269,29 @@ public class EngineTests
     }
 
     [Fact]
+    public void Service_wakes_up_for_the_next_reminder_and_for_the_end_of_a_snooze()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { EvaluationIntervalMinutes = 240, NotificationRepeatMinutes = 60, SnoozeSequence = "30" }), TimeSpan.FromHours(121));
+
+        Assert.Equal(TimeSpan.FromMinutes(60), m.Eval().NextEvaluation);
+        Assert.Equal(TimeSpan.FromMinutes(30), m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Decision.NextEvaluation);
+    }
+
+    /// <summary>The next reminder was planned with the pause of the policy that is not used any more.</summary>
+    [Fact]
+    public void Shorter_pause_between_reminders_is_used_at_once()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { NotificationRepeatMinutes = 240 }), TimeSpan.FromHours(119));
+        m.RunUntil(x => x.NotificationDue, TimeSpan.FromHours(2));
+        m.Policy = m.Policy with { NotificationRepeatMinutes = 15 };
+        var since = m.Now;
+
+        m.RunUntil(x => x.NotificationDue, TimeSpan.FromHours(4));
+
+        Assert.InRange(m.Now - since, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(31));
+    }
+
+    [Fact]
     public void Device_off_past_deadline_gets_post_resume_grace_before_restart()
     {
         var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
@@ -304,7 +326,7 @@ public class EngineTests
         var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
         m.Sessions.Clear();
         var d = m.RunUntil(x => x.Restart is not null, 60 * H);
-        Assert.InRange(m.UptimeHours, 167.7, 168.01);
+        Assert.InRange(m.UptimeHours, 168, 168.01);
         Assert.Null(m.State.Cycle!.CountdownStartedElapsedMs);
     }
 
@@ -404,6 +426,7 @@ public class EngineTests
         m.Engine.RecoverFromCorruption(m.Ctx, m.Policy, "test");
         var d = m.Eval();
         Assert.Contains(d.Events, e => e.Id == EventIds.StateRecovered);
+        Assert.Equal((m.Now.AddHours(-400), nameof(BootKind.StateRecovery)), (d.LastValidBootUtc, d.LastValidBootKind));
         Assert.Null(d.Restart);
         Assert.True(d.DeadlineUtc >= m.Now.AddHours(24).AddMinutes(-1), "first-installation grace applies after recovery");
     }
@@ -449,17 +472,19 @@ public class EngineTests
     [Theory]
     [InlineData("Presentation")]
     [InlineData("Meeting")]
-    [InlineData("Battery")]
-    [InlineData("Rdp")]
+    [InlineData("OnBattery")]
+    [InlineData("RemoteDesktop")]
     [InlineData("MultipleUsers")]
-    [InlineData("CriticalApp")]
-    [InlineData("Installer")]
+    [InlineData("CriticalApplication:obs64")]
+    [InlineData("WindowsInstaller")]
     public void Exceptions_defer_before_absolute_deadline_and_are_bounded(string kind)
     {
         var p = TestMachine.Enforce(x => x with
         {
             SnoozeSequence = "30",
             MaximumSnoozes = 1,
+            MinimumNoticeHours = 0,
+            FirstInstallGraceHours = 0,
             DeferOnBattery = true,
             DeferDuringRdp = true,
             DeferDuringCriticalApps = true,
@@ -474,26 +499,103 @@ public class EngineTests
         {
             case "Presentation": m.Signals = new ExceptionSignals { PresentationMode = true }; break;
             case "Meeting": m.Signals = new ExceptionSignals { MeetingLikely = true }; break;
-            case "Battery": m.Signals = new ExceptionSignals { OnBattery = true, BatteryPercent = 80 }; break;
-            case "Rdp": m.Sessions[0] = m.Sessions[0] with { IsRemote = true, IsConsole = false }; break;
-            case "MultipleUsers": m.Sessions.Add(new SessionInfo(2, "bob", false, true, false, true)); break;
-            case "CriticalApp": m.Signals = new ExceptionSignals { RunningProcessNames = ["OBS64"] }; break;
-            case "Installer": m.Signals = new ExceptionSignals { WindowsInstallerBusy = true }; break;
+            case "OnBattery": m.Signals = new ExceptionSignals { OnBattery = true, BatteryPercent = 80 }; break;
+            case "RemoteDesktop": m.Sessions[0] = m.Sessions[0] with { IsRemote = true, IsConsole = false }; break;
+            case "MultipleUsers": m.Sessions.Add(new SessionInfo(2, "bob", IsConsole: true, IsRemote: false, IsLocked: false, IsActive: true)); break;
+            case "CriticalApplication:obs64": m.Signals = new ExceptionSignals { RunningProcessNames = ["OBS64"] }; break;
+            case "WindowsInstaller": m.Signals = new ExceptionSignals { WindowsInstallerBusy = true }; break;
         }
 
         m.Advance(TimeSpan.FromMinutes(31));
         Assert.Equal(EngineState.DeferredByException, m.Eval().State);
         m.RunUntil(x => x.State == EngineState.FinalWarning, 2 * H);
         Assert.True(m.State.Cycle!.ExceptionConsumedMs >= 30 * 60_000L);
+        Assert.Equal([kind], m.State.Cycle.ExceptionReasons);
     }
 
     [Fact]
-    public void Low_battery_threshold_applies_when_battery_deferral_is_off()
+    public void Next_look_at_a_restart_that_the_calendar_holds_is_at_the_end_of_that_time()
     {
-        var p = TestMachine.Enforce(x => x with { MinimumBatteryPercent = 30 });
-        var ctx = new EvaluationContext { UtcNow = TestMachine.Start, BiasedMs = 1, UnbiasedMs = 1, Signals = new ExceptionSignals { OnBattery = true, BatteryPercent = 10 } };
-        Assert.Contains("LowBattery", ExceptionEvaluator.Active(p, ctx));
-        Assert.Empty(ExceptionEvaluator.Active(p, ctx with { Signals = new ExceptionSignals { OnBattery = true, BatteryPercent = 50 } }));
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with
+        {
+            DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst,
+            EvaluationIntervalMinutes = 240,
+            NotificationRepeatMinutes = 1440,
+            ActiveHoursConfigured = true,
+            ActiveHoursStart = 6,
+            ActiveHoursEnd = 9,
+        }), TimeSpan.FromHours(168.25));
+        Assert.Equal(new TimeSpan(7, 15, 0), m.Now.TimeOfDay);
+
+        var d = m.Eval();
+
+        Assert.Equal("ActiveHours", d.DeferralReason);
+        Assert.Equal(TimeSpan.FromMinutes(105), d.NextEvaluation);
+    }
+
+    /// <summary>A meeting holds the restart. Then the calendar or a missing user holds it, and afterwards there is a meeting again.</summary>
+    [Theory]
+    [InlineData("ActiveHours")]
+    [InlineData("WaitingForUserSession")]
+    public void Budget_of_the_exceptions_counts_only_the_time_that_they_hold(string other)
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with
+        {
+            DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst,
+            MaximumExceptionMinutes = 30,
+            ActiveHoursConfigured = other == "ActiveHours",
+            ActiveHoursStart = 7,
+            ActiveHoursEnd = 18,
+            NoUserBehavior = NoUserBehavior.WaitForUser,
+        }), TimeSpan.FromHours(167.75));
+        m.Signals = new ExceptionSignals { MeetingLikely = true };
+        Assert.Equal(new TimeSpan(6, 45, 0), m.Now.TimeOfDay);
+        for (var minutes = 0; minutes < 15; minutes += 5)
+        {
+            Assert.Equal("Exception:Meeting", m.Eval().DeferralReason);
+            m.Advance(TimeSpan.FromMinutes(5));
+        }
+
+        var alice = m.Sessions.ToList();
+        m.Sessions.Clear();
+        if (other == "ActiveHours")
+        {
+            m.Sessions.AddRange(alice);
+        }
+
+        Assert.Equal(other, m.Eval().DeferralReason);
+        m.Advance(TimeSpan.FromHours(11));
+        m.Sessions.Clear();
+        m.Sessions.AddRange(alice);
+
+        Assert.Equal("Exception:Meeting", m.Eval().DeferralReason);
+        var back = m.Now;
+        m.RunUntil(x => x.State == EngineState.FinalWarning, H);
+        Assert.Equal(TimeSpan.FromMinutes(20), m.Now - back); // it had held the restart for ten minutes before
+    }
+
+    [Fact]
+    public void Night_between_two_meetings_does_not_use_up_the_budget_of_the_exceptions()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with
+        {
+            DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst,
+            MaximumExceptionMinutes = 30,
+        }), TimeSpan.FromHours(167.75));
+        m.Signals = new ExceptionSignals { MeetingLikely = true };
+        for (var minutes = 0; minutes < 15; minutes += 5)
+        {
+            Assert.Equal("Exception:Meeting", m.Eval().DeferralReason);
+            m.Advance(TimeSpan.FromMinutes(5));
+        }
+
+        m.Advance(TimeSpan.FromHours(10), asleep: true);
+        Assert.Equal(EngineState.Warning, m.Eval().State); // the time after a resume
+
+        Assert.Equal("Exception:Meeting", m.RunUntil(x => x.DeferralReason is not null, H).DeferralReason);
+        var back = m.Now;
+        m.RunUntil(x => x.State == EngineState.FinalWarning, H);
+        Assert.Equal(TimeSpan.FromMinutes(20), m.Now - back);
     }
 
     [Fact]
@@ -524,21 +626,6 @@ public class EngineTests
     }
 
     [Fact]
-    public void Maintenance_window_crossing_midnight_and_active_hours()
-    {
-        var p = PolicySettings.Default with { MaintenanceWindowEnabled = true, AllowedDays = "Fri", MaintenanceStartTime = "22:00", MaintenanceEndTime = "02:00" };
-        Assert.True(MaintenanceCalendar.InMaintenanceWindow(p, new DateTime(2026, 3, 6, 23, 0, 0))); // Friday
-        Assert.True(MaintenanceCalendar.InMaintenanceWindow(p, new DateTime(2026, 3, 7, 1, 0, 0))); // Saturday 01:00 belongs to Friday
-        Assert.False(MaintenanceCalendar.InMaintenanceWindow(p, new DateTime(2026, 3, 7, 23, 0, 0)));
-        var a = PolicySettings.Default with { ActiveHoursConfigured = true, ActiveHoursStart = 8, ActiveHoursEnd = 18 };
-        Assert.Equal("ActiveHours", MaintenanceCalendar.BlockReason(a, new DateTime(2026, 3, 2, 9, 0, 0)));
-        Assert.Null(MaintenanceCalendar.BlockReason(a, new DateTime(2026, 3, 2, 19, 0, 0)));
-        var w = PolicySettings.Default with { WeekendBehavior = WeekendBehavior.PauseReminders };
-        Assert.Equal("Weekend", MaintenanceCalendar.BlockReason(w, new DateTime(2026, 3, 7, 12, 0, 0)));
-        Assert.Equal(new DateTime(2026, 3, 9, 0, 0, 0), MaintenanceCalendar.NextAllowed(w, new DateTime(2026, 3, 7, 12, 0, 0)));
-    }
-
-    [Fact]
     public void Restart_failure_retries_with_cooldown_then_suspends()
     {
         var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { RestartRetryLimit = 1, RestartRetryCooldownMinutes = 30 }), TimeSpan.FromHours(167.9));
@@ -564,33 +651,151 @@ public class EngineTests
     }
 
     [Fact]
-    public void Graceful_mode_makes_a_single_attempt()
+    public void Graceful_mode_asks_the_applications_a_single_time()
     {
         var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { RestartBehavior = RestartBehavior.Graceful }), TimeSpan.FromHours(167.9));
         var d = m.RunUntil(x => x.Restart is not null, H);
-        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "blocked");
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, true, null);
+        m.Advance(TimeSpan.FromMinutes(11)); // an application blocked it
+        m.Eval();
         Assert.True(m.State.Cycle!.AutomaticRestartSuspended);
     }
 
     [Fact]
-    public void Reboot_loop_protection_blocks_repeated_early_restarts()
+    public void Graceful_restart_that_windows_did_not_accept_is_tried_again()
     {
-        var p = TestMachine.Enforce(x => x with { MaximumUptimeHours = 4, WarningThresholdHours = 1, MinimumNoticeHours = 0, FirstInstallGraceHours = 0, SnoozeEnabled = false });
-        var m = new TestMachine(p, TimeSpan.FromMinutes(1));
-        m.State.RestartHistory.Add(new RestartRecord { Id = Guid.NewGuid(), RequestedUtc = m.Now.AddHours(-2), ElapsedAtRequestMs = 10 * 60_000 });
-        m.State.RestartHistory.Add(new RestartRecord { Id = Guid.NewGuid(), RequestedUtc = m.Now.AddHours(-1), ElapsedAtRequestMs = 10 * 60_000 });
-        var m2 = new TestMachine(p, TimeSpan.FromMinutes(1)) { State = m.State };
-        m2.Engine = new RebootEngine(m2.State);
-        // Force the deadline right after boot (the situation a loop would create).
-        m2.Eval();
-        m2.State.Cycle!.FirstNotificationElapsedMs = 0;
-        m2.State.Cycle.CountdownEndsElapsedMs = 5 * 60_000;
-        m2.State.Cycle.CountdownStartedElapsedMs = 0;
-        m2.Advance(TimeSpan.FromMinutes(10));
-        var d = m2.Eval();
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { RestartBehavior = RestartBehavior.Graceful, RestartRetryLimit = 1 }), TimeSpan.FromHours(167.9));
+        var d = m.RunUntil(x => x.Restart is not null, H);
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "not ready"); // no application was asked
+
+        Assert.False(m.State.Cycle!.AutomaticRestartSuspended);
+        d = m.RunUntil(x => x.Restart is not null, 2 * H);
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "not ready");
+        Assert.True(m.State.Cycle!.AutomaticRestartSuspended);
+    }
+
+    [Fact]
+    public void User_can_try_again_three_minutes_after_an_application_blocked_their_restart()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(125));
+        m.Eval();
+        var d = m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision;
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, true, null);
+        m.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(m.Eval().CanRestartNow);
+
+        m.Advance(TimeSpan.FromMinutes(2.1));
+        d = m.Eval();
+
+        Assert.Contains("within 3 minutes", Assert.Single(d.Events, e => e.Id == EventIds.RestartFailed).Message);
+        Assert.True(d.CanRestartNow);
+    }
+
+    [Fact]
+    public void Applications_are_reopened_unless_the_policy_disables_it()
+    {
+        foreach (var reopen in new[] { true, false })
+        {
+            var m = new TestMachine(TestMachine.Enforce(p => p with { ReopenAppsAfterRestart = reopen }), TimeSpan.FromHours(125));
+            m.Eval();
+            Assert.Equal(reopen, m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision.Restart!.ReopenApps);
+        }
+
+        Assert.True(PolicySettings.Default.ReopenAppsAfterRestart);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reboot_loop_protection_stops_restarts_that_follow_each_other(bool anotherBefore)
+    {
+        // Windows still reports a waiting update after every restart, and the user postpones the reminder once each time.
+        var m = new TestMachine(TestMachine.Enforce(p => p with
+        {
+            PendingRestartNotification = PendingRestartNotification.AdvanceCycle,
+            MinimumNoticeHours = 0,
+            FirstInstallGraceHours = 0,
+            MaximumSnoozes = 1,
+            SnoozeSequence = "15",
+            FinalCountdownMinutes = 5,
+        }), TimeSpan.FromMinutes(1)) { Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []) };
+        if (anotherBefore)
+        {
+            m.State.RestartHistory.Add(new RestartRecord { Id = Guid.NewGuid(), RequestedUtc = m.Now.AddDays(-3), ElapsedAtRequestMs = 168 * 3_600_000L });
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.NotNull(PostponeOnce().Restart);
+            m.Reboot(ShutdownKind.Restart, TimeSpan.FromMinutes(1));
+        }
+
+        var d = PostponeOnce();
+
         Assert.Null(d.Restart);
-        Assert.Contains(d.Events, e => e.Id == EventIds.RebootLoopProtection);
-        Assert.NotNull(m2.State.RestartBlockedUntilUtc);
+        Assert.Null(d.CountdownEndsUtc);
+        Assert.Contains("repeated restarts shortly after boot", Assert.Single(d.Events, e => e.Id == EventIds.RebootLoopProtection).Message);
+        Assert.True(d.NotificationDue);
+        Assert.NotNull(m.State.RestartBlockedUntilUtc);
+        Assert.Equal("RebootLoopProtection", m.Eval().DeferralReason);
+
+        EngineDecision PostponeOnce()
+        {
+            m.Eval();
+            Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+            return m.RunUntil(x => x.Restart is not null || x.Events.Any(e => e.Id == EventIds.RebootLoopProtection), H);
+        }
+    }
+
+    [Fact]
+    public void Reboot_loop_protection_allows_six_automatic_restarts_in_24_hours()
+    {
+        // Windows still reports a waiting update after every restart, and the policy gives it one hour.
+        var m = new TestMachine(TestMachine.Enforce(p => p with
+        {
+            PendingRestartNotification = PendingRestartNotification.AdvanceCycle,
+            PendingRestartDeadlineHours = 1,
+            MinimumNoticeHours = 0,
+            FirstInstallGraceHours = 0,
+        }), TimeSpan.FromMinutes(1)) { Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []) };
+        var restarts = 0;
+        while (m.RunUntil(x => x.Restart is not null || x.DeferralReason == "RebootLoopProtection", 2 * H).Restart is not null)
+        {
+            restarts++;
+            m.Reboot(ShutdownKind.Restart, TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Equal(6, restarts);
+        var stopped = m.Now;
+        m.RunUntil(x => x.Restart is not null, 48 * H);
+        Assert.InRange((m.Now - stopped).TotalHours, 23.9, 24.5);
+    }
+
+    [Fact]
+    public void Nothing_is_offered_while_a_restart_is_under_way()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(125));
+        m.Eval();
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(5), "alice").Decision.CanCancelSchedule);
+
+        m.Engine.RestartNow(m.Policy, m.Ctx, "alice");
+        var d = m.Eval();
+
+        Assert.Equal((false, false, false, false), (d.CanRestartNow, d.CanSnooze, d.CanSchedule, d.CanCancelSchedule));
+    }
+
+    [Fact]
+    public void Only_the_last_fifty_restarts_are_kept()
+    {
+        var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(1));
+        for (var i = 0; i < 53; i++)
+        {
+            Assert.True(m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Accepted);
+            m.Reboot(ShutdownKind.Restart, TimeSpan.FromMinutes(5));
+        }
+
+        Assert.Equal(50, m.State.RestartHistory.Count);
+        Assert.InRange((m.Now - m.State.RestartHistory.Last().RequestedUtc).TotalMinutes, 5, 5);
     }
 
     [Fact]
@@ -635,10 +840,12 @@ public class EngineTests
         Assert.Equal(EngineState.Monitoring, keep.Eval().State);
     }
 
-    [Fact]
-    public void User_scheduled_restart_starts_countdown_at_chosen_time()
+    [Theory]
+    [InlineData(ManagementMode.Enforce)]
+    [InlineData(ManagementMode.NotifyOnly)]
+    public void User_scheduled_restart_starts_countdown_at_chosen_time(ManagementMode mode)
     {
-        var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
+        var m = new TestMachine(TestMachine.Enforce(p => p with { ManagementMode = mode }), TimeSpan.FromHours(121));
         m.Eval();
         var at = m.Now.AddHours(3);
         var r = m.Engine.ScheduleRestart(m.Policy, m.Ctx, at, "alice");
@@ -675,13 +882,27 @@ public class EngineTests
     }
 
     [Fact]
-    public void Fresh_policy_rechecked_before_restart_can_cancel_it()
+    public void Without_a_choice_only_the_next_snooze_of_the_policy_is_accepted()
     {
-        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(167.9));
-        var d = m.RunUntil(x => x.Restart is not null, H);
-        Assert.False(m.Engine.ConfirmAutomaticRestart(m.Policy with { Enabled = false }, true, d.Restart!.Id));
-        Assert.Null(m.State.Cycle!.RestartRequestId);
-        Assert.Contains(m.Eval().Events, e => e.Id == EventIds.CountdownCancelled);
+        var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
+        m.Eval();
+
+        Assert.Equal(ActionCode.InvalidDuration, m.Engine.Snooze(m.Policy, m.Ctx, 240, "alice").Code);
+        Assert.Equal(ActionCode.Accepted, m.Engine.Snooze(m.Policy, m.Ctx, 480, "alice").Code);
+    }
+
+    [Fact]
+    public void Snoozes_that_the_policy_takes_away_do_not_bring_the_restart_closer()
+    {
+        var m = new TestMachine(TestMachine.Enforce(p => p with { SnoozeSequence = "60" }), TimeSpan.FromHours(121));
+        var deadline = m.Eval().DeadlineUtc;
+        Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+
+        m.Policy = m.Policy with { SnoozeEnabled = false };
+        var d = m.Eval();
+
+        Assert.Equal(deadline, d.DeadlineUtc);
+        Assert.False(d.CanSnooze);
     }
 
     [Fact]
@@ -766,6 +987,23 @@ public class EngineTests
         Assert.False(denied.Eval().CanSchedule);
         var r = denied.Engine.ScheduleRestart(denied.Policy, denied.Ctx, denied.Now.AddHours(2), "alice");
         Assert.False(r.Accepted);
+
+        // The time must be 15 minutes away and not after the deadline, so the last minute to choose it ends 16 minutes before.
+        var late = TestMachine.WarmedUp(TestMachine.Enforce(x => x with { FinalCountdownMinutes = 5 }), TimeSpan.FromHours(168) - TimeSpan.FromMinutes(17));
+        Assert.True(late.Eval().CanSchedule);
+        late.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(late.Eval().CanSchedule);
+    }
+
+    [Fact]
+    public void Audit_mode_accepts_no_action()
+    {
+        var m = new TestMachine(PolicySettings.Default, TimeSpan.FromHours(130));
+
+        Assert.Equal(ActionCode.NotAllowed, m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Code);
+        Assert.Equal(ActionCode.NotAllowed, m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Code);
+        Assert.Equal(ActionCode.NotAllowed, m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(1), "alice").Code);
+        Assert.Equal(ActionCode.NotAllowed, m.Engine.CancelSchedule(m.Policy, m.Ctx, "alice").Code);
     }
 
     [Fact]

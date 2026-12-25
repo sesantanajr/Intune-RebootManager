@@ -2,13 +2,15 @@
 
 English: [Exceptions and Deferrals](Exceptions-and-Deferrals)
 
-As exceções seguram a contagem final e a reinicialização automática enquanto uma condição do usuário ou do dispositivo existir, dentro de um **orçamento por ciclo**. Esta página lista cada exceção, como ela é detectada e como o orçamento funciona. Todas dependem de reinicialização automática: em auditoria e em somente notificar não há reinicialização para segurar.
+As exceções seguram a contagem final e a reinicialização automática enquanto uma condição do usuário ou do dispositivo existir, dentro de um **orçamento por ciclo**. Elas seguram a reinicialização que vem depois do último adiamento; no prazo absoluto ela vem de qualquer forma, a menos que você defina `DeadlinePrecedence = 1`. Esta página lista cada exceção, como ela é detectada e como o orçamento funciona. Todas dependem de reinicialização automática: em auditoria e em somente notificar não há reinicialização para segurar.
 
 ## Orçamento de exceção
 
 `MaximumExceptionMinutes` (*Configurar a Duração Máxima de Exceção*, padrão 120, faixa 0 a 1440) é o tempo total, **por ciclo**, em que as exceções podem adiar a contagem final. Esgotado o orçamento, as exceções são ignoradas (evento 1401) e a reinicialização segue. O valor `0` desativa todas as exceções.
 
 Cada vez que uma exceção segura a reinicialização, o serviço registra o evento 1400 com os motivos e o tempo usado. Enquanto há exceção, o serviço reavalia a cada 5 minutos.
+
+O tempo em que outra coisa segura a reinicialização não conta: o calendário, a falta de um usuário (`NoUserBehavior` = 1) ou a proteção contra loop.
 
 ## Exceções disponíveis
 
@@ -25,13 +27,14 @@ Cada vez que uma exceção segura a reinicialização, o serviço registra o eve
 | Vários usuários | `SharedDeviceBehavior = 2` | `0` | Mais de um usuário conectado. Veja [Dispositivos compartilhados](Dispositivos-Compartilhados). |
 | Windows Installer ocupado | (sem política própria) | Sempre ativa | O mutex `Global\_MSIExecute` está em uso, isto é, uma instalação em andamento. |
 
-Os motivos aparecem como `Presentation`, `FullScreen`, `Meeting`, `RemoteDesktop`, `OnBattery`, `LowBattery`, `CriticalApplication:<nome>`, `SessionLocked`, `MultipleUsers` e `WindowsInstaller` no campo de deferimento do status (`Exception:<lista>`).
+Os motivos aparecem como `Presentation`, `FullScreen`, `Meeting`, `RemoteDesktop`, `OnBattery`, `LowBattery`, `CriticalApplication:<nome>`, `SessionLocked`, `MultipleUsers` e `WindowsInstaller` na linha *Deferral* do `status` (`Exception:<lista>`).
 
 ### Detalhes da detecção
 
 * **Reunião é heurística.** O agente verifica, em `HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone`, se um aplicativo cujo nome contém `teams`, `zoom`, `webex`, `ciscocollabhost`, `atmgr`, `msteams` ou `ms-teams` está usando o microfone agora (`LastUsedTimeStop = 0`). Outros aplicativos ou uma reunião sem uso do microfone **não são detectados**. Nenhum conteúdo, título de janela, áudio ou vídeo é lido.
 * **Foco e Não Incomodar** não são detectáveis por API suportada.
 * **Aplicativos críticos:** informe apenas nomes de processo, com ou sem `.exe`, separados por vírgula. Caminhos e curingas são rejeitados e tornam a política inválida. Exemplo: `CriticalProcesses = "obs64,sapgui"`.
+* O agente só lê os sinais de apresentação, tela cheia e microfone que a sua política usa: com a exceção desligada, o sinal nem é consultado.
 * Os sinais do agente têm validade de 3 minutos no serviço; se o agente deixa de reportar, a exceção expira.
 
 ## O que as exceções não fazem

@@ -5,8 +5,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using RebootManager.Core.Engine;
@@ -24,6 +22,8 @@ internal interface IReminderActions
 
     Task<(bool Ok, string Message)> ScheduleAsync(DateTime utc);
 
+    Task<(bool Ok, string Message)> CancelScheduleAsync();
+
     void ReportClosed();
 
     void ReportIgnored();
@@ -32,7 +32,8 @@ internal interface IReminderActions
 }
 
 /// <summary>The reminder dialog. Closing it never grants a snooze; in the final countdown the policy decides whether it can be
-/// minimized or closed. It never blocks input to other windows and is never modal for the desktop.</summary>
+/// minimized or closed. It never blocks input to other windows, is never modal for the desktop and does not take the keyboard
+/// when it opens by itself.</summary>
 public partial class ReminderWindow : Window
 {
     private readonly IReminderActions _actions;
@@ -44,29 +45,61 @@ public partial class ReminderWindow : Window
     private bool _interacted;
     private bool _closingByCode;
     private string _lastSpoken = "";
-    private bool _choiceIsConfirm;
+    private int _actionCount;
 
     internal ReminderWindow(IReminderActions actions, bool preview)
     {
         _actions = actions;
         InitializeComponent();
+        MarkHeading(TitleText);
         IsPreview = preview;
         _tick.Tick += (_, _) => Refresh();
         _ignored.Tick += (_, _) => OnIgnoredTimeout();
         PreviewKeyDown += OnKey;
         SourceInitialized += (_, _) => Theme.ApplyTitleBar(this);
         Closing += OnClosing;
-        Loaded += (_, _) => PlaceOnScreen();
+        Loaded += (_, _) => { if (!OffScreen) { WindowPlacement.Place(this, _status.Ui.DialogPosition); } };
+        SizeChanged += (_, _) => { if (IsLoaded && !OffScreen) { WindowPlacement.KeepInside(this); } };
         StateChanged += (_, _) => _interacted = true;
     }
 
     internal bool IsPreview { get; }
+
+    /// <summary>Keeps the window outside the visible desktop (documentation images and tests).</summary>
+    internal bool OffScreen { get; init; }
+
+    /// <summary>Shows the window in front. Only a window that the user asked for (<paramref name="activate"/>) gets the keyboard:
+    /// a reminder that appears while somebody is typing must not receive that input.</summary>
+    internal void Display(bool activate)
+    {
+        if (!IsVisible)
+        {
+            if (OffScreen)
+            {
+                (Left, Top) = (-32000, -32000);
+            }
+
+            ShowActivated = activate;
+            Show();
+        }
+
+        if (activate)
+        {
+            WindowState = WindowState.Normal;
+            Activate();
+        }
+        else
+        {
+            WindowPlacement.BringToFront(this);
+        }
+    }
 
     internal Stage CurrentStage => Enum.TryParse<Stage>(_status.Stage, out var s) ? s : Stage.Normal;
 
     /// <summary>Updates the content from a new status. <paramref name="skew"/> is service time minus local time.</summary>
     internal void Update(StatusDto status, TimeSpan skew, string language, bool startIgnoredTimer)
     {
+        var before = _status.State;
         _status = status;
         _skew = skew;
         _language = language;
@@ -75,6 +108,15 @@ public partial class ReminderWindow : Window
         LoadImages(status.Ui);
         ApplyStageWindowRules();
         Refresh();
+        if (before != status.State && status.State == nameof(EngineState.RestartInitiated))
+        {
+            ShowResult(UiText.Get("Result.Restarting", language));
+        }
+        else if (before != status.State && before == nameof(EngineState.RestartInitiated))
+        {
+            ShowResult(UiText.Get("Result.NotRestarted", language));
+        }
+
         _tick.Start();
         if (startIgnoredTimer && status.Ui.IgnoredNotificationTimeoutMinutes > 0 && CurrentStage != Stage.FinalCountdown)
         {
@@ -116,7 +158,8 @@ public partial class ReminderWindow : Window
         SnoozesValue.Text = t.Snoozes;
         UptimeCell.Visibility = ui.ShowUptime ? Visibility.Visible : Visibility.Collapsed;
         DeadlineCell.Visibility = ui.ShowDeadline ? Visibility.Visible : Visibility.Collapsed;
-        SnoozeCell.Visibility = ui.ShowRemainingSnoozes && _status.CanSnooze ? Visibility.Visible : Visibility.Collapsed;
+        var canSnooze = _status.CanSnooze && !_status.CanCancelSchedule; // a scheduled restart has nothing to postpone
+        SnoozeCell.Visibility = ui.ShowRemainingSnoozes && canSnooze ? Visibility.Visible : Visibility.Collapsed;
         Progress.Value = t.Progress;
         Progress.Visibility = ui.ShowProgressBar ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(Progress, $"{UiText.Get("Label.Uptime", _language)}: {t.Progress:0}%");
@@ -139,13 +182,20 @@ public partial class ReminderWindow : Window
         RestartButton.Content = t.RestartLabel;
         RestartButton.Visibility = _status.CanRestartNow ? Visibility.Visible : Visibility.Collapsed;
         SnoozeButton.Content = t.SnoozeLabel;
-        SnoozeButton.Visibility = _status.CanSnooze ? Visibility.Visible : Visibility.Collapsed;
+        SnoozeButton.Visibility = canSnooze ? Visibility.Visible : Visibility.Collapsed;
         ScheduleButton.Content = t.ScheduleLabel;
-        ScheduleButton.Visibility = _status.CanSchedule ? Visibility.Visible : Visibility.Collapsed;
+        ScheduleButton.Visibility = _status.CanSchedule && !_status.CanCancelSchedule && ScheduleSlots(now, _status.DeadlineUtc, TimeZoneInfo.Local).Count > 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        CancelScheduleButton.Content = UiText.Get("Button.CancelSchedule", _language);
+        CancelScheduleButton.Visibility = _status.CanCancelSchedule ? Visibility.Visible : Visibility.Collapsed;
         SupportButton.Content = t.SupportLabel;
         SupportButton.Visibility = ui.ShowSupportLink && (IsHttps(ui.SupportUrl) || ui.SupportEmail.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetHelpText(RestartButton, UiText.Get("Confirm.Text", _language));
+        ContactText.Text = t.Contact;
+        ContactText.Visibility = ui.ShowSupportLink && t.Contact.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(RestartButton, RestartWarning);
     }
+
+    private string RestartWarning => UiText.Get(_status.OtherUsersSignedIn ? "Confirm.TextOthers" : "Confirm.Text", _language);
 
     private void ApplyStageWindowRules()
     {
@@ -155,7 +205,7 @@ public partial class ReminderWindow : Window
         ResizeMode = final && visibility == "AlwaysVisible" ? ResizeMode.NoResize : ResizeMode.CanMinimize;
         if (final && _status.Ui.UiAutoRestore && WindowState == WindowState.Minimized && visibility != "AllowMinimize")
         {
-            WindowState = WindowState.Normal;
+            WindowPlacement.BringToFront(this);
         }
     }
 
@@ -197,33 +247,6 @@ public partial class ReminderWindow : Window
         }
     }
 
-    /// <summary>Places the window on the monitor that has the mouse pointer, honoring the DialogPosition policy.</summary>
-    private void PlaceOnScreen()
-    {
-        var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-        var source = PresentationSource.FromVisual(this);
-        var m = source?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
-        var area = screen.WorkingArea;
-        var topLeft = m.Transform(new Point(area.Left, area.Top));
-        var bottomRight = m.Transform(new Point(area.Right, area.Bottom));
-        const double margin = 16;
-        switch (_status.Ui.DialogPosition)
-        {
-            case "BottomRight":
-                Left = bottomRight.X - ActualWidth - margin;
-                Top = bottomRight.Y - ActualHeight - margin;
-                break;
-            case "TopRight":
-                Left = bottomRight.X - ActualWidth - margin;
-                Top = topLeft.Y + margin;
-                break;
-            default:
-                Left = topLeft.X + ((bottomRight.X - topLeft.X - ActualWidth) / 2);
-                Top = topLeft.Y + ((bottomRight.Y - topLeft.Y - ActualHeight) / 2);
-                break;
-        }
-    }
-
     // ---------------------------------------------------------------- buttons
 
     private async void OnSnooze(object sender, RoutedEventArgs e)
@@ -232,7 +255,7 @@ public partial class ReminderWindow : Window
         var options = _status.SnoozeOptionsMinutes;
         if (options.Count > 1)
         {
-            ShowChoice(UiText.Get("Snooze.Choose", _language), "", options.Select(m => (UiText.SnoozeOption(m, _language), (Func<Task>)(() => DoSnooze(m)))).ToList(), confirm: false);
+            ShowChoice(UiText.Get("Snooze.Choose", _language), "", options.Select(m => (UiText.SnoozeOption(m, _language), (Func<Task>)(() => DoSnooze(m)))).ToList());
             return;
         }
 
@@ -258,7 +281,7 @@ public partial class ReminderWindow : Window
         var now = DateTime.UtcNow + _skew;
         var slots = ScheduleSlots(now, _status.DeadlineUtc, TimeZoneInfo.Local);
         ShowChoice(UiText.Get("Schedule.Title", _language), UiText.Get("Schedule.Text", _language),
-            slots.Select(s => (UiText.DateTimeShort(s, _language, TimeZoneInfo.Local), (Func<Task>)(() => DoSchedule(s)))).ToList(), confirm: false);
+            slots.Select(s => (UiText.DateTimeShort(s, _language, TimeZoneInfo.Local), (Func<Task>)(() => DoSchedule(s)))).ToList());
     }
 
     private async Task DoSchedule(DateTime utc)
@@ -272,14 +295,23 @@ public partial class ReminderWindow : Window
         }
     }
 
+    private async void OnCancelSchedule(object sender, RoutedEventArgs e)
+    {
+        _interacted = true;
+        HideChoice();
+        var (_, message) = await Run(_actions.CancelScheduleAsync);
+        ShowResult(message);
+    }
+
     private async void OnRestart(object sender, RoutedEventArgs e)
     {
         _interacted = true;
-        if (_status.Ui.ConfirmRestartNow && !_choiceIsConfirm)
+        if (_status.Ui.ConfirmRestartNow || _status.OtherUsersSignedIn)
         {
-            ShowChoice(UiText.Get("Confirm.Title", _language), UiText.Get("Confirm.Text", _language),
+            // Asking again (a double click, for example) only shows the question: the answer is one of its two buttons.
+            ShowChoice(UiText.Get("Confirm.Title", _language), RestartWarning,
                 [(UiText.Get("Button.RestartNow", _language), DoRestart), (UiText.Get("Button.Cancel", _language), () => { HideChoice(); return Task.CompletedTask; })],
-                confirm: true);
+                accentFirst: true);
             return;
         }
 
@@ -301,6 +333,7 @@ public partial class ReminderWindow : Window
 
     private async Task<(bool, string)> Run(Func<Task<(bool Ok, string Message)>> action)
     {
+        _actionCount++;
         SetButtons(false);
         try
         {
@@ -314,7 +347,7 @@ public partial class ReminderWindow : Window
 
     private void SetButtons(bool enabled)
     {
-        foreach (var b in new[] { RestartButton, SnoozeButton, ScheduleButton })
+        foreach (var b in new[] { RestartButton, SnoozeButton, ScheduleButton, CancelScheduleButton })
         {
             b.IsEnabled = enabled;
         }
@@ -325,9 +358,8 @@ public partial class ReminderWindow : Window
         }
     }
 
-    private void ShowChoice(string title, string text, IReadOnlyList<(string Label, Func<Task> Action)> options, bool confirm)
+    private void ShowChoice(string title, string text, IReadOnlyList<(string Label, Func<Task> Action)> options, bool accentFirst = false)
     {
-        _choiceIsConfirm = confirm;
         ChoiceTitle.Text = title;
         ChoiceText.Text = text;
         ChoiceText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -336,10 +368,9 @@ public partial class ReminderWindow : Window
         foreach (var (label, action) in options)
         {
             var button = new Button { Content = label, Margin = new Thickness(8, 4, 0, 4) };
-            if (confirm && first)
+            if (accentFirst && first)
             {
                 button.Style = (Style)FindResource("AccentButton");
-                button.Margin = new Thickness(8, 4, 0, 4);
             }
 
             button.Click += async (_, _) => await action();
@@ -347,28 +378,34 @@ public partial class ReminderWindow : Window
             first = false;
         }
 
+        ResultText.Visibility = Visibility.Collapsed;
         ChoicePanel.Visibility = Visibility.Visible;
+        ChoicePanel.UpdateLayout();
+        ChoicePanel.BringIntoView();
         (ChoiceButtons.Children.Count > 0 ? ChoiceButtons.Children[0] as UIElement : null)?.Focus();
     }
 
     private void HideChoice()
     {
-        _choiceIsConfirm = false;
         ChoicePanel.Visibility = Visibility.Collapsed;
         ChoiceButtons.Children.Clear();
     }
 
-    private void ShowResult(string message)
+    internal void ShowResult(string message)
     {
         ResultText.Text = message;
         ResultText.Visibility = message.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ResultText.UpdateLayout();
+        ResultText.BringIntoView();
         UIElementAutomationPeer.FromElement(ResultText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
+    /// <summary>Leaves time to read the result; the window stays when the user goes on using it.</summary>
     private async Task CloseLater()
     {
+        var action = _actionCount;
         await Task.Delay(TimeSpan.FromSeconds(4));
-        if (IsVisible)
+        if (IsVisible && action == _actionCount && ChoicePanel.Visibility != Visibility.Visible)
         {
             CloseByCode();
         }
@@ -396,6 +433,13 @@ public partial class ReminderWindow : Window
     private void OnKey(object sender, KeyEventArgs e)
     {
         _interacted = true;
+        if (e.IsRepeat && e.Key is Key.Enter or Key.Space)
+        {
+            // Holding the key must not answer the question that the first press opened.
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape)
         {
             if (ChoicePanel.Visibility == Visibility.Visible)
@@ -413,7 +457,7 @@ public partial class ReminderWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_closingByCode || IsPreview)
+        if (_closingByCode || IsPreview || App.SessionEnds)
         {
             return;
         }
@@ -457,7 +501,12 @@ public partial class ReminderWindow : Window
     private static bool IsHttps(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
 
-    internal FrameworkElement ContentRoot => RootGrid;
+    /// <summary>Lets screen readers list the title as a heading. The property exists from .NET Framework 4.8 on.</summary>
+    private static void MarkHeading(UIElement title)
+    {
+        var set = typeof(AutomationProperties).GetMethod("SetHeadingLevel");
+        set?.Invoke(null, [title, Enum.Parse(set.GetParameters()[1].ParameterType, "Level1")]);
+    }
 
-    internal IntPtr Handle => new WindowInteropHelper(this).Handle;
+    internal FrameworkElement ContentRoot => RootGrid;
 }

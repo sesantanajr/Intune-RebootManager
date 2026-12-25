@@ -4,8 +4,10 @@
     ExcludeRules = @(
         # Console output is intended in the build and support scripts run interactively by administrators.
         'PSAvoidUsingWriteHost',
-        # Intune detection and remediation scripts must print to STDOUT; Write-Output is used there.
-        'PSUseShouldProcessForStateChangingFunctions'
+        # Internal functions: the scripts that call them support -WhatIf.
+        'PSUseShouldProcessForStateChangingFunctions',
+        # Internal functions of the modules, named after what they work on (Get-RmPaths, Get-RmUserNames, Test-RmInstalledFiles).
+        'PSUseSingularNouns'
     )
     Rules        = @{
         PSUseCompatibleSyntax = @{

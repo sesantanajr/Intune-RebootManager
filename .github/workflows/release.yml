@@ -1,97 +1,73 @@
-name: Release (manual, draft)
+name: Release
 
-# Runs only when started by hand. The "release" environment can require a reviewer (Settings > Environments). The result is a
-# DRAFT release: publishing it is a separate, manual decision. The Microsoft Win32 Content Prep Tool is downloaded from
-# Microsoft's repository at run time, checked for a valid Microsoft signature and never committed.
+# Pushing a tag such as v2.0.0 builds, tests and publishes the release. Started by hand, the workflow creates a draft instead.
+# Merge into the default branch first: GitHub refuses a release of a commit whose workflow files differ from those of that branch.
+# To ask for an approval before anything is published, add required reviewers to the "release" environment (Settings > Environments).
 on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version (x.y.z) - must match RmVersion in Directory.Build.props'
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 jobs:
-  release:
-    runs-on: windows-2025
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      number: ${{ steps.check.outputs.number }}
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        name: The tag, Directory.Build.props and CHANGELOG.md have the same version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          number=$(sed -n 's/.*<RmVersion>\(.*\)<\/RmVersion>.*/\1/p' Directory.Build.props)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$number" ]; then echo "::error::The tag is $GITHUB_REF_NAME, Directory.Build.props has $number."; exit 1; fi
+          if ! grep -q "^## \[$number\]" CHANGELOG.md; then echo "::error::CHANGELOG.md has no section for $number."; exit 1; fi
+          git fetch --quiet --depth=1 origin "$DEFAULT_BRANCH"
+          if ! git diff --quiet FETCH_HEAD HEAD -- .github/workflows; then echo "::error::The workflow files differ from those of $DEFAULT_BRANCH. Merge first, then push the tag."; exit 1; fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          # Publishing a draft creates the tag, and the tag starts this workflow again: then everything is done.
+          published=$(gh release view "v$number" --json isDraft --jq '.isDraft | not' 2>/dev/null || echo false)
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          if [ "$published" = true ]; then echo "::notice::Version $number is already published."; fi
+
+  test:
+    name: Test
+    needs: version
+    if: needs.version.outputs.published != 'true'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish
+    needs: [version, test]
+    runs-on: ubuntu-24.04
     environment: release
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          global-json-file: global.json
-      - name: Check version
-        shell: powershell
-        run: |
-          $v = '${{ inputs.version }}'
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
-          $props = [xml](Get-Content Directory.Build.props -Raw)
-          $rm = ($props.Project.PropertyGroup | Where-Object { $_.RmVersion } | Select-Object -First 1).RmVersion
-          if ($rm -ne $v) { throw "Directory.Build.props has $rm, input is $v." }
-      - name: Build, test and publish (x64 and arm64)
-        shell: powershell
-        run: .\build\Build.ps1 -Runtime win-x64, win-arm64
-      - name: Download the Microsoft Win32 Content Prep Tool (not redistributed)
-        shell: powershell
-        run: |
-          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-          $dir = Join-Path $env:RUNNER_TEMP 'contentprep'
-          New-Item -ItemType Directory $dir -Force | Out-Null
-          $exe = Join-Path $dir 'IntuneWinAppUtil.exe'
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool/raw/master/IntuneWinAppUtil.exe' -OutFile $exe
-          $sig = Get-AuthenticodeSignature $exe
-          Write-Host ('SHA-256: {0}' -f (Get-FileHash $exe -Algorithm SHA256).Hash)
-          Write-Host ('Signature: {0} / {1}' -f $sig.Status, $sig.SignerCertificate.Subject)
-          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
-            throw 'IntuneWinAppUtil.exe is not validly signed by Microsoft Corporation.'
-          }
-          "RM_CONTENTPREP=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Package
-        shell: powershell
-        run: |
-          $v = '${{ inputs.version }}'
-          New-Item -ItemType Directory out/release -Force | Out-Null
-          # Asset names say which devices they are for: x64 = Intel/AMD (amd64), ARM64 = Snapdragon and other Arm devices
-          $label = @{ 'win-x64' = 'x64-Intel-AMD'; 'win-arm64' = 'ARM64' }
-          foreach ($rid in 'win-x64', 'win-arm64') {
-            .\build\Build-IntunePackage.ps1 -Runtime $rid -IntuneWinAppUtilPath $env:RM_CONTENTPREP
-            if ($LASTEXITCODE -ne 0) { throw "Packaging failed for $rid" }
-            Copy-Item "out/intune-$rid/Install.intunewin" ("out/release/Intune-RebootManager-$v-{0}.intunewin" -f $label[$rid])
-          }
-          # The Intune scripts are the same for both runtimes: ship them once
-          foreach ($f in Get-ChildItem out/intune-win-x64 -File | Where-Object Extension -ne '.intunewin') {
-            $other = Join-Path out/intune-win-arm64 $f.Name
-            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash $other).Hash) { throw "$($f.Name) differs between win-x64 and win-arm64" }
-          }
-          $stage = 'out/intune-files'
-          foreach ($d in 'ADMX/en-US', 'ADMX/pt-BR', 'Win32-app', 'Compliance', 'Remediations') { New-Item -ItemType Directory "$stage/$d" -Force | Out-Null }
-          Copy-Item build/Intune-files-README.txt "$stage/README.txt"
-          Copy-Item policies/Intune-RebootManager.admx "$stage/ADMX/"
-          Copy-Item policies/en-US/Intune-RebootManager.adml "$stage/ADMX/en-US/"
-          Copy-Item policies/pt-BR/Intune-RebootManager.adml "$stage/ADMX/pt-BR/"
-          Copy-Item out/intune-win-x64/Detect.ps1 "$stage/Win32-app/"
-          Copy-Item out/intune-win-x64/Discovery-RebootCompliance.ps1, out/intune-win-x64/RebootCompliance.json "$stage/Compliance/"
-          foreach ($f in 'Detect-RebootManagerHealth.ps1', 'Remediate-RebootManagerHealth.ps1', 'Detect-RebootCompliance.ps1', 'Remediate-RebootCompliance.ps1') {
-            Copy-Item "out/intune-win-x64/$f" "$stage/Remediations/"
-          }
-      - name: Zip Intune files and checksums
-        # .NET ZipFile writes entries with forward slashes (Compress-Archive in Windows PowerShell 5.1 writes backslashes)
-        shell: pwsh
-        run: |
-          $v = '${{ inputs.version }}'
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path out/intune-files).Path, (Join-Path (Resolve-Path out/release).Path "Intune-RebootManager-$v-Intune-files.zip"))
-          Get-ChildItem out/release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
-            Set-Content out/release/SHA256SUMS.txt -Encoding ascii
-      - name: Create draft release
+          name: package
+          path: out
+      - name: Files are complete
+        run: cd out/release && sha256sum --check --strict SHA256SUMS.txt && test "$(ls | wc -l)" -eq 4
+      - name: Attest that these files were built here from this source code
+        uses: actions/attest@v4
+        with:
+          subject-path: out/release/Intune-RebootManager-*
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
+          NUMBER: ${{ needs.version.outputs.number }}
         run: |
-          $files = Get-ChildItem out/release -File | ForEach-Object FullName
-          gh release create "v${{ inputs.version }}" @files --draft --title "Intune-RebootManager ${{ inputs.version }}" --notes-file .github/release-notes.md --target "${{ github.sha }}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then options=(--verify-tag); else options=(--draft --target "$GITHUB_SHA"); fi
+          gh release create "v$NUMBER" out/release/* "${options[@]}" --title "Intune Reboot Manager $NUMBER" --notes-file .github/release-notes.md

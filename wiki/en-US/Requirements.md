@@ -2,51 +2,47 @@
 
 Português (Brasil): [Requisitos](Requisitos)
 
-This page lists what the endpoints, the management tooling and the build machine need. The binaries are self-contained, so endpoints need no .NET runtime and no extra modules.
+What the computers need, what Intune or Group Policy needs, and what you need if you build the package yourself. The installer checks the requirements of the computer and says what is missing.
 
-## Endpoints
+## Computers
 
 | Requirement | Detail |
 |---|---|
-| Operating system | Windows 10 22H2 or Windows 11 (the supported target; automated tests run on Windows Server 2025 in CI, a Windows 10/11 client with a signed-in user is not tested yet, see [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)). |
-| Architecture | x64. An ARM64 build is produced by the release workflow but has not been tested on ARM64 hardware. |
-| Not tested | Windows Server and Windows 10 LTSC 2019 or older. The ADMX "supported on" text mentions Windows 10 version 1809 and Windows Server 2019, but the documented target is Windows 10 22H2 and Windows 11. |
-| Runtime | None to install. The service, agent and diagnostics tool are published self-contained (.NET 10, WPF runtime included). |
-| Disk | The self-contained publish is about 183 MB for win-x64 (measured on the 1.0.0 package; 78 MB as a zip). |
-| PowerShell | Windows PowerShell 5.1 (built in). The product scripts are written for 5.1 and run as SYSTEM. No PowerShell 7 and no external modules. |
-| Service account | `LocalSystem`. The agent runs with the signed-in user's own token and is never elevated. |
-| Network | None needed at run time. There is no telemetry. Remote branding images (UNC or https) are off by default and, when enabled, limited to hosts you list. |
+| Windows on x64 | Windows 10 version 1809 (build 17763) or later, including LTSC 2019 and LTSC 2021, and Windows 11 |
+| Windows on ARM64 | Windows 11. Windows 10 on ARM cannot run 64-bit .NET Framework programs |
+| .NET Framework | 4.7.2 or later. It is part of the versions of Windows above: 4.7.2 in version 1809, 4.8 or 4.8.1 in the later ones |
+| Disk | 50 MB free for the installation; the programs use 2 MB |
+| PowerShell | Windows PowerShell 5.1, part of Windows. No PowerShell 7 and no modules |
+| Account | The service runs as LocalSystem. The reminders run with the rights of the signed-in user, never elevated |
+| Network | None. There is no telemetry; only branding images on a server need access to that server ([Privacy](Privacy)) |
+
+Not supported: 32-bit Windows and Windows 10 before version 1809. Windows Server is not a target of the product. The automatic tests also run on Windows Server 2022 and 2025, but reminders on a server make sense only in special cases ([Known limitations](Known-Limitations)).
+
+What was tested on which system is in [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md).
 
 ## Management
 
-| Scenario | Requirement |
+| To use | You need |
 |---|---|
-| Intune | A Win32 app for installation, ADMX import for policies, optional Remediations and Custom Compliance. |
-| Group Policy | Active Directory with the ADMX and both ADML folders in the Central Store (or in the local `PolicyDefinitions` folder). See [Group Policy deployment](Group-Policy-Deployment). |
-| Remediations licensing | Microsoft requires Windows Enterprise E3/E5, Education A3/A5 or Windows VDA licensing for Intune Remediations. See [Intune Remediations](Intune-Remediations). |
-| Intune ADMX import | A preview feature. Only the en-US ADML is accepted, files must be under 1 MB, and re-uploading the same namespace fails while it is in use. See [Intune ADMX import](Intune-ADMX-Import). |
+| The Win32 app | Intune, and Windows Pro, Enterprise or Education ([Intune Win32 app](Intune-Win32-App)) |
+| The policies in Intune | The import of ADMX files, a preview feature that accepts English texts only ([Intune ADMX import](Intune-ADMX-Import)) |
+| The policies in Group Policy | Active Directory, and the ADMX and ADML files in the Central Store ([Group Policy deployment](Group-Policy-Deployment)) |
+| Remediations (optional) | Windows Enterprise E3/E5, Education A3/A5 or Windows VDA. This is a requirement of Microsoft ([Intune Remediations](Intune-Remediations)) |
+| Custom compliance (optional) | Nothing else ([Intune Custom Compliance](Intune-Custom-Compliance)) |
+| Another deployment tool | It has to run `Install.ps1` as SYSTEM or administrator ([Scripts reference](Scripts-Reference)) |
 
-## Build machine
+## Rights
 
-Only needed if you build the package yourself. See [Building from source](Building-from-Source).
+* Installation, removal, repair, reset and export of diagnostics need an administrator or SYSTEM.
+* `status`, `Get-Status.ps1`, `Get-Configuration.ps1`, `Test-Configuration.ps1`, `simulate` and `preview` work for every user.
+* `reevaluate` needs an administrator or SYSTEM ([Diagnostics CLI](Diagnostics-CLI)).
 
-| Tool | Version |
-|---|---|
-| Windows | A Windows build machine for the publish and packaging scripts. |
-| .NET SDK | As pinned in `global.json` (10.0.100, `rollForward` set to `latestFeature`). |
-| Windows PowerShell | 5.1 for `build\Build.ps1` and `build\Build-IntunePackage.ps1`. |
-| Microsoft Win32 Content Prep Tool | `IntuneWinAppUtil.exe`, downloaded from Microsoft. It is not redistributed in this repository, and no placeholder `.intunewin` file is ever created. |
-| Python | 3.10 or later, standard library only, for the policy generator and the static validation. |
-| Pester and PSScriptAnalyzer | Pester 5.7.1 and PSScriptAnalyzer, only to run the script tests. |
+## Build it yourself
 
-## Permissions
-
-* Installing, uninstalling, repairing, resetting state and exporting diagnostics need Administrator or SYSTEM rights. The Intune Win32 app runs them as SYSTEM.
-* `Get-Status.ps1`, `Get-Configuration.ps1` and `Test-Configuration.ps1` are read-only. Of the diagnostics tool commands, only `reevaluate` is restricted: the service accepts it from an administrator or SYSTEM only. See [Diagnostics CLI](Diagnostics-CLI).
-* Standard users can read the `Assets` and `Cache` folders under `C:\ProgramData\Jornada365\RebootManager`, but not State, Logs or Diagnostics. See [Security model](Security-Model).
+Only necessary for your own signature, your own images in the package or your own changes: Windows, the .NET SDK 10 and, for the policies, Python 3.10 or later ([Building from source](Building-from-Source)). The release is ready to use ([Download](Download)).
 
 ## Before you deploy
 
-1. Read [Known limitations](Known-Limitations), in particular the Intune ADMX import limits and the Fast Startup caveat.
-2. Decide the starting profile. Start in audit mode: [Rollout strategy](Rollout-Strategy).
-3. Prepare branding images if you use them: [Branding](Branding).
+1. Read the [known limitations](Known-Limitations).
+2. Plan the stages: observe, remind, restart ([Rollout strategy](Rollout-Strategy)).
+3. Prepare names, colors and images, if you want your own ([Branding](Branding)).

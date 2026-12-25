@@ -5,7 +5,7 @@ Generates every artifact derived from tools/policy_catalog.py.
     python3 tools/generate.py          # write files
     python3 tools/generate.py --check  # fail (exit 1) if any generated file is out of date
 
-Outputs: ADMX/ADML, C# catalog/settings/enums/profiles, policy reference (en-US, pt-BR),
+Outputs: ADMX/ADML, C# catalog/settings/enums/profiles, policy reference (en-US, pt-BR) and its overview in the wiki,
 traceability matrix (Markdown + CSV) and example profiles (JSON + REG).
 """
 import csv
@@ -93,28 +93,28 @@ def explain(p, lang):
                    nc="If you do not configure this policy setting:", deps="Dependencies:", imp="Operational impact:",
                    reg="Registry (HKLM\\%s):" % C.REGISTRY_KEY, sup="Supported on:", dflt="default", rng="range",
                    eon="the values below are written to the registry and applied at the next evaluation (within seconds).",
-                   eoff="the product defaults are used.", nct="the product default is used.",
+                   eoff="the product defaults below are used.", nct="the product default is used: %s.",
                    ex="Example:", none="None."),
-        "pt": dict(on="Se você habilitar esta configuração:", off="Se você desabilitar esta configuração:",
-                   nc="Se você não configurar esta configuração:", deps="Dependências:", imp="Impacto operacional:",
+        "pt": dict(on="Se você habilitar esta política:", off="Se você desabilitar esta política:",
+                   nc="Se você não configurar esta política:", deps="Dependências:", imp="Impacto operacional:",
                    reg="Registro (HKLM\\%s):" % C.REGISTRY_KEY, sup="Com suporte em:", dflt="padrão", rng="faixa",
                    eon="os valores abaixo são gravados no registro e aplicados na próxima avaliação (em segundos).",
-                   eoff="os valores padrão do produto são usados.", nct="o valor padrão do produto é usado.",
+                   eoff="os valores padrão do produto, abaixo, são usados.", nct="o valor padrão do produto é usado: %s.",
                    ex="Exemplo:", none="Nenhuma."),
     }[lang]
     out = [p["summary"][i], ""]
     if p["kind"] == "bool":
         out += [L["on"] + " " + p["enabled"][i], "", L["off"] + " " + p["disabled"][i], "",
-                L["nc"] + " " + L["nct"] + " (" + default_text(dict(type="bool", default=p["default"]), None, lang) + ")."]
+                L["nc"] + " " + L["nct"] % default_text(dict(type="bool", default=p["default"]), None, lang)]
     else:
         en = p["enabled"][i] if p["enabled"] else L["eon"]
-        out += [L["on"] + " " + en, "", L["off"] + " " + L["eoff"], "", L["nc"] + " " + L["nct"]]
+        unset = p["unset"][i] if p["unset"] else L["eoff"]
+        out += [L["on"] + " " + en, "", L["off"] + " " + unset, "", L["nc"] + " " + unset]
     out.append("")
     out.append(L["reg"])
     for pp, e, v in VALUES:
         if pp is not p:
             continue
-        label = e["label"][i].rstrip(":") if e else p["title"][i]
         out.append("- %s (%s): %s %s; %s %s." % (v["value"], reg_type(v), L["dflt"], default_text(v, e, lang), L["rng"], range_text(v, e, lang)))
         if e and e.get("fmt") and e["fmt"][i]:
             out.append("  " + e["fmt"][i])
@@ -123,8 +123,11 @@ def explain(p, lang):
     out += ["", L["deps"] + " " + (p["deps"][i] or L["none"])]
     if p["impact"][i]:
         out += ["", L["imp"] + " " + p["impact"][i]]
-    out += ["", L["sup"] + " " + (C.SUPPORTED_EN if i == 0 else C.SUPPORTED_PT)]
+    out += ["", L["sup"] + " " + C.SUPPORTED[p["since"]][i]]
     return "\n".join(out)
+
+
+SAMPLE_SHA256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
 
 def example(p):
@@ -141,8 +144,13 @@ def example(p):
                 "SupportUrl": "https://support.contoso.com/restart", "SupportEmail": "servicedesk@contoso.com", "SupportPhone": "+1 555 0100",
                 "AllowedBrandingHosts": "cdn.contoso.com", "CriticalProcesses": "obs64.exe,sapgui.exe", "NotificationTitle": "Restart required",
                 "WindowTitle": "{CompanyName} - Restart", "InitialMessage": "Hello {UserName}, {ComputerName} has been running for {UptimeDays} days.",
-                "RestartNowButtonText": "Restart now", "SnoozeButtonText": "Remind me in {NextSnooze}",
-            }.get(v["value"], "...")
+                "WarningMessage": "{ComputerName} must restart by {Deadline}. Save your work and choose a time.",
+                "CriticalMessage": "The restart of {ComputerName} cannot wait any longer. Time left: {RemainingTime}.",
+                "FinalCountdownMessage": "{ComputerName} restarts in {Countdown}. Save your work now.",
+                "FooterMessage": "Questions? {SupportPhone}", "RestartNowButtonText": "Restart now", "SnoozeButtonText": "Remind me in {NextSnooze}",
+                "ScheduleButtonText": "Choose a time", "SupportButtonText": "Service desk",
+                "LogoSha256": SAMPLE_SHA256, "BannerSha256": SAMPLE_SHA256, "IconSha256": SAMPLE_SHA256,
+            }[v["value"]]
             parts.append('%s="%s"' % (v["value"], sample))
         else:
             parts.append("%s=%s" % (v["value"], v["default"]))
@@ -150,6 +158,10 @@ def example(p):
 
 
 # --------------------------------------------------------------------------- ADMX
+def supported_id(version):
+    return "SUPPORTED_RebootManager_" + version.replace(".", "_")
+
+
 def admx():
     o = ['<?xml version="1.0" encoding="utf-8"?>',
          "<!--",
@@ -163,7 +175,7 @@ def admx():
          "  </policyNamespaces>",
          '  <resources minRequiredRevision="%s" />' % C.REVISION,
          "  <supportedOn>", "    <definitions>",
-         '      <definition name="SUPPORTED_RebootManager_1_0" displayName="$(string.SUPPORTED_RebootManager_1_0)" />',
+         *['      <definition name="%s" displayName="$(string.%s)" />' % (supported_id(v), supported_id(v)) for v in C.SUPPORTED],
          "    </definitions>", "  </supportedOn>", "  <categories>"]
     for cid, parent, _, _ in C.CATEGORIES:
         if parent:
@@ -180,7 +192,7 @@ def admx():
             attrs += ' valueName="%s"' % p["value"]
         o.append("    <policy %s>" % attrs)
         o.append('      <parentCategory ref="%s" />' % p["cat"])
-        o.append('      <supportedOn ref="SUPPORTED_RebootManager_1_0" />')
+        o.append('      <supportedOn ref="%s" />' % supported_id(p["since"]))
         if p["kind"] == "bool":
             o.append('      <enabledValue><decimal value="1" /></enabledValue>')
             o.append('      <disabledValue><decimal value="0" /></disabledValue>')
@@ -214,7 +226,7 @@ def adml(lang):
          "  <displayName>Intune-RebootManager</displayName>",
          "  <description>%s</description>" % x(("Reboot management policies for Intune-RebootManager.", "Políticas de gerenciamento de reinicialização do Intune-RebootManager.")[i]),
          "  <resources>", "    <stringTable>",
-         '      <string id="SUPPORTED_RebootManager_1_0">%s</string>' % x((C.SUPPORTED_EN, C.SUPPORTED_PT)[i])]
+         *['      <string id="%s">%s</string>' % (supported_id(v), x(t[i])) for v, t in C.SUPPORTED.items()]]
     for cid, _, en, pt in C.CATEGORIES:
         o.append('      <string id="%s">%s</string>' % (cid, x((en, pt)[i])))
     for p in C.POLICIES:
@@ -403,6 +415,94 @@ def reference(lang):
     return "\n".join(o)
 
 
+# Wiki pages that explain the policies of a category.
+EXPLAINED = {
+    "Cat_General": (["Restart-Modes", "Boot-Detection-and-Fast-Startup"], ["Modos-de-Reinicializacao", "Deteccao-de-Boot-e-Fast-Startup"]),
+    "Cat_Uptime": (["How-the-Restart-Cycle-Works"], ["Como-Funciona-o-Ciclo"]),
+    "Cat_Enforcement": (["Restart-Modes", "Deadlines-and-Final-Countdown"], ["Modos-de-Reinicializacao", "Prazos-e-Contagem-Final"]),
+    "Cat_Snooze": (["Snooze-Strategies"], ["Estrategias-de-Adiamento"]),
+    "Cat_Notifications": (["Notifications"], ["Notificacoes"]),
+    "Cat_Branding": (["Branding"], ["Identidade-Visual"]),
+    "Cat_Messages": (["Message-Variables"], ["Variaveis-de-Mensagem"]),
+    "Cat_Scheduling": (["Maintenance-Windows"], ["Janelas-de-Manutencao"]),
+    "Cat_Exceptions": (["Exceptions-and-Deferrals", "Shared-and-Multi-User-Devices"], ["Excecoes", "Dispositivos-Compartilhados"]),
+    "Cat_UX": (["Notifications", "Accessibility"], ["Notificacoes", "Acessibilidade"]),
+    "Cat_WindowsUpdate": (["Windows-Update-Integration"], ["Integracao-com-Windows-Update"]),
+    "Cat_Logging": (["Logs", "Status-and-Reporting"], ["Registros-de-Log", "Status-e-Relatorios"]),
+    "Cat_Advanced": (["Notifications", "Architecture"], ["Notificacoes", "Arquitetura"]),
+}
+
+WIKI_INTRO = ("""\
+# Policy Reference
+
+<!-- generated by tools/generate.py; do not edit -->
+
+Português (Brasil): [Referência de políticas](Referencia-de-Politicas)
+
+Every policy at a glance: **%(policies)d policies** in %(categories)d categories, which write **%(values)d registry values** below `HKLM\\%(key)s`. The [complete reference](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/en-US/POLICY-REFERENCE.md) adds the description, the dependencies, the effects and an example of each one. The same texts are in the help of every policy in Intune and in Group Policy.
+
+## Good to know
+
+* All of them are computer policies. In the editors they are below *Jornada 365 > %(product)s*.
+* **Not configured means the default** of the tables below. The defaults only observe: no reminders, no restarts.
+* An automatic restart needs three settings together: `ManagementMode` = 2, `MandatoryRestart` = 1 and `AuditMode` = 0 ([Restart modes](Restart-Modes)).
+* Numbers are `REG_DWORD`, texts are `REG_SZ`. For numbers with names, the default is shown with its text in the editor.
+* A value outside its range makes the policy invalid. The reminders then go on with the last valid policy, and the product never restarts the computer by itself until the value is corrected.
+* `RebootManager.Diagnostics.exe validate-policy` checks a computer, `effective-policy` shows what applies there ([Diagnostics CLI](Diagnostics-CLI)).
+* Ready-made combinations: [Reference profiles](Reference-Profiles).
+
+## Categories
+
+| Category | Policies | Explained in |
+|---|---|---|""", """\
+# Referência de políticas
+
+<!-- generated by tools/generate.py; do not edit -->
+
+English: [Policy Reference](Policy-Reference)
+
+Todas as políticas em uma página: **%(policies)d políticas** em %(categories)d categorias, que gravam **%(values)d valores de registro** em `HKLM\\%(key)s`. A [referência completa](https://github.com/sesantanajr/Intune-RebootManager/blob/main/docs/pt-BR/POLICY-REFERENCE.md) traz também a descrição, as dependências, o impacto e um exemplo de cada uma. Os mesmos textos estão na ajuda de cada política no Intune e na Política de Grupo.
+
+## Bom saber
+
+* Todas são políticas de computador. Nos editores, ficam em *Jornada 365 > %(product)s*.
+* **Não configurada significa o padrão** das tabelas abaixo. Os padrões só observam: sem lembretes e sem reinicializações.
+* Uma reinicialização automática exige três configurações juntas: `ManagementMode` = 2, `MandatoryRestart` = 1 e `AuditMode` = 0 ([Modos de reinicialização](Modos-de-Reinicializacao)).
+* Números são `REG_DWORD`, textos são `REG_SZ`. Nos números com nome, o padrão aparece com o texto do editor.
+* Um valor fora da faixa torna a política inválida. Os lembretes então continuam com a última política válida, e o produto nunca reinicia o computador por conta própria até o valor ser corrigido.
+* `RebootManager.Diagnostics.exe validate-policy` confere um computador, e `effective-policy` mostra o que vale nele ([CLI de diagnóstico](CLI-de-Diagnostico)).
+* Combinações prontas: [Perfis de referência](Perfis-de-Referencia).
+
+## Categorias
+
+| Categoria | Políticas | Explicada em |
+|---|---|---|""")
+
+
+def wiki_title(page, i):
+    with open(os.path.join(ROOT, "wiki", ("en-US", "pt-BR")[i], page + ".md"), encoding="utf-8") as fh:
+        return re.search(r"^# (.+)$", fh.read(), re.M).group(1)
+
+
+def wiki_overview(i):
+    """The page of the wiki with one table for each category; i is 0 for en-US and 1 for pt-BR."""
+    categories = C.CATEGORIES[2:]
+    o = [WIKI_INTRO[i] % dict(policies=len(C.POLICIES), categories=len(categories), values=len(VALUES), key=C.REGISTRY_KEY, product=C.CATEGORIES[1][2 + i])]
+    for category in categories:
+        title = category[2 + i]
+        pages = ", ".join("[%s](%s)" % (wiki_title(p, i), p) for p in EXPLAINED[category[0]][i])
+        o.append("| [%s](#%s) | %d | %s |" % (title, title.lower().replace(" ", "-"), sum(p["cat"] == category[0] for p in C.POLICIES), pages))
+    for category in categories:
+        o += ["", "## " + category[2 + i], "", ("| Policy | Value | Default | Range |", "| Política | Valor | Padrão | Faixa |")[i], "|---|---|---|---|"]
+        last = None
+        for p, e, v in VALUES:
+            if p["cat"] == category[0]:
+                # The name only in the first row of a policy with several values.
+                o.append("| %s | `%s` | %s | %s |" % ("" if p is last else p["title"][i], v["value"], default_text(v, e, ("en", "pt")[i]), range_text(v, e, ("en", "pt")[i])))
+                last = p
+    return "\n".join(o) + "\n"
+
+
 def traceability():
     rows = []
     for p, e, v in VALUES:
@@ -455,6 +555,8 @@ def main():
     emit("src/RebootManager.Core/Policy/ReferenceProfiles.g.cs", csharp_profiles())
     emit("docs/en-US/POLICY-REFERENCE.md", reference("en-US"))
     emit("docs/pt-BR/POLICY-REFERENCE.md", reference("pt-BR"))
+    emit("wiki/en-US/Policy-Reference.md", wiki_overview(0))
+    emit("wiki/pt-BR/Referencia-de-Politicas.md", wiki_overview(1))
     md, csvtext = traceability()
     emit("docs/TRACEABILITY.md", md)
     emit("docs/TRACEABILITY.csv", csvtext)

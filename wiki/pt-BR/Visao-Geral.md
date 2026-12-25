@@ -2,69 +2,69 @@
 
 English: [Overview](Overview)
 
-Esta página resume o que o Intune Reboot Manager faz, como as partes se encaixam e quais garantias de segurança o produto oferece. Os detalhes de cada tema estão nas páginas ligadas ao longo do texto.
+Computadores que nunca são reiniciados acumulam atualizações pendentes, drivers antigos e vazamentos de memória. O Reboot Manager avisa as pessoas quando o computador precisa reiniciar, permite adiar dentro dos seus limites e, **só se você habilitar**, reinicia o computador em um prazo, depois de uma contagem visível.
 
-## Por que gerenciar reinicializações
-
-Computadores que nunca reiniciam acumulam atualizações pendentes, drivers não aplicados e vazamentos de memória. O Reboot Manager avisa o usuário quando o computador precisa reiniciar, permite adiar dentro dos limites definidos pelo administrador e, **somente se você habilitar**, reinicia o dispositivo no prazo final depois de uma contagem regressiva visível.
-
-## Componentes
-
-| Componente | Função |
+| Lembrete | Contagem final |
 |---|---|
-| `RebootManager.Service.exe` | Serviço do Windows (LocalSystem, nome `J365RebootManager`). Lê políticas, avalia o ciclo, guarda o estado, inicia o agente em cada sessão, executa a reinicialização e publica o status. |
-| `RebootManager.UI.exe` | Agente WPF que roda com o token do próprio usuário (nunca elevado). Mostra toasts, a janela de lembrete e o ícone na área de notificação. Todas as decisões ficam no serviço. |
-| `RebootManager.Diagnostics.exe` | Ferramenta de linha de comando para status, validação de política, simulação e pré-visualização. Não consegue reiniciar o computador. Veja [CLI de diagnóstico](CLI-de-Diagnostico). |
-| Scripts PowerShell 5.1 | Instalação, desinstalação, reparo, detecção, ferramentas, Remediations e Custom Compliance. Veja [Referência dos scripts](Referencia-dos-Scripts). |
-| ADMX/ADML | 101 políticas de computador na chave `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`. Veja [Referência de políticas](Referencia-de-Politicas). |
+| ![Lembrete com os botões Adiar, Agendar e Reiniciar agora](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Warning-light.png) | ![Contagem final antes da reinicialização, tema escuro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-FinalCountdown-dark.png) |
 
-A arquitetura completa está em [Arquitetura](Arquitetura).
+*Imagens do próprio aplicativo, com dados de exemplo.*
 
-## Como o ciclo funciona
+## Como funciona
 
 ```mermaid
 flowchart LR
-  A[Último boot válido] --> B[Monitoramento]
-  B -->|limite de aviso, 120 h| C[Lembretes e adiamentos]
-  C -->|prazo menos contagem, ou adiamentos esgotados| D[Contagem final, 15 min]
-  D -->|só com reinicialização automática habilitada| E[Reinicialização]
+  A[Última reinicialização] --> B[Observar]
+  B -->|após 120 h| C[Lembretes e adiamentos]
+  C -->|"só se você habilitou reinicializações: 15 min antes de 168 h, ou depois do último adiamento"| D[Contagem, 15 min]
+  D --> E[Reinicialização]
   E --> A
 ```
 
-Os valores 120 h e 15 min são os padrões de `WarningThresholdHours` e `FinalCountdownMinutes`. O prazo padrão (`MaximumUptimeHours`) é de 168 h. Veja [Como funciona o ciclo](Como-Funciona-o-Ciclo) e [Prazos e contagem final](Prazos-e-Contagem-Final).
+Os números são os padrões, e todos podem ser mudados. A história completa: [Como funciona o ciclo](Como-Funciona-o-Ciclo).
 
-## Garantias de segurança
+## O que ele faz
 
-| Garantia | Como é cumprida |
+* **Mede o tempo desde a última reinicialização de verdade.** Suspender, hibernar, sair da conta e desligar com a Inicialização Rápida não zeram a contagem, e mudar o relógio não muda nada ([Detecção de boot e Fast Startup](Deteccao-de-Boot-e-Fast-Startup)).
+* **Lembra de forma progressiva.** Notificação, janela e ícone na bandeja. Os adiamentos ficam cada vez menores: 8 h, 4 h, 2 h, 1 h, 30 min ([Estratégias de adiamento](Estrategias-de-Adiamento), [Notificações](Notificacoes)).
+* **Cumpre um prazo, se você pedir** ([Prazos e contagem final](Prazos-e-Contagem-Final), [Modos de reinicialização](Modos-de-Reinicializacao)).
+* **Respeita a situação.** Apresentações, tela cheia, reuniões, sessões remotas, bateria e aplicativos críticos podem segurar a reinicialização dentro de um limite; janelas de manutenção, horário ativo e fim de semana a levam para um horário permitido. No prazo absoluto a reinicialização vem de qualquer forma, a menos que você decida diferente ([Exceções e adiamentos automáticos](Excecoes), [Janelas de manutenção](Janelas-de-Manutencao)).
+* **Tem a cara da sua organização.** Nomes, cores, logotipo, banner, ícone e textos são seus para mudar ([Identidade visual](Identidade-Visual)).
+* **Presta contas.** Logs, eventos, um status que o Intune consegue ler e uma ferramenta que explica em palavras o que vai acontecer e por quê ([Status e relatórios](Status-e-Relatorios), [CLI de diagnóstico](CLI-de-Diagnostico)).
+
+## O que ele nunca faz
+
+* Reiniciar um computador sem as três configurações abaixo, ou por causa de uma política inválida.
+* Cancelar uma reinicialização do Windows Update, do Intune ou do Configuration Manager. Ela conta como reinicialização.
+* Desativar a Inicialização Rápida ou o Windows Update, alterar o Microsoft Defender, o UAC ou a política de execução.
+* Baixar ou executar código, guardar senhas ou enviar telemetria.
+* Se esconder de administradores: um administrador local pode parar o serviço ou alterar seus valores. As Correções e a conformidade personalizada mostram isso ([Modelo de segurança](Modelo-de-Seguranca)).
+
+## Três modos
+
+| Modo | O que os usuários veem | Reinicia? | Como obter |
+|---|---|---|---|
+| Observar | Nada | Nunca | Padrão (`AuditMode = 1`) |
+| Lembrar | Lembretes e adiamentos, sem contagem | Só quando o usuário escolhe | `AuditMode = 0`, `ManagementMode = 1` |
+| Reiniciar | Lembretes, adiamentos, contagem | Sim, depois da contagem | `AuditMode = 0`, `ManagementMode = 2` **e** `MandatoryRestart = 1` |
+
+Sem `AuditMode = 0` nada é mostrado; se faltar uma das outras duas, o produto só lembra. O `status` diz qual falta ([Modos de reinicialização](Modos-de-Reinicializacao)).
+
+## As partes
+
+| Parte | Tarefa |
 |---|---|
-| O padrão só audita | `AuditMode = 1`, `ManagementMode = NotifyOnly (1)` e `MandatoryRestart = 0` por padrão. Sem política, o produto roda em auditoria: sem notificações e sem reinicializações. |
-| Reinicialização automática exige três chaves | `ManagementMode = Enforce` **e** `MandatoryRestart = 1` **e** `AuditMode = 0`. Veja [Modos de reinicialização](Modos-de-Reinicializacao). |
-| Política inválida não reinicia | O serviço mantém a última política válida para exibição, marca `PolicyValid = 0` e suspende a reinicialização automática até a correção. |
-| Releitura antes de agir | O serviço relê a política imediatamente antes de reiniciar. Se ela não permitir mais, o pedido é cancelado. |
-| Reinicializações de terceiros | Nunca cancela reinicializações do Windows Update, do Intune ou do Configuration Manager (`AbortSystemShutdown` nunca é chamado). |
-| Fast Startup | Nunca é desativado. |
-| Proteção contra loop | Seis reinicializações automáticas em 24 h, ou duas seguidas menos de 60 minutos após o boot, bloqueiam novas reinicializações automáticas por 24 h. |
-| Administradores locais | O produto **não** é inviolável para administradores locais: eles podem parar o serviço ou alterar registro e arquivos. |
-| Remediations | Os scripts de Remediations nunca reiniciam o computador. |
+| `RebootManager.Service.exe` | Serviço do Windows (LocalSystem). Lê a política, conduz o ciclo, inicia o agente nas sessões, reinicia o computador |
+| `RebootManager.UI.exe` | Agente na sessão do usuário, nunca elevado. Mostra os lembretes; todas as decisões ficam com o serviço |
+| `RebootManager.Diagnostics.exe` | Ferramenta de linha de comando: status, conferência da política, simulação, pré-visualização. Não consegue reiniciar nada |
+| Scripts PowerShell | Instalação, reparo, remoção, suporte, detecção do Intune, Correções e conformidade personalizada |
+| ADMX e ADML | 102 políticas para Intune e Política de Grupo, em inglês e português |
 
-## Interface
-
-As imagens abaixo são geradas pelo próprio aplicativo em modo de pré-visualização, renderizadas pelo CI em Windows. O modo de pré-visualização não reinicia nada.
-
-| Normal (tema claro) | Contagem final (tema escuro) |
-|---|---|
-| ![Janela de lembrete, estágio Normal, tema claro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-Normal-light.png) | ![Janela de lembrete, contagem final, tema escuro](https://raw.githubusercontent.com/sesantanajr/Intune-RebootManager/main/docs/images/ui/pt-BR-FinalCountdown-dark.png) |
-
-*Modo de pré-visualização com dados de exemplo.*
-
-Veja mais em [Notificações](Notificacoes), [Identidade visual](Identidade-Visual) e [Acessibilidade](Acessibilidade).
-
-## Estado do projeto
-
-O [CHANGELOG](https://github.com/sesantanajr/Intune-RebootManager/blob/main/CHANGELOG.md) registra a versão 1.0.0, a primeira versão publicada (12/12/2026). O que foi e o que não foi testado está no [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md). O que foi e o que não foi validado está em [Testes e simulação](Testes-e-Simulacao); as restrições conhecidas, em [Limitações conhecidas](Limitacoes-Conhecidas).
+Como trabalham juntas: [Arquitetura](Arquitetura).
 
 ## Próximos passos
 
-* [Requisitos](Requisitos)
-* [Estratégia de implantação](Estrategia-de-Implantacao)
-* [Perfis de referência](Perfis-de-Referencia)
+1. [Baixar](Baixar) e [requisitos](Requisitos)
+2. [Implantação no Intune passo a passo](Implantacao-no-Intune-Passo-a-Passo) ou [Implantação via Política de Grupo](Implantacao-via-Group-Policy)
+3. [Perfis de referência](Perfis-de-Referencia) e [estratégia de implantação](Estrategia-de-Implantacao)
+4. [Limitações conhecidas](Limitacoes-Conhecidas), antes de começar com reinicializações automáticas

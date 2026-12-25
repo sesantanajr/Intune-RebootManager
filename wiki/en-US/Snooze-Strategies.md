@@ -36,8 +36,10 @@ Examples use the default sequence `480,240,120,60,30` and `MaximumSnoozes = 5`.
 
 1. The nominal duration comes from the strategy (see above).
 2. It is shortened so that the snooze ends no later than the start of the final countdown: `deadline - FinalCountdownMinutes`.
-3. If the shortened duration is below `MinimumSnoozeMinutes`, no snooze is offered and the final phase begins instead.
+3. If the shortened duration is below `MinimumSnoozeMinutes`, no snooze is offered; the reminders go on until the final countdown starts.
 4. When the snooze ends, the next reminder is due immediately.
+
+With the last snooze the deadline in the reminder changes: in the automatic restart modes the restart follows that snooze, so the deadline is now its end plus the final countdown. The window and the notification say so before the click: "This is the last postponement. When it ends, your computer restarts after a countdown." The floors still hold ([Deadlines and final countdown](Deadlines-and-Final-Countdown#floors)): the minimum notice or the time after a sign-in can put the restart later, and reminders fill the time in between.
 
 The button label shows the duration, for example "Postpone 8 hours", unless you replace it with a custom label ([Message variables](Message-Variables)).
 
@@ -59,12 +61,12 @@ With `AllowUserSelectedSnooze = 1`, the Postpone button opens a list. The list c
 | Action | Consumes a snooze |
 |---|---|
 | Postpone or "Remind me later" button, or the toast Postpone action | Yes |
-| Closing the reminder window | No. The reminder returns after `NotificationRepeatMinutes`. |
+| Closing the reminder window | No. The reminder returns after `NotificationRepeatMinutes`, or at the end of a snooze that somebody else has taken. |
 | Ignoring the window for `IgnoredNotificationTimeoutMinutes` | No with `RemindAgain`; one snooze with `ConsumeSnooze` (when a snooze is available) |
 | Scheduling a restart | No |
 | Several clicks on Postpone | Only one. A second request while a snooze runs is rejected ("A snooze is already running"). |
 
-During the final countdown a snooze is rejected ("The final countdown cannot be snoozed").
+During the final countdown a snooze is rejected ("The final countdown cannot be snoozed"). While the user has a restart scheduled there is nothing to postpone: a snooze is not offered, and one that is running waits. It goes on when the user cancels the schedule.
 
 ## Choosing a strategy
 
@@ -77,4 +79,4 @@ During the final countdown a snooze is rejected ("The final countdown cannot be 
 
 The reference profiles use these sequences: Relaxed `1440,720,480,240,120,60`, Balanced `480,240,120,60,30`, Strict `240,120,60,30`, Critical `120,60,30`, SharedDevices `240,120,60`. See [Reference profiles](Reference-Profiles).
 
-Snoozes are recorded in the log with event IDs 1300-1302 ([Event IDs](Event-IDs)), and `SnoozesUsed` and `SnoozesRemaining` are published in the status key ([Status and reporting](Status-and-Reporting)). For the effect on the deadline, see [Deadlines and final countdown](Deadlines-and-Final-Countdown).
+Snoozes are recorded in the log with event IDs 1300-1302, scheduled and cancelled restarts with 1303 and 1304 ([Event IDs](Event-IDs)), and `SnoozesUsed` and `SnoozesRemaining` are published in the status key ([Status and reporting](Status-and-Reporting)). For the effect on the deadline, see [Deadlines and final countdown](Deadlines-and-Final-Countdown).

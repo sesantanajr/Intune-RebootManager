@@ -1,10 +1,10 @@
+using System.Net.Http;
 using System.Buffers.Binary;
 using RebootManager.Core.Branding;
 using RebootManager.Core.Policy;
 using RebootManager.Core.Simulation;
 using RebootManager.Core.Templating;
 using RebootManager.IPC;
-using Xunit;
 
 namespace RebootManager.Core.Tests;
 
@@ -90,7 +90,7 @@ public class BrandingTests
     [Fact]
     public void Rejects_invalid_images()
     {
-        Assert.False(ImageValidator.Check("MZ\x90\0 this is an executable"u8).IsValid);
+        Assert.False(ImageValidator.Check(System.Text.Encoding.ASCII.GetBytes("MZ\x90\0 this is an executable")).IsValid);
         Assert.False(ImageValidator.Check([]).IsValid);
         Assert.False(ImageValidator.Check(Png(5000, 10)).IsValid);
         Assert.False(ImageValidator.Check(new byte[ImageValidator.MaxBytes + 1]).IsValid);
@@ -136,8 +136,8 @@ public class BrandingTests
             File.WriteAllBytes(good, Png(64, 64));
             var p = PolicySettings.Default with
             {
-                LogoPath = OperatingSystem.IsWindows() ? good : "",
-                BannerPath = OperatingSystem.IsWindows() ? bad : "",
+                LogoPath = good,
+                BannerPath = bad,
                 NotificationIconPath = "https://cdn.contoso.com/icon.png",
                 AllowRemoteBranding = true,
                 AllowedBrandingHosts = "cdn.contoso.com",
@@ -146,11 +146,8 @@ public class BrandingTests
             var r = await resolver.ResolveAsync(p, CancellationToken.None);
             Assert.Null(r.Single(a => a.Asset == BrandingAsset.Icon).CachePath);
             Assert.Contains("offline", r.Single(a => a.Asset == BrandingAsset.Icon).Error);
-            if (OperatingSystem.IsWindows())
-            {
-                Assert.NotNull(r.Single(a => a.Asset == BrandingAsset.Logo).CachePath);
-                Assert.Null(r.Single(a => a.Asset == BrandingAsset.Banner).CachePath);
-            }
+            Assert.NotNull(r.Single(a => a.Asset == BrandingAsset.Logo).CachePath);
+            Assert.Null(r.Single(a => a.Asset == BrandingAsset.Banner).CachePath);
 
             var disabled = await new BrandingResolver(Path.Combine(dir, "cache"), new FailingFetcher()).ResolveAsync(p with { AllowRemoteBranding = false }, CancellationToken.None);
             Assert.Contains("disabled", disabled.Single(a => a.Asset == BrandingAsset.Icon).Error);
@@ -224,12 +221,12 @@ public class IpcTests
         Assert.True(new ClientIdentity(1, 2, "S-1-5-21-1", "ana", false, false, true).CanAct);
         Assert.False(new ClientIdentity(1, 2, "S-1-5-21-1", "ana", false, false, true).CanAdminister);
         Assert.False(new ClientIdentity(1, 2, "S-1-5-21-1", "svc", false, false, false).CanAct);
-        var now = DateTime.UtcNow;
+        var now = TimeSpan.FromHours(5);
         var rl = new RateLimiter(() => 3, () => now);
         Assert.True(rl.Allow(10) && rl.Allow(10) && rl.Allow(10));
         Assert.False(rl.Allow(10));
         Assert.True(rl.Allow(11));
-        now = now.AddMinutes(2);
+        now += TimeSpan.FromMinutes(2);
         Assert.True(rl.Allow(10));
     }
 }

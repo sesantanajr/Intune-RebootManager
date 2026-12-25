@@ -10,28 +10,28 @@ Com o Fast Startup, "Desligar" não encerra a sessão de kernel: o Windows grava
 
 ## Como o serviço reconhece um novo boot
 
-O serviço guarda no estado do ciclo o último contador de tempo e o horário em que viu o dispositivo. Uma nova sessão de kernel é detectada quando:
+O serviço dá uma identidade a cada sessão de kernel e a guarda em uma chave do registro que desaparece com o kernel (`KernelSession`, uma chave volátil). Se a chave sumiu, há um kernel novo; correções de relógio não confundem essa verificação. Só quando ainda não há identidade guardada, por exemplo depois de atualizar da versão 1.0, o contador monotônico e o relógio decidem.
 
-* o contador monotônico retrocede (ele recomeça do zero a cada boot de kernel), ou
-* o dispositivo foi visto pela última vez **antes** do início do kernel atual.
-
-A tolerância entre dois horários de boot que ainda contam como o mesmo boot é `BootTimeToleranceSeconds` (padrão 120, faixa 30 a 900). Ela absorve ajustes de sincronização de relógio. Uma mudança de relógio maior que a tolerância registra o evento 1012, mas não move prazos.
+`BootTimeToleranceSeconds` (padrão 120, faixa 30 a 900) absorve pequenas correções de relógio na comparação de horários de boot. Uma mudança maior que a tolerância registra o evento 1012, mas não move prazos.
 
 ## Classificação do desligamento anterior
 
-O serviço consulta o Log do Sistema para classificar o que antecedeu o boot atual:
+O serviço lê o Log do Sistema do registro mais novo para trás, até o início do kernel anterior ao atual:
 
-| Evidência | Classificação | Conta como novo ciclo? |
+| Evidência, nesta ordem | Classificação | Conta como novo ciclo? |
 |---|---|---|
-| Evento 6008 do provedor `EventLog` perto do início do kernel | Desligamento inesperado (`ColdBootUnexpected`) | Sim |
-| Evento 1074 do `User32` com palavra de reinicialização no tipo | Reinicialização (`ColdBootAfterRestart`) | Sim |
-| Evento 1074 do `User32` com palavra de desligamento no tipo | Desligamento completo (`ColdBootAfterShutdown`) | Sim, se `AcceptFullShutdown = 1` (padrão) |
-| Nenhuma evidência | Causa desconhecida (`ColdBootUnknownCause`) | Sim |
-| Evento 27 do `Microsoft-Windows-Kernel-Boot`, tipo de boot `0x1`, na sessão de kernel atual | Boot híbrido do Fast Startup (`HybridBoot`) | Sim, se `AcceptHybridShutdown = 1` **ou** `BootValidationMode = RestartOrShutdown` |
+| `Kernel-Power` 41 ou `EventLog` 6008, gravados pelo kernel atual | Desligamento inesperado: queda de energia ou falha (`ColdBootUnexpected`) | Sim |
+| `Kernel-Power` 109 do kernel anterior, ação de energia 5 | Reinicialização (`ColdBootAfterRestart`) | Sim |
+| `Kernel-Power` 109 do kernel anterior, ação de energia 4 ou 6 | Desligamento completo (`ColdBootAfterShutdown`) | Sim, se `AcceptFullShutdown = 1` (padrão) |
+| `User32` 1074 do kernel anterior, só quando falta o evento 109 | Reinicialização ou desligamento completo, pelo texto localizado | Como acima |
+| Nenhuma dessas | Causa desconhecida (`ColdBootUnknownCause`) | Sim |
+| `Kernel-Boot` 27 do kernel atual, tipo de boot `0x1` | Boot híbrido do Fast Startup (`HybridBoot`) | Sim, se `AcceptHybridShutdown = 1` **ou** `BootValidationMode = RestartOrShutdown` |
 
 Observações:
 
-* O tipo do evento 1074 é um texto localizado. O serviço procura palavras em inglês, português, espanhol, alemão, francês, italiano e holandês. Uma causa que não pode ser determinada é **aceita** como boot completo, porque uma nova sessão de kernel realmente iniciou e recusá-la puniria o usuário por eventos ausentes.
+* O `Kernel-General` 12 marca onde um kernel termina e o próximo começa. O que decide é a posição dos registros, não a hora, porque o relógio pode ter sido corrigido entre um e outro.
+* Sempre que o Windows grava números, são eles que contam; por isso o idioma do Windows não importa. O texto do evento 1074 é localizado e só é usado quando falta o `Kernel-Power` 109, com palavras em inglês, português, espanhol, alemão, francês, italiano e holandês.
+* Uma causa que não pode ser determinada é **aceita** como boot completo, porque uma nova sessão de kernel realmente iniciou e recusá-la puniria o usuário por eventos ausentes.
 * O evento 27 do Kernel-Boot **não é documentado oficialmente** pela Microsoft. Os significados `0x1` (Fast Startup) e `0x2` (retomada de hibernação) vêm de fontes da comunidade. Quando o evento está ausente ou ilegível, um boot com Fast Startup não é reconhecido como reinicialização, que é o resultado conservador: o ciclo continua.
 * Suspensão, retomada de hibernação, logoff, bloqueio e troca de usuário nunca zeram o ciclo. O serviço registra a retomada (evento 1013) quando o dispositivo ficou suspenso, hibernado ou em Fast Startup por mais de 60 segundos.
 
@@ -57,6 +57,16 @@ Os [Perfis de referência](Perfis-de-Referencia) não alteram nenhum desses valo
 
 Se o serviço não consegue ler as informações de boot (`BootInconclusive`, evento 1900), **nenhuma reinicialização automática** é solicitada até que a leitura volte a funcionar. Notificações continuam.
 
+## Conferindo as evidências
+
+```powershell
+# Os registros que o serviço usa, do mais novo para o mais antigo (somente leitura)
+Get-WinEvent -LogName System -MaxEvents 30 -FilterXPath "*[System[(EventID=12 or EventID=27 or EventID=41 or EventID=109 or EventID=1074 or EventID=6008)]]" |
+    Select-Object TimeCreated, Id, ProviderName, Message
+```
+
+O `Export-Diagnostics.ps1` reúne os eventos de boot dos últimos 30 dias em `events-boot.txt`. O tipo do último boot válido é publicado em `LastValidBootKind` ([Status e relatórios](Status-e-Relatorios)).
+
 ## O que o Reboot Manager nunca faz
 
 * Nunca desativa o Fast Startup nem altera a hibernação.
@@ -67,5 +77,5 @@ Se o serviço não consegue ler as informações de boot (`BootInconclusive`, ev
 
 * [Como funciona o ciclo](Como-Funciona-o-Ciclo)
 * [IDs de evento](IDs-de-Evento) (1010 a 1014 e 1900)
-* [Limitações conhecidas](Limitacoes-Conhecidas) (itens 4 e 5)
+* [Limitações conhecidas](Limitacoes-Conhecidas)
 * [Solução de problemas](Solucao-de-Problemas)

@@ -1,4 +1,6 @@
-* text=auto
+# LF everywhere, on every machine: tools/generate.py compares files byte by byte, so a CRLF checkout must not be possible.
+* text=auto eol=lf
+# Windows PowerShell 5.1 and signing tools expect CRLF.
 *.ps1 text eol=crlf
 *.psd1 text eol=crlf
 *.psm1 text eol=crlf

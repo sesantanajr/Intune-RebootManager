@@ -1,24 +1,20 @@
 <#
 .SYNOPSIS
-    Intune Remediations remediation for overdue devices: asks Reboot Manager to evaluate and remind the user now.
+    Intune Remediations, remediation for overdue devices: asks Reboot Manager to evaluate, and so remind the user, now.
 .DESCRIPTION
-    Intune Remediations must not restart devices. This script never restarts: it only asks the service to re-read the policy and
-    evaluate immediately (RebootManager.Diagnostics.exe reevaluate), so the user receives the current reminder. The restart itself
-    is decided by the service according to the assigned policy (deadline, snoozes, countdown).
+    Intune Remediations must not restart devices, and this script does not. The service reads the policy again and evaluates the device
+    immediately, so the user gets the current reminder. Whether and when the computer restarts stays with the policy.
 .NOTES
-    Windows PowerShell 5.1, SYSTEM, 64-bit. Standalone file. Exit codes: 0 request sent, 1 not possible.
+    Windows PowerShell 5.1, SYSTEM. Works in 32-bit and 64-bit PowerShell. Standalone file. Exit codes: 0 requested, 1 not possible.
 #>
 $ErrorActionPreference = 'Stop'
 try {
-    $programFiles = $env:ProgramW6432
-    if ([string]::IsNullOrEmpty($programFiles)) { $programFiles = $env:ProgramFiles }
-    $exe = Join-Path $programFiles 'Jornada365\RebootManager\RebootManager.Diagnostics.exe'
-    if (-not (Test-Path -LiteralPath $exe)) { Write-Output 'Reboot Manager is not installed: deploy the Win32 app to manage restarts.'; exit 1 }
-    $svc = Get-Service -Name 'J365RebootManager' -ErrorAction SilentlyContinue
-    if ($null -eq $svc -or $svc.Status -ne 'Running') { Write-Output 'Reboot Manager service is not running: see the health remediation.'; exit 1 }
-    $out = (& $exe reevaluate 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) { Write-Output ('Re-evaluation not accepted: {0}' -f $out); exit 1 }
-    Write-Output 'Re-evaluation requested; the user is reminded according to the policy. No restart was performed by this script.'
+    $tool = Join-Path $env:ProgramW6432 'Jornada365\RebootManager\RebootManager.Diagnostics.exe'
+    if (-not (Test-Path -LiteralPath $tool)) { Write-Output 'Reboot Manager is not installed: deploy the Win32 app.'; exit 1 }
+    $ErrorActionPreference = 'Continue' # what a program writes to its error output is not an error of this script
+    $answer = (& $tool reevaluate) -join ' '
+    if ($LASTEXITCODE -ne 0) { Write-Output ('The service did not accept the request ({0}): see the health remediation.' -f $answer); exit 1 }
+    Write-Output 'Evaluation requested. The user is reminded as the policy says; this script does not restart the computer.'
     exit 0
 }
 catch {

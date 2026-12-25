@@ -15,9 +15,9 @@ The message and title policies accept variables written as `{Name}`. The agent r
 | `{UptimeDays}` | Whole days since the last valid boot (truncated total) |
 | `{UptimeHours}` | Total hours since the last valid boot, truncated |
 | `{UptimeMinutes}` | Total minutes since the last valid boot, truncated |
-| `{LastBootDate}` | Date of the last valid boot, localized |
-| `{Deadline}` | Restart deadline, localized date and time; "No automatic restart" when none applies |
-| `{RemainingTime}` | Time until the deadline; empty when there is no deadline |
+| `{LastBootDate}` | Date and time of the last valid boot, localized |
+| `{Deadline}` | The deadline, localized date and time. It is always there, also in notification-only mode, in which nothing restarts by itself |
+| `{RemainingTime}` | Time until the deadline |
 | `{RemainingSnoozes}` | Postponements left; "No limit" when unlimited |
 | `{NextSnooze}` | Duration of the next snooze; empty when no snooze is available |
 | `{Countdown}` | Final countdown remaining, as `m:ss` under 10 minutes; empty when no countdown is running |
@@ -38,15 +38,15 @@ The values are rendered in the language of the interface (`Language` policy: Aut
 
 | Policy (registry value) | Where it appears | Default (en-US) |
 |---|---|---|
-| `NotificationTitle` | Toast title | Stage title (see below) |
-| `WindowTitle` | Window title | Stage title |
+| `NotificationTitle` | Title of the toast and headline of the window, in every stage | Title of the stage (see below) |
+| `WindowTitle` | Title bar of the window and taskbar | `ApplicationDisplayName` |
 | `InitialMessage` | Message in the Normal stage | See below |
 | `WarningMessage` | Message in the Warning stage | See below |
 | `CriticalMessage` | Message in the Critical stage | See below |
 | `FinalCountdownMessage` | Message in the final countdown | See below |
 | `FooterMessage` | Footer of the window | None |
 | `RestartNowButtonText` | Restart button | Restart now |
-| `SnoozeButtonText` | Postpone button | Remind me later |
+| `SnoozeButtonText` | Postpone button | Postpone {duration}, for example "Postpone 4 hours" |
 | `ScheduleButtonText` | Schedule button | Schedule |
 | `SupportButtonText` | Support button | Get help |
 
@@ -56,7 +56,7 @@ The stage decides which message is used: Normal uses `InitialMessage`, Warning u
 
 | Stage | Title | Message |
 |---|---|---|
-| Normal | Restart recommended | Your computer has been running for {UptimeDays} days without a restart. Restart when convenient to finish updates and keep it running well. |
+| Normal | Restart recommended | Your computer has been running for {UptimeDays} days without a restart. Restart when convenient to finish updates and keep it running well. (In the first two days: "for {UptimeHours} hours".) |
 | Warning | Please restart your computer | Your computer needs a restart. Save your work and restart before {Deadline}. |
 | Critical (automatic restart) | Restart required | Your computer will restart automatically at {Deadline}. Save your work and restart now to choose the moment yourself. |
 | Critical (notification only) | Restart required | Your computer is overdue for a restart. Save your work and restart as soon as possible. |
@@ -92,7 +92,7 @@ Footer:
 ```powershell
 # Lab example: set a warning message through the policy key
 $key = 'HKLM:\SOFTWARE\Policies\Jornada365\RebootManager'
-New-Item -Path $key -Force | Out-Null
+if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
 Set-ItemProperty -Path $key -Name 'WarningMessage' -Value 'Please restart before {Deadline}.\nThank you, {CompanyName} IT.'
 ```
 

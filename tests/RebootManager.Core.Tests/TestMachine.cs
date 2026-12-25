@@ -19,7 +19,12 @@ internal sealed class TestMachine
     public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
     public DateTime? LastLogon { get; set; }
     public bool PolicyValid { get; set; } = true;
+    public bool PolicySettled { get; set; } = true;
+    public bool SessionsKnown { get; set; } = true;
     public bool ShuttingDown { get; set; }
+
+    /// <summary>Null plays a device whose state comes from version 1.0 or whose registry key is not available.</summary>
+    public string? Kernel { get; set; }
 
     public DeviceState State { get; set; } = new();
     public RebootEngine Engine { get; set; }
@@ -45,6 +50,7 @@ internal sealed class TestMachine
     {
         UtcNow = Now,
         BiasedMs = Biased,
+        KernelSessionId = Kernel,
         UnbiasedMs = Unbiased,
         TimeZone = Zone,
         Sessions = Sessions.ToList(),
@@ -53,6 +59,8 @@ internal sealed class TestMachine
         Boot = Boot,
         LastLogonUtc = LastLogon,
         PolicyValid = PolicyValid,
+        PolicySettled = PolicySettled,
+        SessionsKnown = SessionsKnown,
         SystemShuttingDown = ShuttingDown,
     };
 
@@ -78,7 +86,7 @@ internal sealed class TestMachine
     }
 
     public static IReadOnlyDictionary<string, object> Raw(PolicySettings p) =>
-        p.ToValues().Where(kv => kv.Key is not ("ActiveHoursStart" or "ActiveHoursEnd")).ToDictionary();
+        p.ToValues().Where(kv => kv.Key is not ("ActiveHoursStart" or "ActiveHoursEnd")).ToDictionary(kv => kv.Key, kv => kv.Value);
 
     public double UptimeHours => Biased / 3_600_000.0;
 
@@ -119,6 +127,7 @@ internal sealed class TestMachine
         Now += offline;
         Biased = Unbiased = 30_000;
         Boot = new BootObservation { PreviousShutdown = kind };
+        Kernel = Kernel is null ? null : Guid.NewGuid().ToString();
     }
 
     public void HybridBoot(TimeSpan offline)

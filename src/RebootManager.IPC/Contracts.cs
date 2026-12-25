@@ -11,6 +11,7 @@ public enum IpcCommand
     Snooze,
     RestartNow,
     ScheduleRestart,
+    CancelSchedule,
     ReportNotification,
     ReportSignals,
     Log,
@@ -41,6 +42,9 @@ public sealed record IpcRequest
 
 public sealed record IpcResponse
 {
+    /// <summary>Code of an authorized restart that Windows did not accept; the message holds the reason given by Windows.</summary>
+    public const string RestartRefused = "RestartRefused";
+
     public int Version { get; init; } = IpcProtocol.Version;
     public Guid RequestId { get; init; }
     public bool Ok { get; init; }
@@ -54,9 +58,20 @@ public sealed record IpcResponse
 /// <summary>Everything a user agent needs to render notifications. Texts are raw policy texts; the agent renders variables as plain text.</summary>
 public sealed record StatusDto
 {
+    /// <summary>Version of the running service. Empty when a service of version 1.0 answers.</summary>
+    public string ServiceVersion { get; init; } = "";
+
+    /// <summary>When the service evaluated the device for the last time. Missing until the first evaluation, and from version 1.0.</summary>
+    public DateTime? LastEvaluationUtc { get; init; }
+
     public string State { get; init; } = "";
     public string Mode { get; init; } = "";
     public string Stage { get; init; } = "";
+
+    /// <summary>Compliant, WarningPeriod or Overdue: the uptime against the warning threshold and the maximum of the policy.</summary>
+    public string Compliance { get; init; } = "";
+
+    public bool PolicyValid { get; init; }
     public Guid CycleId { get; init; }
     public long NotificationSeq { get; init; }
 
@@ -78,7 +93,12 @@ public sealed record StatusDto
     public IReadOnlyList<int> SnoozeOptionsMinutes { get; init; } = [];
     public bool CanSnooze { get; init; }
     public bool CanSchedule { get; init; }
+    public bool CanCancelSchedule { get; init; }
     public bool CanRestartNow { get; init; }
+
+    /// <summary>Somebody else is signed in to this computer too: a restart ends their session as well.</summary>
+    public bool OtherUsersSignedIn { get; init; }
+
     public bool PendingUpdateRestart { get; init; }
     public string? DeferralReason { get; init; }
     public double ProgressPercent { get; init; }

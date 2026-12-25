@@ -2,85 +2,87 @@
 
 Português (Brasil): [Modelo de segurança](Modelo-de-Seguranca)
 
-Intune Reboot Manager runs a LocalSystem service that can restart the computer. The design goal is that nobody except the policy owner (an Intune or Group Policy administrator) can make it restart a device on a schedule, and that no user can use it to run code or read data they could not read before. This page summarizes the assets, trust boundaries, mitigations and limits. The authoritative document is [SECURITY.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/SECURITY.md).
+The product contains a service that runs as LocalSystem and can restart the computer. Two rules follow from that:
 
-## Assets
+* **Only the owner of the policy decides about automatic restarts**: the administrator of Intune or of Group Policy.
+* **Nobody gets more rights through the service**: it cannot be used to run a program, to read a file or to change a setting.
 
-* The ability to restart the device (availability, possible data loss of unsaved work).
-* The cycle state and the logs (integrity of compliance reporting).
-* The service's LocalSystem privileges.
+To report a vulnerability, use the [private form](https://github.com/sesantanajr/Intune-RebootManager/blob/main/SECURITY.md#reporting-a-vulnerability).
 
-## Trust boundaries
+## Who can do what
 
-| Boundary | Control |
-|---|---|
-| Policy source `HKLM\SOFTWARE\Policies` | Writable only by administrators and SYSTEM. Values are typed, range-checked and validated. An invalid policy never restarts the device. |
-| Named pipe (user session to service) | Described below. |
-| Service to user session | The agent is started with the user's own token (`WTSQueryUserToken` and `CreateProcessAsUser`), never elevated. The service never shows UI. |
-| Branding files | Local, UNC or https only; allow-listed hosts; no credentials in URLs; no redirects off the allow-list; 2 MB and 4096 px limits; header validation; optional SHA-256 pinning; copied into a protected cache. Remote download is off by default ([Branding](Branding)). |
-| Data folder `C:\ProgramData\Jornada365\RebootManager` | Inheritance removed; SYSTEM and Administrators full control; Users read on `Assets` and `Cache` only. State, logs and diagnostics are not readable by standard users. |
-| Binaries `C:\Program Files\Jornada365\RebootManager` | Administrator-only write. The installer verifies the SHA-256 of every package file against `manifest.json`. |
-
-## The named pipe
-
-* Name `\\.\pipe\Jornada365.RebootManager.v1`, created with `FirstPipeInstance`; clients refuse a server that is not in session 0.
-* ACL: SYSTEM full control; Administrators and Authenticated Users read and write without `CreateNewInstance`; NETWORK denied.
-* Messages: a 4-byte little-endian length followed by UTF-8 JSON, at most 64 KB, with 10 second timeouts.
-* A closed set of commands: `GetStatus`, `WaitForUpdate`, `Snooze`, `RestartNow`, `ScheduleRestart`, `ReportNotification`, `ReportSignals`, `Log`, `Reevaluate`. No command accepts a path, a command line or a script.
-* The caller's identity comes from the pipe handle, never from the message. Actions need an interactive user in a non-zero session; `Reevaluate` needs an administrator or SYSTEM.
-* Limits: a rate limit per process (`IpcMaxRequestsPerMinute`, default 60, range 10-600) and at most 64 concurrent connections.
-
-An interactive user can ask for a restart of their own device with Restart now, and can snooze or schedule within the policy. They cannot change policy, the deadline, the snooze limits or the mode.
-
-## Threats and mitigations
-
-| Threat | Example | Mitigation |
+| Who | Can | Cannot |
 |---|---|---|
-| Spoofing | A process impersonates the service pipe | `FirstPipeInstance`; clients refuse a server outside session 0 |
-| Spoofing | A user claims another identity in a message | Identity comes only from the pipe handle |
-| Tampering | A user edits the state to reset the cycle | State folder not writable by users; checksum; a corrupt state starts a new cycle with the grace period and never shortens it |
-| Tampering | A user replaces a branding image with a malicious file | Images are copied by the service after validation and only the validated copy is used; users cannot write the cache |
-| Tampering | Path traversal or reparse points | Paths are validated (no `..`, alternate data streams or device paths); reparse points are refused for state and cache |
-| Repudiation | "I never got a warning" | Every notification shown, failed, closed or ignored is logged with user and channel ([Event IDs](Event-IDs)) |
-| Information disclosure | Logs or diagnostics leak personal data | Logs avoid content; the diagnostics ZIP is anonymized by default; no meeting content, window titles, audio or video is read; no telemetry ([Privacy](Privacy)) |
-| Denial of service | Flooding the pipe | Rate limit, 64 concurrent connections, size and time limits |
-| Denial of service | Reboot loop | Six automatic restarts in 24 hours, or two early restarts in a row, block automatic restarts for 24 hours; retry limit and cooldown ([Deadlines and final countdown](Deadlines-and-Final-Countdown)) |
-| Denial of service | Unexpected restart after a bad policy | An invalid policy keeps the last-known-good and disables automatic restart; three-key interlock; the policy is re-read right before restarting ([Restart modes](Restart-Modes)) |
-| Elevation of privilege | Using the service to run code | No command accepts a path, command line or script; the service never downloads or executes code |
-| Elevation of privilege | DLL planting in the install folder | The folder is under Program Files (administrator-only write); the publish is self-contained |
+| Owner of the policy | Decide about reminders, deadlines and automatic restarts | – |
+| Signed-in person | See reminders, restart the computer now, postpone and schedule as far as the policy allows | Change the policy, the deadline or the number of postponements; write to the folders of the product; read its cycle, logs and exports |
+| Somebody in the network | Nothing. The product opens no port, and its pipe refuses callers from the network | – |
+| Local administrator | Everything on this computer, also stop or remove the product | See [limits](#limits) |
+
+## Safe by default
+
+* Without a policy the product only observes.
+* Automatic restarts need three settings at the same time: `ManagementMode = 2`, `MandatoryRestart = 1`, `AuditMode = 0`.
+* An invalid policy never restarts a computer. The reminders go on with the last valid one until it is corrected.
+* The service reads the policy before every decision. An automatic restart that the policy no longer allows does not happen, not even
+  in the last second of the countdown.
+* After six automatic restarts within 24 hours, or two in a row right after a start of Windows when the next would come as early, the
+  product waits for 24 hours.
+
+## Boundaries
+
+| Boundary | Protection |
+|---|---|
+| Policy, `HKLM\SOFTWARE\Policies` | Only administrators and SYSTEM can write there. Each value is checked for type and range |
+| Pipe between service and reminders | Local callers only. The identity comes from Windows, not from the message. A fixed list of commands without paths, command lines or scripts. 64 KB for each message, 10 seconds, 16 connections for each session, a limit of requests for each program. A second program cannot take the name of the pipe, and the clients refuse a server that is not a service |
+| Reminder program | Started by the service with the rights of the signed-in person, never elevated. The service itself shows nothing on the screen |
+| Data, `C:\ProgramData\Jornada365\RebootManager` | SYSTEM and administrators only; users read `Assets` and `Cache`. The folder, and the folder `Jornada365` above it, are used only if SYSTEM or the administrators own them and they are not links, so nobody can prepare them before the installation. The setup removes links and permissions of others inside |
+| Programs, `C:\Program Files\Jornada365\RebootManager` | Only administrators can write there. The installer compares each file with the SHA-256 in `manifest.json`, refuses unknown files and registers the path of the service in quotation marks |
+| Your pictures | Copied by the service after a check: PNG, JPEG or ICO, 2 MB, 4096 pixels, no links. Pictures from the web are off by default; with them, `https` only, only hosts of your list, also after a redirect, and a SHA-256 if you want |
+
+## Threats
+
+| Threat | Answer |
+|---|---|
+| A program pretends to be the service, or a person pretends to be somebody else | See the pipe above |
+| A person changes the cycle to escape the restart | They cannot write there. The file has a checksum and a copy; if both are damaged, a new cycle begins with a grace period, never with an immediate restart |
+| "I never got a warning" | Each reminder that was shown, failed, closed or ignored is recorded, with the name of the person and the channel, as well as each scheduled and cancelled restart |
+| Logs or exports reveal personal data | No contents are recorded. An export replaces names and addresses ([Privacy](Privacy)) |
+| A program floods the pipe | The limits above. The deadline and the restart do not depend on the pipe |
+| The service stops working and nobody notices | Repeated errors are events in the Application log and end the process, so that Windows starts it again. The health remediation asks the service itself |
+| A wrong library or program is loaded with the rights of the service | The folder is writable for administrators only, every library that is not part of Windows is in the package and in its list, the path is in quotation marks |
 
 ## What the product never does
 
-* No Microsoft Defender exclusions, no antivirus changes, no UAC changes, no global execution policy changes.
-* No AppLocker or WDAC bypass, no hiding, no persistence outside the documented service, folders and shortcut.
-* No download and execution of code, no stored credentials, no external telemetry.
-* It never disables Fast Startup or Windows Update, and never cancels Windows Update, Intune or Configuration Manager restarts.
+* It creates no exclusions in Microsoft Defender and changes neither UAC nor the execution policy.
+* It downloads no code, runs no code from elsewhere, stores no credentials and sends no telemetry.
+* It does not hide, and it leaves nothing outside its service, its folders, its registry keys and one shortcut.
+* It does not switch off Fast Startup or Windows Update, and it never cancels a restart of Windows Update, Intune or Configuration
+  Manager.
 
-## State integrity
+## Limits
 
-`state.json` is written atomically (temporary file with write-through, then replace, keeping a `.bak`), carries a schema version and a SHA-256 of its payload, and is read back with these rules: a newer schema is refused, a corrupt file falls back to the backup, and if both fail a new cycle starts with the first-installation grace period. A damaged state can therefore delay a restart but never cause an immediate one.
+* **Local administrators can switch it off.** They can stop or remove the service and change its values. The product does not pretend
+  to prevent this. The health remediation and custom compliance show it.
+* Whoever controls your Intune tenant or your Group Policy controls the restarts.
+* **Whoever may run a program can also keep its file open**, and then Windows lets nobody replace it. Somebody who does this on purpose
+  can delay an upgrade and, in the moment in which files are replaced, keep the product stopped until their program ends. The log names
+  the file. The next try of Intune, or the health remediation, puts everything in order.
+* Physical access and attacks on the kernel of Windows are not covered.
 
-## Out of scope
+## Files of a release
 
-* **Local administrators.** They can stop or remove the service and change policy values, files or the registry. The product is **not tamper-proof** against administrators and does not claim to be. It reports a stopped or missing service through Remediations and Custom Compliance ([Intune Remediations](Intune-Remediations), [Intune Custom Compliance](Intune-Custom-Compliance)).
-* Physical access, kernel attacks, and a compromised Intune tenant or GPO.
+* A workflow of GitHub Actions builds, tests and publishes them from a tag of this repository. Each file has an attestation that ties it to
+  the workflow and the commit: `gh attestation verify <file> --repo sesantanajr/Intune-RebootManager`.
+* `SHA256SUMS.txt` has the checksums.
+* The programs and scripts are **not code-signed**. Where a signature is required, build the package with your own certificate
+  ([how](Building-from-Source#your-signature)). With App Control or AppLocker you can also allow them by hash.
+* The repository contains no certificates, keys or tokens, and `IntuneWinAppUtil.exe` is not passed on. CI checks for forgotten files.
 
-## Supply chain and repository hygiene
+## Checklist for administrators
 
-* No certificates, private keys, tokens or secrets are stored in the repository. CI checks that no `.intunewin`, `.pfx`, `.p12`, `.key` or `.snk` file is committed.
-* `IntuneWinAppUtil.exe` is not redistributed.
-* Code signing, when used, is done by the publishing organization with its own certificate outside the repository. The released executables (`.exe`) and scripts are **not code-signed**. With WDAC or AppLocker, allow them by hash or by the install path `C:\Program Files\Jornada365\RebootManager\` (writable only by administrators), or sign them with your organization's certificate before packaging. Check downloads against `SHA256SUMS.txt`.
-* The install verifies every package file against `manifest.json`; a mismatch ends with exit code 1603 ([Intune Win32 app](Intune-Win32-App)).
-* The release workflow creates a draft with `SHA256SUMS.txt` ([Building from source](Building-from-Source)).
-
-## Reporting a vulnerability
-
-Report vulnerabilities privately through [GitHub Security Advisories](https://github.com/sesantanajr/Intune-RebootManager/security/advisories/new). Do not open public issues for security problems. Include the version, the Windows build, the steps and the impact. You will receive an acknowledgement within 7 days. Supported versions: the latest release.
-
-## Hardening checklist for administrators
-
-1. Deploy as SYSTEM with the Win32 app, never from a user-writable location.
-2. Keep `AllowRemoteBranding` off unless you need it; if on, list hosts explicitly and pin images with SHA-256.
-3. Restrict who can edit the Intune profile or GPO that carries the policy: it is the control plane.
-4. Monitor the health Remediation and the compliance report for stopped or removed services.
-5. Review [Known limitations](Known-Limitations).
+1. Install through Intune or another tool that runs as SYSTEM, never from a folder that users can write to.
+2. Limit who can edit the profile or the Group Policy object of Reboot Manager. That is where restarts are allowed.
+3. Check a policy before you assign it: `RebootManager.Diagnostics.exe validate-policy --file <file>`.
+4. Assign the health remediation ([Intune Remediations](Intune-Remediations)).
+5. Leave `AllowRemoteBranding` off. If you need it, list the hosts and pin the pictures with their SHA-256.
+6. Use the latest version. Only that one gets security fixes.

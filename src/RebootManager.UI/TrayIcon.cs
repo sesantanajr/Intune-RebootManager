@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -35,7 +36,7 @@ internal sealed class TrayIcon : IDisposable
         _open.Text = openText;
         _restart.Text = restartText;
         _restart.Visible = canRestart;
-        _icon.Text = tooltip.Length > 127 ? tooltip[..127] : tooltip;
+        _icon.Text = Tooltip(tooltip);
         if (iconFile != _iconFile)
         {
             _iconFile = iconFile;
@@ -45,9 +46,12 @@ internal sealed class TrayIcon : IDisposable
         _icon.Visible = visible;
     }
 
-    private static Icon? LoadIcon(string? file)
+    /// <summary>NotifyIcon.Text throws above 63 characters.</summary>
+    internal static string Tooltip(string text) => text.Length > 63 ? text[..62] + "…" : text;
+
+    internal static Icon? LoadIcon(string? file)
     {
-        if (string.IsNullOrEmpty(file) || !File.Exists(file) || !file.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+        if (file is null || !File.Exists(file) || !file.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -56,14 +60,14 @@ internal sealed class TrayIcon : IDisposable
         {
             return new Icon(file, SystemInformation.SmallIconSize);
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or Win32Exception)
         {
             return null;
         }
     }
 
     private static Icon DefaultIcon() =>
-        Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? Application.ExecutablePath) ?? SystemIcons.Information;
+        Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Information;
 
     public void Dispose()
     {

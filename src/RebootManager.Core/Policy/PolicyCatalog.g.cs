@@ -6,8 +6,8 @@ namespace RebootManager.Core.Policy;
 public static partial class PolicyCatalog
 {
     public const string RegistryKey = "SOFTWARE\\Policies\\Jornada365\\RebootManager";
-    public const string AdmxNamespace = "Jornada365.Policies.RebootManager";
-    public const int PolicyCount = 101;
+    public const string AdmxNamespace = "Jornada365.Policies.RebootManager.V2";
+    public const int PolicyCount = 102;
 
     public static readonly IReadOnlyList<PolicyValueDefinition> Values = new PolicyValueDefinition[]
     {
@@ -27,6 +27,7 @@ public static partial class PolicyCatalog
         new("MinimumNoticeHours", PolicyValueKind.Number, "RestartDeadline", 4, 0, 168, 0),
         new("FinalCountdownMinutes", PolicyValueKind.Number, "FinalCountdown", 15, 5, 240, 0),
         new("RestartBehavior", PolicyValueKind.Enum, "RestartBehavior", 1, 0, 2, 0),
+        new("ReopenAppsAfterRestart", PolicyValueKind.Boolean, "ReopenAppsAfterRestart", 1, 0, 1, 0),
         new("NoUserBehavior", PolicyValueKind.Enum, "NoUserLoggedOnBehavior", 0, 0, 1, 0),
         new("OverdueBehavior", PolicyValueKind.Enum, "OverdueDeviceBehavior", 0, 0, 1, 0),
         new("PostResumeGraceMinutes", PolicyValueKind.Number, "PostResumeGracePeriod", 30, 5, 1440, 0),
@@ -152,7 +153,7 @@ public enum BootValidationMode
 {
     /// <summary>Full boot only (new kernel session)</summary>
     FullBootOnly = 0,
-    /// <summary>Restart or full shutdown (same as full boot)</summary>
+    /// <summary>Restart or full shutdown (same as Full boot only)</summary>
     RestartOrFullShutdown = 1,
     /// <summary>Restart or any shutdown, including Fast Startup</summary>
     RestartOrShutdown = 2,
@@ -385,12 +386,14 @@ public sealed partial record PolicySettings
     public int FirstInstallGraceHours { get; init; } = 24;
     /// <summary>MandatoryRestart - Enable Mandatory Restart (policy EnableMandatoryRestart).</summary>
     public bool MandatoryRestart { get; init; } = false;
-    /// <summary>MinimumNoticeHours - Configure Restart Deadline (policy RestartDeadline).</summary>
+    /// <summary>MinimumNoticeHours - Configure Minimum Notice (policy RestartDeadline).</summary>
     public int MinimumNoticeHours { get; init; } = 4;
     /// <summary>FinalCountdownMinutes - Configure Final Countdown (policy FinalCountdown).</summary>
     public int FinalCountdownMinutes { get; init; } = 15;
     /// <summary>RestartBehavior - Configure Restart Behavior (policy RestartBehavior).</summary>
     public RestartBehavior RestartBehavior { get; init; } = (RestartBehavior)1;
+    /// <summary>ReopenAppsAfterRestart - Reopen Applications After Restart (policy ReopenAppsAfterRestart).</summary>
+    public bool ReopenAppsAfterRestart { get; init; } = true;
     /// <summary>NoUserBehavior - Configure Behavior When No User Is Logged On (policy NoUserLoggedOnBehavior).</summary>
     public NoUserBehavior NoUserBehavior { get; init; } = (NoUserBehavior)0;
     /// <summary>OverdueBehavior - Configure Overdue Device Behavior (policy OverdueDeviceBehavior).</summary>
@@ -610,6 +613,7 @@ public sealed partial record PolicySettings
             MinimumNoticeHours = raw.TryGetValue("MinimumNoticeHours", out var v_MinimumNoticeHours) ? (int)v_MinimumNoticeHours : s.MinimumNoticeHours,
             FinalCountdownMinutes = raw.TryGetValue("FinalCountdownMinutes", out var v_FinalCountdownMinutes) ? (int)v_FinalCountdownMinutes : s.FinalCountdownMinutes,
             RestartBehavior = raw.TryGetValue("RestartBehavior", out var v_RestartBehavior) ? (RestartBehavior)(int)v_RestartBehavior : s.RestartBehavior,
+            ReopenAppsAfterRestart = raw.TryGetValue("ReopenAppsAfterRestart", out var v_ReopenAppsAfterRestart) ? (int)v_ReopenAppsAfterRestart != 0 : s.ReopenAppsAfterRestart,
             NoUserBehavior = raw.TryGetValue("NoUserBehavior", out var v_NoUserBehavior) ? (NoUserBehavior)(int)v_NoUserBehavior : s.NoUserBehavior,
             OverdueBehavior = raw.TryGetValue("OverdueBehavior", out var v_OverdueBehavior) ? (OverdueBehavior)(int)v_OverdueBehavior : s.OverdueBehavior,
             PostResumeGraceMinutes = raw.TryGetValue("PostResumeGraceMinutes", out var v_PostResumeGraceMinutes) ? (int)v_PostResumeGraceMinutes : s.PostResumeGraceMinutes,
@@ -730,6 +734,7 @@ public sealed partial record PolicySettings
         ["MinimumNoticeHours"] = MinimumNoticeHours,
         ["FinalCountdownMinutes"] = FinalCountdownMinutes,
         ["RestartBehavior"] = (int)RestartBehavior,
+        ["ReopenAppsAfterRestart"] = ReopenAppsAfterRestart ? 1 : 0,
         ["NoUserBehavior"] = (int)NoUserBehavior,
         ["OverdueBehavior"] = (int)OverdueBehavior,
         ["PostResumeGraceMinutes"] = PostResumeGraceMinutes,

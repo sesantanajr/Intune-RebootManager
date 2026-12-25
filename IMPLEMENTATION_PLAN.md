@@ -1,29 +1,28 @@
 # Implementation plan
 
-Version 1.0.0. Status of each phase is tracked in [TASKS.md](TASKS.md); evidence is in [VALIDATION.md](VALIDATION.md).
+What the solution is made of and where each part lives. Open work is in [TASKS.md](TASKS.md), evidence in [VALIDATION.md](VALIDATION.md).
 
-| Phase | Scope | Main deliverables |
+| Part | Scope | Main deliverables |
 |---|---|---|
-| 1. Research | Windows APIs, Intune limits, Fast Startup, toast registration | [docs/REFERENCES.md](docs/REFERENCES.md) |
-| 2. Architecture | Service + per-session agent, IPC, state, boot validation, effective mode | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| 3. Policy catalog | 101 policies, one source of truth, generator | `tools/policy_catalog.py`, `tools/generate.py`, `policies/` |
-| 4. Core engine | State machine, calculators, boot tracker, state store, validation, simulator | `src/RebootManager.Core` |
-| 5. IPC | Contracts, framing, ACL, identity, rate limit | `src/RebootManager.IPC` |
-| 6. Service | Windows service, Windows platform adapters, restart executor, status | `src/RebootManager.Service` |
-| 7. User interface | WPF agent, toasts, accessibility, branding, localization, preview mode | `src/RebootManager.UI` |
-| 8. Diagnostics | CLI: status, validate, simulate, preview, profiles | `src/RebootManager.Diagnostics` |
-| 9. Scripts | Install, uninstall, detect, repair, tools, Remediations, Custom Compliance | `scripts/` |
-| 10. Build and package | Self-contained publish, Intune package folder, manifest with SHA-256 | `build/` |
-| 11. Tests | xUnit, Pester (static and functional), ADMX validation, E2E on CI runner | `tests/` |
-| 12. CI/CD | Least-privilege workflows, manual draft release | `.github/` |
-| 13. Visual identity | Icon, banner, social preview, real UI previews | `assets/branding`, `docs/images/ui` |
-| 14. Documentation | README (EN, pt-BR), security, limitations, wiki (41 + 41 pages, including the Intune step-by-step guide) | root docs, `docs/`, `wiki/` |
-| 15. Final audit | Consistency, honesty of claims, validation statuses | [VALIDATION.md](VALIDATION.md) |
+| Research | Windows APIs, Intune limits, Fast Startup, notifications, runtime | [docs/REFERENCES.md](docs/REFERENCES.md), [docs/adr](docs/adr) |
+| Architecture | Service + agent per session, IPC, state, boot validation, effective mode, restart plan | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Policy catalog | 102 policies, one source of truth, generator | `tools/policy_catalog.py`, `tools/generate.py`, `policies/` |
+| Core engine | State machine, calculators, boot evidence, state store, validation, simulator | `src/RebootManager.Core` |
+| IPC | Contracts, framing, ACL, identity, rate limit | `src/RebootManager.IPC` |
+| Service | Windows service, Windows adapters, restart executor, status | `src/RebootManager.Service` |
+| User interface | WPF agent, notifications, accessibility, branding, localization, preview | `src/RebootManager.UI` |
+| Diagnostics | Command line: status, validate, simulate, preview, profiles | `src/RebootManager.Diagnostics` |
+| Scripts | Install, uninstall, repair, detect, support tools, remediations, custom compliance | `scripts/` |
+| Build and package | Programs, Intune package, manifest with SHA-256, `.intunewin`, checksums, optional signing | `build/` |
+| Tests | xUnit, Pester, PSScriptAnalyzer, ADMX contract, end-to-end on three versions of Windows | `tests/` |
+| Automation | Tests for every push, release with attestation from a tag | `.github/` |
+| Documentation | README, guides and wiki in English and Portuguese (Brazil) | root documents, `docs/`, `wiki/` |
 
 ## Principles
 
-* Safe defaults: a fresh install only audits; automatic restart needs three explicit settings.
-* All decisions in the service; the user agent only displays and forwards choices.
-* One policy catalog drives ADMX, ADML, code, docs and traceability.
-* No real restart during development or tests; simulator and virtual clock instead.
-* Claims in documents match evidence: static checks are never reported as functional Windows tests.
+* Safe defaults: a new installation only observes; an automatic restart needs three explicit settings.
+* All decisions in the service; the agent only displays and forwards choices.
+* One policy catalog drives ADMX, ADML, code, documents and traceability. Existing policy values never change their meaning.
+* A failed update leaves the device as it was.
+* No real restart on a computer that somebody uses: simulator, virtual clock and disposable machines instead.
+* Documents say what was tested, where, and what was not.

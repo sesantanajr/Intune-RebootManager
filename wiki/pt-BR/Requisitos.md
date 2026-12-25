@@ -2,53 +2,47 @@
 
 English: [Requirements](Requirements)
 
-Esta página lista o que o dispositivo, o ambiente de gerenciamento e a estação de build precisam ter para usar o Reboot Manager.
+O que os computadores precisam ter, o que o Intune ou a Política de Grupo precisa e o que você precisa se gerar o pacote por conta própria. O instalador confere os requisitos do computador e diz o que falta.
 
-## Dispositivos
+## Computadores
 
-| Item | Requisito |
+| Requisito | Detalhe |
 |---|---|
-| Sistema operacional | Windows 10 22H2 ou Windows 11, x64. |
-| ARM64 | O workflow de release gera build ARM64, mas ela **não foi testada em hardware ARM64**. |
-| Windows Server e Windows 10 LTSC 2019 ou anterior | Não testados. O alvo suportado é Windows 10 22H2 e Windows 11. |
-| Runtime | Nada a instalar: os binários são self-contained (.NET 10 LTS). O pacote ocupa cerca de 183 MB no win-x64 (medido no pacote 1.0.0; 78 MB compactado). |
-| Privilégios de instalação | Administrador ou SYSTEM (o Intune executa o app Win32 como Sistema). |
-| PowerShell | Windows PowerShell 5.1 para os scripts. Não é necessário PowerShell 7 nem módulos externos. |
-| Sessão do usuário | O agente roda na sessão interativa de cada usuário com o token do usuário. O serviço nunca mostra interface. |
+| Windows em x64 | Windows 10 versão 1809 (compilação 17763) ou posterior, inclusive LTSC 2019 e LTSC 2021, e Windows 11 |
+| Windows em ARM64 | Windows 11. O Windows 10 em ARM não executa programas .NET Framework de 64 bits |
+| .NET Framework | 4.7.2 ou posterior. Faz parte das versões do Windows acima: 4.7.2 na versão 1809, 4.8 ou 4.8.1 nas seguintes |
+| Disco | 50 MB livres para a instalação; os programas usam 2 MB |
+| PowerShell | Windows PowerShell 5.1, parte do Windows. Sem PowerShell 7 e sem módulos |
+| Conta | O serviço roda como LocalSystem. Os lembretes rodam com os direitos do usuário conectado, nunca elevados |
+| Rede | Nenhuma. Não há telemetria; só imagens de identidade visual em um servidor precisam de acesso a ele ([Privacidade](Privacidade)) |
 
-O texto de "com suporte em" que aparece nos modelos administrativos é *Windows 10 versão 1809 ou posterior, Windows 11, Windows Server 2019 ou posterior*. Isso descreve onde a política pode ser lida, não o que foi testado: a plataforma-alvo é a da tabela acima. Os testes automatizados rodam no Windows Server 2025 do CI; um cliente Windows 10/11 com usuário conectado ainda não foi testado ([VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md)).
+Sem suporte: Windows de 32 bits e Windows 10 anterior à versão 1809. O Windows Server não é um alvo do produto. Os testes automáticos também rodam no Windows Server 2022 e 2025, mas lembretes em um servidor só fazem sentido em casos especiais ([Limitações conhecidas](Limitacoes-Conhecidas)).
 
-## Microsoft Intune
+O que foi testado em cada sistema está no [VALIDATION.md](https://github.com/sesantanajr/Intune-RebootManager/blob/main/VALIDATION.md).
 
-| Recurso | Observação |
+## Gerenciamento
+
+| Para usar | Você precisa de |
 |---|---|
-| App Win32 | Obrigatório para distribuir o produto. Veja [Intune: app Win32](Intune-App-Win32). |
-| Importação de ADMX | Em preview na Microsoft. Aceita apenas o ADML `en-US`. Veja [Intune: importação de ADMX](Intune-Importacao-ADMX). |
-| Remediations (Correções) | Opcional. Exige licença Windows Enterprise E3/E5, Education A3/A5 ou Windows VDA (requisito da Microsoft). Veja [Intune: Remediations](Intune-Correcoes). |
-| Custom Compliance | Opcional. Veja [Intune: Custom Compliance](Intune-Conformidade-Personalizada). |
-| Microsoft Win32 Content Prep Tool | Necessária para gerar o `.intunewin`. **Não** é distribuída neste repositório: baixe da Microsoft. |
+| O app Win32 | Intune, e Windows Pro, Enterprise ou Education ([Intune: app Win32](Intune-App-Win32)) |
+| As políticas no Intune | A importação de arquivos ADMX, um recurso em prévia que só aceita textos em inglês ([Intune: importação de ADMX](Intune-Importacao-ADMX)) |
+| As políticas por Política de Grupo | Active Directory, e os arquivos ADMX e ADML no Central Store ([Implantação via Política de Grupo](Implantacao-via-Group-Policy)) |
+| Correções (opcional) | Windows Enterprise E3/E5, Education A3/A5 ou Windows VDA. É um requisito da Microsoft ([Intune: Correções](Intune-Correcoes)) |
+| Conformidade personalizada (opcional) | Nada mais ([Intune: Conformidade personalizada](Intune-Conformidade-Personalizada)) |
+| Outra ferramenta de distribuição | Ela precisa executar o `Install.ps1` como SYSTEM ou administrador ([Referência dos scripts](Referencia-dos-Scripts)) |
 
-## Group Policy
+## Direitos
 
-* Active Directory com Central Store ou `PolicyDefinitions` local. Copie o ADMX e as duas pastas de ADML. O ADML `pt-BR` funciona em Group Policy; no Intune só o `en-US` é aceito. Veja [Implantação via Group Policy](Implantacao-via-Group-Policy).
-* Todas as políticas são de **computador** (`Machine`) e gravam em `HKLM\SOFTWARE\Policies\Jornada365\RebootManager`.
+* Instalar, remover, reparar, redefinir e exportar diagnósticos exigem um administrador ou SYSTEM.
+* `status`, `Get-Status.ps1`, `Get-Configuration.ps1`, `Test-Configuration.ps1`, `simulate` e `preview` funcionam para qualquer usuário.
+* `reevaluate` exige um administrador ou SYSTEM ([CLI de diagnóstico](CLI-de-Diagnostico)).
 
-## Estação de build
+## Gerar o pacote por conta própria
 
-| Item | Requisito |
-|---|---|
-| .NET SDK | Versão de `global.json`: `10.0.100` com `rollForward: latestFeature`. |
-| Python | 3.10 ou superior, só biblioteca padrão (gerador de políticas e validação estática). |
-| PowerShell | Windows PowerShell 5.1 para `build\Build.ps1` e `build\Build-IntunePackage.ps1`. |
-| Testes de scripts | Pester 5.7.1 e PSScriptAnalyzer (Windows). |
+Só é necessário para a sua própria assinatura, as suas imagens no pacote ou as suas alterações: Windows, o .NET SDK 10 e, para as políticas, Python 3.10 ou posterior ([Compilando o código](Compilando-o-Codigo)). A release está pronta para uso ([Baixar](Baixar)).
 
-Os projetos exclusivos do Windows compilam em Linux ou macOS por causa de `EnableWindowsTargeting`, mas só executam no Windows. Veja [Compilando o código](Compilando-o-Codigo).
+## Antes de implantar
 
-## Rede
-
-O produto não faz chamadas de rede por padrão e não envia telemetria. O download remoto de imagens de identidade visual (`AllowRemoteBranding`) vem **desabilitado** e, quando habilitado, só acessa os hosts listados em `AllowedBrandingHosts`. Veja [Identidade visual](Identidade-Visual) e [Privacidade](Privacidade).
-
-## Veja também
-
-* [Limitações conhecidas](Limitacoes-Conhecidas)
-* [Modelo de segurança](Modelo-de-Seguranca)
+1. Leia as [limitações conhecidas](Limitacoes-Conhecidas).
+2. Planeje as etapas: observar, lembrar, reiniciar ([Estratégia de implantação](Estrategia-de-Implantacao)).
+3. Prepare nomes, cores e imagens, se quiser os seus ([Identidade visual](Identidade-Visual)).

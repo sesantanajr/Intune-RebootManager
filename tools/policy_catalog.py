@@ -9,18 +9,22 @@ tools/generate.py reads this module and writes:
 
 Each policy writes values under HKLM\\SOFTWARE\\Policies\\Jornada365\\RebootManager.
 Every value name listed here must be read by PolicyLoader and consumed by the engine,
-service or UI: tests/ADMX/Test-PolicyConsumption.py enforces it.
+service or UI: tests/ADMX/test_policies.py enforces it. The same tests keep the values of version 1.0
+unchanged (tests/ADMX/registry-values-1.0.json), so that a deployed policy keeps its meaning.
 """
 
 REGISTRY_KEY = r"SOFTWARE\Policies\Jornada365\RebootManager"
-NAMESPACE = "Jornada365.Policies.RebootManager"
-PREFIX = "j365rm"
-REVISION = "1.0"
+REVISION = "2.0"  # major.minor of the product version (Directory.Build.props)
+MAJOR = REVISION.split(".")[0]
+# Intune refuses an ADMX whose namespace was already imported: a namespace per major version allows importing the new file
+# while the profiles of the previous one are still assigned.
+NAMESPACE = "Jornada365.Policies.RebootManager.V" + MAJOR
+PREFIX = "j365rm" + MAJOR
 
 CATEGORIES = [
     # id, parent, en, pt
     ("Cat_Jornada365", None, "Jornada 365", "Jornada 365"),
-    ("Cat_RebootManager", "Cat_Jornada365", "Intune Reboot Manager", "Intune Reboot Manager"),
+    ("Cat_RebootManager", "Cat_Jornada365", "Intune Reboot Manager " + MAJOR, "Intune Reboot Manager " + MAJOR),
     ("Cat_General", "Cat_RebootManager", "General Settings", "Configurações Gerais"),
     ("Cat_Uptime", "Cat_RebootManager", "Uptime Management", "Gerenciamento de Uptime"),
     ("Cat_Enforcement", "Cat_RebootManager", "Restart Enforcement", "Imposição de Reinicialização"),
@@ -36,24 +40,28 @@ CATEGORIES = [
     ("Cat_Advanced", "Cat_RebootManager", "Advanced Settings", "Configurações Avançadas"),
 ]
 
-SUPPORTED_EN = "Windows 10 version 1809 or later and Windows 11 (tested on Windows 10 22H2 and Windows 11; Intune-RebootManager 1.0 or later)"
-SUPPORTED_PT = "Windows 10 versão 1809 ou posterior e Windows 11 (testado no Windows 10 22H2 e no Windows 11; Intune-RebootManager 1.0 ou posterior)"
+# First product version that knows the policy -> text (en, pt).
+SUPPORTED = {
+    v: ("Windows 10 version 1809 or later and Windows 11; Intune-RebootManager %s or later" % v,
+        "Windows 10 versão 1809 ou posterior e Windows 11; Intune-RebootManager %s ou posterior" % v)
+    for v in ("1.0", "2.0")
+}
 
 POLICIES = []
 
 
-def boolean(name, cat, value, default, title, summary, enabled, disabled, impact=("", ""), deps=("", ""), consumer=""):
+def boolean(name, cat, value, default, title, summary, enabled, disabled, impact=("", ""), deps=("", ""), consumer="", since="1.0"):
     """A policy that writes REG_DWORD 1 (enabled) or 0 (disabled) to `value`."""
     POLICIES.append(dict(name=name, cat=cat, kind="bool", value=value, default=int(default), title=title,
-                         summary=summary, enabled=enabled, disabled=disabled, impact=impact, deps=deps,
-                         consumer=consumer, elements=[]))
+                         summary=summary, enabled=enabled, disabled=disabled, unset=None, impact=impact, deps=deps,
+                         consumer=consumer, since=since, elements=[]))
 
 
-def elements(name, cat, title, summary, elems, impact=("", ""), deps=("", ""), enabled=None, consumer=""):
-    """A policy whose values are written by its elements. Disabled or not configured = defaults."""
+def elements(name, cat, title, summary, elems, impact=("", ""), deps=("", ""), enabled=None, unset=None, consumer="", since="1.0"):
+    """A policy whose values are written by its elements. Disabled or not configured = defaults, or what `unset` says."""
     POLICIES.append(dict(name=name, cat=cat, kind="elements", value=None, default=None, title=title,
-                         summary=summary, enabled=enabled, disabled=None, impact=impact, deps=deps,
-                         consumer=consumer, elements=elems))
+                         summary=summary, enabled=enabled, disabled=None, unset=unset, impact=impact, deps=deps,
+                         consumer=consumer, since=since, elements=elems))
 
 
 def dec(value, default, lo, hi, label, unit=("", "")):
@@ -132,10 +140,10 @@ elements("ApplicationLanguage", "Cat_General",
 
 elements("BootValidationMode", "Cat_General",
          ("Configure Boot Validation Mode", "Configurar o Modo de Validação do Boot"),
-         ("Defines which kind of start satisfies the policy and starts a new cycle. FullBootOnly and RestartOrFullShutdown are equivalent on Windows: both require a new kernel session (restart, or shutdown with Fast Startup off followed by a cold boot). RestartOrShutdown also accepts a Fast Startup (hybrid) boot, detected through the Kernel-Boot event 27. Sleep, hibernation, logoff, lock and user switching never satisfy the policy.",
-          "Define qual tipo de inicialização satisfaz a política e inicia um novo ciclo. FullBootOnly e RestartOrFullShutdown são equivalentes no Windows: ambos exigem uma nova sessão de kernel (reinicialização, ou desligamento completo seguido de boot a frio). RestartOrShutdown também aceita o boot híbrido do Fast Startup, detectado pelo evento 27 do Kernel-Boot. Suspensão, hibernação, logoff, bloqueio e troca de usuário nunca satisfazem a política."),
+         ("Defines which kind of start satisfies the policy and starts a new cycle. FullBootOnly and RestartOrFullShutdown do the same and both exist only for compatibility: they require a new kernel session (restart, or shutdown with Fast Startup off followed by a cold boot). RestartOrShutdown also accepts a Fast Startup (hybrid) boot, detected through the Kernel-Boot event 27. Sleep, hibernation, logoff, lock and user switching never satisfy the policy.",
+          "Define qual tipo de inicialização satisfaz a política e inicia um novo ciclo. FullBootOnly e RestartOrFullShutdown fazem o mesmo e os dois existem apenas por compatibilidade: exigem uma nova sessão de kernel (reinicialização, ou desligamento completo seguido de boot a frio). RestartOrShutdown também aceita o boot híbrido do Fast Startup, detectado pelo evento 27 do Kernel-Boot. Suspensão, hibernação, logoff, bloqueio e troca de usuário nunca satisfazem a política."),
          [enum("BootValidationMode", 0, [("FullBootOnly", 0, ("Full boot only (new kernel session)", "Somente boot completo (nova sessão de kernel)")),
-                                          ("RestartOrFullShutdown", 1, ("Restart or full shutdown (same as full boot)", "Reinicialização ou desligamento completo (igual ao boot completo)")),
+                                          ("RestartOrFullShutdown", 1, ("Restart or full shutdown (same as Full boot only)", "Reinicialização ou desligamento completo (igual a Somente boot completo)")),
                                           ("RestartOrShutdown", 2, ("Restart or any shutdown, including Fast Startup", "Reinicialização ou qualquer desligamento, inclusive Fast Startup"))],
                ("Mode:", "Modo:"))],
          impact=("Accepting Fast Startup lets users satisfy the policy with Shut down, but pending updates and driver resets may not be applied.",
@@ -147,8 +155,8 @@ elements("BootValidationMode", "Cat_General",
 # ---------------------------------------------------------------- Uptime Management
 elements("MaximumUptime", "Cat_Uptime",
          ("Configure Maximum Uptime", "Configurar o Uptime Máximo"),
-         ("Absolute limit, in hours since the last valid boot. When it is reached the final countdown starts (or the device keeps being notified when automatic restart is not allowed). Snoozes never go beyond this limit; the last snooze is shortened when needed.",
-          "Limite absoluto, em horas desde o último boot válido. Ao ser atingido inicia a contagem regressiva final (ou o dispositivo continua sendo notificado quando a reinicialização automática não é permitida). Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário."),
+         ("Absolute limit, in hours since the last valid boot. The final countdown ends at this limit, so it starts earlier by the duration of Configure Final Countdown. When the user has used all snoozes, the countdown follows the last one, also before this limit. When automatic restart is not allowed, the device keeps being notified instead. Snoozes never go beyond this limit; the last snooze is shortened when needed.",
+          "Limite absoluto, em horas desde o último boot válido. A contagem regressiva final termina neste limite; portanto, começa antes dele, pelo tempo de Configurar a Contagem Regressiva Final. Quando o usuário já usou todos os adiamentos, a contagem vem depois do último, também antes deste limite. Quando a reinicialização automática não é permitida, o dispositivo continua apenas sendo notificado. Os adiamentos nunca ultrapassam este limite; o último adiamento é encurtado quando necessário."),
          [dec("MaximumUptimeHours", 168, 4, 8760, ("Maximum uptime (hours):", "Uptime máximo (horas):"))],
          impact=("168 hours = 7 days.", "168 horas = 7 dias."),
          deps=("Must be greater than Initial Warning Threshold.", "Precisa ser maior que o Limite do Aviso Inicial."),
@@ -173,8 +181,8 @@ elements("UptimeCalculation", "Cat_Uptime",
 
 boolean("AcceptFullShutdown", "Cat_Uptime", "AcceptFullShutdown", 1,
         ("Accept Full Shutdown", "Aceitar Desligamento Completo"),
-        ("Defines whether a full shutdown followed by a cold boot satisfies the policy, in addition to a restart. The kind of the previous shutdown is read from the User32 event 1074. When the kind cannot be determined, the boot is accepted to avoid an undue forced restart, and the decision is logged.",
-         "Define se um desligamento completo seguido de boot a frio satisfaz a política, além da reinicialização. O tipo do desligamento anterior é lido do evento 1074 do User32. Quando o tipo não pode ser determinado, o boot é aceito para evitar uma reinicialização forçada indevida, e a decisão é registrada."),
+        ("Defines whether a full shutdown followed by a cold boot satisfies the policy, in addition to a restart. The kind of the previous shutdown is read from the System event log (Kernel-Power event 109, or User32 event 1074 when that one is missing). When the kind cannot be determined, the boot is accepted, to avoid an undue restart, and the decision is logged.",
+         "Define se um desligamento completo seguido de boot a frio satisfaz a política, além da reinicialização. O tipo do desligamento anterior é lido do log de eventos Sistema (evento 109 do Kernel-Power ou, na falta dele, evento 1074 do User32). Quando o tipo não pode ser determinado, o boot é aceito, para evitar uma reinicialização indevida, e a decisão é registrada."),
         ("A cold boot after a full shutdown starts a new cycle.", "Um boot a frio após desligamento completo inicia um novo ciclo."),
         ("Only a restart starts a new cycle; uptime keeps accumulating across a shutdown.", "Somente a reinicialização inicia um novo ciclo; o uptime continua acumulando após um desligamento."),
         consumer="PolicySettings.AcceptFullShutdown -> BootTracker.IsAccepted")
@@ -190,8 +198,8 @@ boolean("AcceptHybridShutdown", "Cat_Uptime", "AcceptHybridShutdown", 0,
 
 elements("FirstInstallationGracePeriod", "Cat_Uptime",
          ("Configure First Installation Grace Period", "Configurar a Carência da Primeira Instalação"),
-         ("Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed.",
-          "Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada."),
+         ("Minimum time, in hours, between the first run of the solution on a device and an automatic restart. It protects devices that already exceed the maximum uptime when the solution is installed. A restart of the device in the meantime does not end it.",
+          "Tempo mínimo, em horas, entre a primeira execução da solução em um dispositivo e uma reinicialização automática. Protege dispositivos que já ultrapassam o uptime máximo quando a solução é instalada. Uma reinicialização do dispositivo nesse meio-tempo não encerra a carência."),
          [dec("FirstInstallGraceHours", 24, 0, 720, ("Grace period (hours):", "Carência (horas):"))],
          consumer="PolicySettings.FirstInstallGraceHours -> DeadlineCalculator")
 
@@ -208,23 +216,23 @@ boolean("EnableMandatoryRestart", "Cat_Enforcement", "MandatoryRestart", 0,
         consumer="PolicySettings.MandatoryRestart -> RebootEngine.ResolveMode")
 
 elements("RestartDeadline", "Cat_Enforcement",
-         ("Configure Restart Deadline", "Configurar o Prazo da Reinicialização"),
-         ("Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice.",
-          "Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso."),
+         ("Configure Minimum Notice", "Configurar o Aviso Mínimo"),
+         ("Minimum notice, in hours, between the first notification of a cycle and an automatic restart. When a device is first notified close to (or after) the maximum uptime, the deadline is moved so that the user always gets at least this notice. It also holds when all snoozes are used up, and it begins again when automatic restart is turned on for a device that was only notified before. The final countdown is its last part. The deadline itself is set by Configure Maximum Uptime. Version 1.0 called this policy Restart Deadline.",
+          "Aviso mínimo, em horas, entre a primeira notificação de um ciclo e uma reinicialização automática. Quando o dispositivo é notificado pela primeira vez perto (ou depois) do uptime máximo, o prazo é movido para que o usuário sempre tenha pelo menos este aviso. Ele também vale quando todos os adiamentos foram usados, e recomeça quando a reinicialização automática é habilitada para um dispositivo que antes era apenas notificado. A contagem regressiva final é a última parte dele. O prazo em si é definido por Configurar o Uptime Máximo. A versão 1.0 chamava esta política de Prazo da Reinicialização."),
          [dec("MinimumNoticeHours", 4, 0, 168, ("Minimum notice (hours):", "Aviso mínimo (horas):"))],
          consumer="PolicySettings.MinimumNoticeHours -> DeadlineCalculator")
 
 elements("FinalCountdown", "Cat_Enforcement",
          ("Configure Final Countdown", "Configurar a Contagem Regressiva Final"),
-         ("Duration of the final countdown shown before the automatic restart.",
-          "Duração da contagem regressiva final exibida antes da reinicialização automática."),
+         ("Duration of the final countdown shown before the automatic restart. When nobody could see it, because the device was asleep or no user was signed in, it is shown again before the restart, normally for at least 5 minutes.",
+          "Duração da contagem regressiva final exibida antes da reinicialização automática. Quando ninguém pôde vê-la, porque o dispositivo estava suspenso ou sem usuário conectado, ela é exibida de novo antes da reinicialização, normalmente por pelo menos 5 minutos."),
          [dec("FinalCountdownMinutes", 15, 5, 240, ("Countdown (minutes):", "Contagem (minutos):"))],
          consumer="PolicySettings.FinalCountdownMinutes -> RebootEngine")
 
 elements("RestartBehavior", "Cat_Enforcement",
          ("Configure Restart Behavior", "Configurar o Comportamento da Reinicialização"),
-         ("How the restart is requested at the end of the countdown (InitiateShutdownW). Graceful asks once and lets applications with unsaved work block the restart. Mandatory asks the same way but retries after the cooldown until the retry limit. Force Apps After Countdown closes applications even with unsaved work (SHUTDOWN_FORCE_OTHERS) and must be chosen explicitly.",
-          "Como a reinicialização é solicitada ao final da contagem (InitiateShutdownW). Graceful solicita uma vez e permite que aplicativos com trabalho não salvo bloqueiem. Mandatory solicita da mesma forma, mas tenta de novo após o intervalo até o limite de tentativas. Forçar Aplicativos Após a Contagem fecha aplicativos mesmo com trabalho não salvo (SHUTDOWN_FORCE_OTHERS) e precisa ser escolhido explicitamente."),
+         ("What happens to open applications, and how often the restart is tried, at the end of the countdown. Graceful asks Windows once and lets an application with unsaved work block the restart. Mandatory does the same and tries again, with a new countdown, up to Configure Restart Retry Limit. ForceAppsAfterCountdown closes applications even with unsaved work and must be chosen explicitly. When Windows itself refuses the request no application was closed, and it is tried again in every mode. A restart that the user starts or schedules never forces applications to close.",
+          "O que acontece com os aplicativos abertos, e quantas vezes a reinicialização é tentada, ao final da contagem. Graceful pede ao Windows uma única vez e permite que um aplicativo com trabalho não salvo bloqueie a reinicialização. Mandatory faz o mesmo e tenta de novo, com nova contagem, até Configurar o Limite de Tentativas de Reinicialização. ForceAppsAfterCountdown fecha os aplicativos mesmo com trabalho não salvo e precisa ser escolhido explicitamente. Quando o próprio Windows recusa o pedido, nenhum aplicativo foi fechado e ele é repetido em qualquer modo. Uma reinicialização iniciada ou agendada pelo usuário nunca força o fechamento de aplicativos."),
          [enum("RestartBehavior", 1, [("Graceful", 0, ("Graceful (single attempt, apps may block)", "Graceful (uma tentativa, apps podem bloquear)")),
                                        ("Mandatory", 1, ("Mandatory (retry, apps may block)", "Mandatory (novas tentativas, apps podem bloquear)")),
                                        ("ForceAppsAfterCountdown", 2, ("Force apps after countdown (data loss risk)", "Forçar apps após a contagem (risco de perda de dados)"))],
@@ -232,10 +240,18 @@ elements("RestartBehavior", "Cat_Enforcement",
          impact=("Force Apps After Countdown can discard unsaved documents.", "Forçar Aplicativos Após a Contagem pode descartar documentos não salvos."),
          consumer="PolicySettings.RestartBehavior -> RebootEngine, RestartExecutor")
 
+boolean("ReopenAppsAfterRestart", "Cat_Enforcement", "ReopenAppsAfterRestart", 1,
+        ("Reopen Applications After Restart", "Reabrir Aplicativos Após a Reinicialização"),
+        ("Asks Windows to reopen the applications that support it, such as Microsoft Office apps and browsers, when the user signs in after a restart made by this solution (SHUTDOWN_RESTARTAPPS). Applications decide by themselves whether they register for this with RegisterApplicationRestart.",
+         "Pede ao Windows para reabrir os aplicativos compatíveis, como os do Microsoft Office e navegadores, quando o usuário entrar após uma reinicialização feita por esta solução (SHUTDOWN_RESTARTAPPS). Cada aplicativo decide se faz esse registro com RegisterApplicationRestart."),
+        ("Windows reopens the applications that registered for it.", "O Windows reabre os aplicativos que fizeram o registro."),
+        ("Applications are not reopened by this solution.", "A solução não reabre aplicativos."),
+        consumer="PolicySettings.ReopenAppsAfterRestart -> RebootEngine, RestartPlan", since="2.0")
+
 elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
          ("Configure Behavior When No User Is Logged On", "Configurar o Comportamento Sem Usuário Conectado"),
-         ("What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts without a countdown (there is nobody to warn), respecting maintenance windows. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.",
-          "O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia sem contagem (não há quem avisar), respeitando as janelas de manutenção. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem."),
+         ("What happens when the deadline expires and no interactive user session exists. RestartAtDeadline restarts at the deadline without a countdown, because there is nobody to warn; Configure Deadline Precedence decides whether maintenance windows and active hours are awaited. WaitForUser keeps the device as is until a user signs in and then applies the post-logon grace period and the countdown.",
+          "O que acontece quando o prazo vence e não existe sessão interativa. RestartAtDeadline reinicia no prazo, sem contagem, pois não há quem avisar; Configurar a Precedência do Prazo define se as janelas de manutenção e o horário ativo são aguardados. WaitForUser mantém o dispositivo até um usuário entrar e então aplica a carência pós-logon e a contagem."),
          [enum("NoUserBehavior", 0, [("RestartAtDeadline", 0, ("Restart at the deadline", "Reiniciar no prazo")),
                                       ("WaitForUser", 1, ("Wait for a user session", "Aguardar uma sessão de usuário"))],
                ("Behavior:", "Comportamento:"))],
@@ -243,8 +259,8 @@ elements("NoUserLoggedOnBehavior", "Cat_Enforcement",
 
 elements("OverdueDeviceBehavior", "Cat_Enforcement",
          ("Configure Overdue Device Behavior", "Configurar o Comportamento de Dispositivo Vencido"),
-         ("Applies when the deadline is found already expired, for example after the device was off, asleep or the solution was just installed. GraceThenCountdown gives the minimum notice with the remaining snoozes. FinalCountdownAfterGrace waits for the post-logon or post-resume grace and then starts the final countdown.",
-          "Aplica-se quando o prazo já está vencido, por exemplo após o dispositivo ficar desligado, suspenso ou logo após a instalação. GraceThenCountdown concede o aviso mínimo com os adiamentos restantes. FinalCountdownAfterGrace aguarda a carência pós-logon ou pós-retorno e então inicia a contagem final."),
+         ("Applies when the first reminder of a cycle comes so late that the final countdown should already have started, for example because the device was asleep or the solution was just installed. GraceThenCountdown gives the time of Configure Minimum Notice, with the remaining snoozes. FinalCountdownAfterGrace offers no snooze: the final countdown ends when the time of Configure Post-Logon Grace Period has passed since that reminder.",
+          "Aplica-se quando o primeiro lembrete de um ciclo ocorre tão tarde que a contagem final já deveria ter começado, por exemplo porque o dispositivo estava suspenso ou a solução acabou de ser instalada. GraceThenCountdown concede o tempo de Configurar o Aviso Mínimo, com os adiamentos restantes. FinalCountdownAfterGrace não oferece adiamento: a contagem final termina quando passa o tempo de Configurar a Carência Pós-Logon desde esse lembrete."),
          [enum("OverdueBehavior", 0, [("GraceThenCountdown", 0, ("Minimum notice with remaining snoozes", "Aviso mínimo com adiamentos restantes")),
                                        ("FinalCountdownAfterGrace", 1, ("Final countdown after grace period", "Contagem final após a carência"))],
                ("Behavior:", "Comportamento:"))],
@@ -252,29 +268,29 @@ elements("OverdueDeviceBehavior", "Cat_Enforcement",
 
 elements("PostResumeGracePeriod", "Cat_Enforcement",
          ("Configure Post-Resume Grace Period", "Configurar a Carência Pós-Retorno"),
-         ("Minimum time after the device resumes from sleep or hibernation before a countdown can end in a restart.",
-          "Tempo mínimo após o retorno de suspensão ou hibernação antes que uma contagem possa terminar em reinicialização."),
+         ("Minimum time between a resume of the device from sleep or hibernation and an automatic restart. Together with Configure Post-Logon Grace Period it can put the restart off up to three times per cycle.",
+          "Tempo mínimo entre o retorno do dispositivo de suspensão ou hibernação e uma reinicialização automática. Junto com Configurar a Carência Pós-Logon, pode adiar a reinicialização até três vezes por ciclo."),
          [dec("PostResumeGraceMinutes", 30, 5, 1440, ("Grace (minutes):", "Carência (minutos):"))],
          consumer="PolicySettings.PostResumeGraceMinutes -> DeadlineCalculator")
 
 elements("PostLogonGracePeriod", "Cat_Enforcement",
          ("Configure Post-Logon Grace Period", "Configurar a Carência Pós-Logon"),
-         ("Minimum time after a user signs in before a countdown can end in a restart. The device is never restarted right after the first logon without warning.",
-          "Tempo mínimo após o logon de um usuário antes que uma contagem possa terminar em reinicialização. O dispositivo nunca é reiniciado logo após o primeiro logon sem aviso."),
+         ("Minimum time between a logon and an automatic restart, so that the device is not restarted right after a logon without warning. Together with Configure Post-Resume Grace Period it can put the restart off up to three times per cycle.",
+          "Tempo mínimo entre o logon de um usuário e uma reinicialização automática, para que o dispositivo não reinicie logo após um logon sem aviso. Junto com Configurar a Carência Pós-Retorno, pode adiar a reinicialização até três vezes por ciclo."),
          [dec("PostLogonGraceMinutes", 30, 5, 1440, ("Grace (minutes):", "Carência (minutos):"))],
          consumer="PolicySettings.PostLogonGraceMinutes -> DeadlineCalculator")
 
 elements("RestartRetryLimit", "Cat_Enforcement",
          ("Configure Restart Retry Limit", "Configurar o Limite de Tentativas de Reinicialização"),
-         ("Maximum number of automatic restart attempts in one cycle when a requested restart does not happen (for example, an application blocked it). After the limit the device stays in RestartPending with critical notifications and the failure is reported.",
-          "Número máximo de tentativas automáticas de reinicialização em um ciclo quando a reinicialização solicitada não ocorre (por exemplo, um aplicativo a bloqueou). Após o limite o dispositivo fica em RestartPending com notificações críticas e a falha é reportada."),
-         [dec("RestartRetryLimit", 3, 0, 10, ("Retries:", "Tentativas:"))],
+         ("How many times an automatic restart is tried again in one cycle after an attempt that did not restart the device, for example because an application blocked it. With 3 there are up to four attempts. After the last one the device stays in RestartPending with critical notifications and the failure is reported. With the Graceful behavior only a request that Windows refused is tried again.",
+          "Quantas vezes a reinicialização automática é tentada de novo em um ciclo depois de uma tentativa que não reiniciou o dispositivo, por exemplo porque um aplicativo a bloqueou. Com 3 são até quatro tentativas. Depois da última o dispositivo fica em RestartPending com notificações críticas e a falha é reportada. No comportamento Graceful só é repetido um pedido que o Windows recusou."),
+         [dec("RestartRetryLimit", 3, 0, 10, ("Retries after the first attempt:", "Novas tentativas após a primeira:"))],
          consumer="PolicySettings.RestartRetryLimit -> RebootEngine")
 
 elements("RestartFailureCooldown", "Cat_Enforcement",
          ("Configure Restart Failure Cooldown", "Configurar o Intervalo Após Falha de Reinicialização"),
-         ("Time to wait after a restart attempt that did not happen before a new countdown starts.",
-          "Tempo de espera após uma tentativa de reinicialização que não ocorreu antes de uma nova contagem."),
+         ("Time to wait, after an attempt that did not restart the device, before a new countdown starts.",
+          "Tempo de espera, depois de uma tentativa que não reiniciou o dispositivo, até uma nova contagem."),
          [dec("RestartRetryCooldownMinutes", 30, 5, 1440, ("Cooldown (minutes):", "Intervalo (minutos):"))],
          consumer="PolicySettings.RestartRetryCooldownMinutes -> RebootEngine")
 
@@ -307,19 +323,20 @@ elements("SnoozeSequence", "Cat_Snooze",
           "Lista de durações em minutos, separadas por vírgula. Progressive exige lista estritamente decrescente. Se o Máximo de Adiamentos for maior que a lista, o último valor é reutilizado."),
          [text("SnoozeSequence", "480,240,120,60,30", 200, ("Sequence (minutes):", "Sequência (minutos):"),
                ("Example: 480,240,120,60,30", "Exemplo: 480,240,120,60,30"))],
+         deps=("Enable Snooze must be enabled.", "Habilitar Adiamento precisa estar habilitada."),
          consumer="PolicySettings.SnoozeSequenceMinutes -> SnoozeCalculator")
 
 elements("MaximumSnoozes", "Cat_Snooze",
          ("Configure Maximum Snoozes", "Configurar o Máximo de Adiamentos"),
-         ("Number of snoozes a cycle allows (ignored by DeadlineOnly). Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.",
-          "Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem."),
+         ("Number of snoozes a cycle allows (ignored by DeadlineOnly). When the last one ends, the final countdown starts, also before the maximum uptime. Snoozes are counted per device, not per user, and survive service restarts and upgrades. Uninstalling removes the cycle state, so installing again after an uninstall starts a new count.",
+          "Quantidade de adiamentos por ciclo (ignorado por DeadlineOnly). Quando o último termina, a contagem final começa, também antes do uptime máximo. Os adiamentos são contados por dispositivo, não por usuário, e sobrevivem a reinício do serviço e atualização. A desinstalação remove o estado do ciclo; instalar de novo após desinstalar começa uma nova contagem."),
          [dec("MaximumSnoozes", 5, 0, 20, ("Snoozes:", "Adiamentos:"))],
          consumer="PolicySettings.MaximumSnoozes -> SnoozeCalculator")
 
 elements("MinimumSnoozeDuration", "Cat_Snooze",
          ("Configure Minimum Snooze Duration", "Configurar a Duração Mínima do Adiamento"),
-         ("When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered and the final phase starts instead.",
-          "Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido e a fase final começa."),
+         ("When a snooze must be shortened to respect the deadline and would become shorter than this value, no snooze is offered; the reminders go on until the final countdown starts.",
+          "Quando um adiamento precisa ser encurtado para respeitar o prazo e ficaria menor que este valor, nenhum adiamento é oferecido; os lembretes continuam até a contagem final começar."),
          [dec("MinimumSnoozeMinutes", 15, 5, 240, ("Minimum (minutes):", "Mínimo (minutos):"))],
          consumer="PolicySettings.MinimumSnoozeMinutes -> SnoozeCalculator")
 
@@ -379,8 +396,8 @@ boolean("EnableWpfNotifications", "Cat_Notifications", "DialogEnabled", 1,
 
 elements("ToastFallback", "Cat_Notifications",
          ("Configure Toast Fallback", "Configurar a Contingência do Toast"),
-         ("When the dialog replaces a toast. OnFailure: the toast could not be shown. OnFailureOrDisabled: also when the user or a policy disabled notifications for the application (ToastNotifier.Setting). Focus and Do Not Disturb cannot be detected through a supported API.",
-          "Quando a janela substitui um toast. OnFailure: o toast não pôde ser exibido. OnFailureOrDisabled: também quando o usuário ou uma política desativou as notificações do aplicativo (ToastNotifier.Setting). Foco e Não Incomodar não podem ser detectados por API suportada."),
+         ("When the dialog replaces a toast. OnFailure: the toast could not be shown. OnFailureOrDisabled: also when the user or a policy turned off the notifications of this application, or Enable Toast Notifications is disabled. Windows does not tell applications about Focus and Do Not Disturb, so a toast silenced by them counts as shown.",
+          "Quando a janela substitui um toast. OnFailure: o toast não pôde ser exibido. OnFailureOrDisabled: também quando o usuário ou uma política desativou as notificações deste aplicativo, ou quando Habilitar Notificações Toast está desabilitada. O Windows não informa aos aplicativos o Foco e o Não Incomodar; portanto, um toast silenciado por eles conta como exibido."),
          [enum("ToastFallback", 2, [("None", 0, ("No fallback", "Sem contingência")),
                                      ("OnFailure", 1, ("When the toast fails", "Quando o toast falhar")),
                                      ("OnFailureOrDisabled", 2, ("When it fails or notifications are disabled", "Quando falhar ou as notificações estiverem desativadas"))],
@@ -399,8 +416,8 @@ elements("NotificationPosition", "Cat_Notifications",
 
 elements("NotificationSound", "Cat_Notifications",
          ("Configure Notification Sound", "Configurar o Som da Notificação"),
-         ("Sound of toasts and dialogs. Alarm uses the looping alarm sound for the final countdown toast.",
-          "Som dos toasts e janelas. Alarm usa o som de alarme em repetição no toast da contagem final."),
+         ("Sound of the toasts and of the dialog. Alarm uses the reminder sound, and the looping alarm sound for the toast of the final countdown (shown in the ToastAndDialog mode). Silent plays nothing, also during the final countdown.",
+          "Som dos toasts e da janela. Alarm usa o som de lembrete e, no toast da contagem final (exibido no modo ToastAndDialog), o som de alarme em repetição. Silent não toca nada, inclusive na contagem final."),
          [enum("NotificationSound", 0, [("Default", 0, ("Default", "Padrão")),
                                          ("Silent", 1, ("Silent", "Silencioso")),
                                          ("Alarm", 2, ("Alarm", "Alarme"))],
@@ -409,8 +426,8 @@ elements("NotificationSound", "Cat_Notifications",
 
 elements("NotificationPriority", "Cat_Notifications",
          ("Configure Notification Priority", "Configurar a Prioridade da Notificação"),
-         ("Normal uses a standard toast. High and Urgent (currently identical) use the toast reminder scenario, which stays on screen until the user acts, and high toast priority. The critical stage always uses high priority and the final countdown always uses the reminder scenario.",
-          "Normal usa um toast padrão. High e Urgent (hoje idênticos) usam o cenário de lembrete do toast, que permanece na tela até a ação do usuário, e prioridade alta. O estágio crítico sempre usa prioridade alta e a contagem final sempre usa o cenário de lembrete."),
+         ("How insistent a toast is. Normal uses a standard toast. High keeps the toast on screen until the user acts. Urgent also asks Windows to show it during Do Not Disturb, which the user can allow or not; it needs Windows 11 version 22H2 or later and is the same as High on older versions. The critical stage always uses high priority and the toast of the final countdown always stays on screen.",
+          "O quanto um toast insiste. Normal usa um toast padrão. High mantém o toast na tela até a ação do usuário. Urgent também pede ao Windows para exibi-lo durante o Não Incomodar, o que o usuário pode permitir ou não; exige o Windows 11 versão 22H2 ou posterior e é igual a High nas versões anteriores. O estágio crítico sempre usa prioridade alta e o toast da contagem final sempre permanece na tela."),
          [enum("NotificationPriority", 1, [("Normal", 0, ("Normal", "Normal")),
                                             ("High", 1, ("High", "Alta")),
                                             ("Urgent", 2, ("Urgent", "Urgente"))],
@@ -446,10 +463,10 @@ elements("CompanyName", "Cat_Branding", ("Configure Company Name", "Configurar o
          consumer="PolicySettings.CompanyName -> ReminderWindow, MessageTemplate")
 
 elements("DepartmentName", "Cat_Branding", ("Configure Department Name", "Configurar o Nome do Departamento"),
-         ("Department shown as the signature of the messages and available as {DepartmentName}. When empty, the built-in text IT Support is used.",
-          "Departamento exibido como assinatura das mensagens e disponível como {DepartmentName}. Quando vazio, usa o texto interno Suporte de TI."),
+         ("Department shown next to the company name in the dialog header and available as {DepartmentName}. " + _txt_note[0],
+          "Departamento exibido ao lado do nome da empresa no cabeçalho da janela e disponível como {DepartmentName}. " + _txt_note[1]),
          [text("DepartmentName", "", 100, ("Department:", "Departamento:"))],
-         consumer="PolicySettings.DepartmentName -> MessageTemplate")
+         consumer="PolicySettings.DepartmentName -> ReminderWindow, MessageTemplate")
 
 elements("ApplicationDisplayName", "Cat_Branding", ("Configure Application Display Name", "Configurar o Nome de Exibição da Aplicação"),
          ("Name of the application shown in the dialog, the notification area and as the toast sender. White-label: no vendor name is shown when it is set.",
@@ -509,13 +526,14 @@ elements("SupportUrl", "Cat_Branding", ("Configure Corporate Support URL", "Conf
          consumer="PolicySettings.SupportUrl -> ReminderWindow")
 
 elements("SupportEmail", "Cat_Branding", ("Configure Support Email", "Configurar o E-mail de Suporte"),
-         ("Support e-mail shown in the dialog and available as {SupportEmail}.", "E-mail de suporte exibido na janela e disponível como {SupportEmail}."),
+         ("Support e-mail shown in the dialog and available as {SupportEmail}. The support link writes to this address when Configure Corporate Support URL is empty.",
+          "E-mail de suporte exibido na janela e disponível como {SupportEmail}. O link de suporte escreve para este endereço quando Configurar a URL de Suporte Corporativo está vazia."),
          [text("SupportEmail", "", 254, ("E-mail:", "E-mail:"))],
          consumer="PolicySettings.SupportEmail -> ReminderWindow, MessageTemplate")
 
 elements("SupportPhone", "Cat_Branding", ("Configure Support Phone", "Configurar o Telefone de Suporte"),
-         ("Support phone shown in the dialog and available as {SupportPhone}. Digits, spaces and + ( ) - . only.",
-          "Telefone de suporte exibido na janela e disponível como {SupportPhone}. Somente dígitos, espaços e + ( ) - ."),
+         ("Support phone shown in the dialog and available as {SupportPhone}. Only digits, spaces and the characters \"+()-.\" are accepted.",
+          "Telefone de suporte exibido na janela e disponível como {SupportPhone}. Somente dígitos, espaços e os caracteres \"+()-.\" são aceitos."),
          [text("SupportPhone", "", 40, ("Phone:", "Telefone:"))],
          consumer="PolicySettings.SupportPhone -> ReminderWindow, MessageTemplate")
 
@@ -572,80 +590,86 @@ boolean("EnableMaintenanceWindows", "Cat_Scheduling", "MaintenanceWindowEnabled"
         ("Enable Maintenance Windows", "Habilitar Janelas de Manutenção"),
         ("Restricts automatic restarts (end of the countdown, or restart without a user) to the allowed days and hours. Snooze reminders are not affected.",
          "Restringe as reinicializações automáticas (fim da contagem, ou sem usuário) aos dias e horários permitidos. Os lembretes de adiamento não são afetados."),
-        ("When the deadline expires outside the window, the countdown waits for the next window, unless Configure Deadline Precedence says the deadline wins.",
-         "Quando o prazo vence fora da janela, a contagem aguarda a próxima janela, salvo se Configurar a Precedência do Prazo determinar que o prazo prevalece."),
+        ("An automatic restart waits for the next window. At the absolute deadline it waits only when Configure Deadline Precedence is set to windows and exceptions first; by default the deadline wins.",
+         "Uma reinicialização automática aguarda a próxima janela. No prazo absoluto só aguarda quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece."),
         ("Automatic restarts may happen at any time when the deadline expires.", "As reinicializações automáticas podem ocorrer a qualquer hora quando o prazo vencer."),
-        deps=("Allowed Days, Allowed Start Time, Allowed End Time.", "Dias Permitidos, Horário Inicial Permitido, Horário Final Permitido."),
+        deps=("Configure Allowed Days, Configure Allowed Start Time, Configure Allowed End Time and Configure Deadline Precedence.",
+              "Configurar os Dias Permitidos, Configurar o Horário Inicial Permitido, Configurar o Horário Final Permitido e Configurar a Precedência do Prazo."),
         consumer="PolicySettings.MaintenanceWindowEnabled -> MaintenanceCalendar")
 
+_window = ("Enable Maintenance Windows must be enabled.", "Habilitar Janelas de Manutenção precisa estar habilitada.")
+
 elements("AllowedDays", "Cat_Scheduling", ("Configure Allowed Days", "Configurar os Dias Permitidos"),
-         ("Days of the maintenance window, comma-separated, using Mon,Tue,Wed,Thu,Fri,Sat,Sun.",
-          "Dias da janela de manutenção, separados por vírgula, usando Mon,Tue,Wed,Thu,Fri,Sat,Sun."),
+         ("Days of the maintenance window, comma-separated, using Mon,Tue,Wed,Thu,Fri,Sat,Sun. A window that crosses midnight belongs to the day on which it starts.",
+          "Dias da janela de manutenção, separados por vírgula, usando Mon,Tue,Wed,Thu,Fri,Sat,Sun. Uma janela que atravessa a meia-noite pertence ao dia em que começa."),
          [text("AllowedDays", "Mon,Tue,Wed,Thu,Fri,Sat,Sun", 40, ("Days:", "Dias:"))],
-         consumer="PolicySettings.AllowedDays -> MaintenanceCalendar")
+         deps=_window, consumer="PolicySettings.AllowedDays -> MaintenanceCalendar")
 
 elements("AllowedStartTime", "Cat_Scheduling", ("Configure Allowed Start Time", "Configurar o Horário Inicial Permitido"),
          ("Local start time of the maintenance window (HH:mm, 24 h). A window may cross midnight.",
           "Horário local de início da janela de manutenção (HH:mm, 24 h). A janela pode atravessar a meia-noite."),
          [text("MaintenanceStartTime", "22:00", 5, ("Start (HH:mm):", "Início (HH:mm):"))],
-         consumer="PolicySettings.MaintenanceStartTime -> MaintenanceCalendar")
+         deps=_window, consumer="PolicySettings.MaintenanceStartTime -> MaintenanceCalendar")
 
 elements("AllowedEndTime", "Cat_Scheduling", ("Configure Allowed End Time", "Configurar o Horário Final Permitido"),
          ("Local end time of the maintenance window (HH:mm, 24 h).", "Horário local de fim da janela de manutenção (HH:mm, 24 h)."),
          [text("MaintenanceEndTime", "05:00", 5, ("End (HH:mm):", "Fim (HH:mm):"))],
-         consumer="PolicySettings.MaintenanceEndTime -> MaintenanceCalendar")
+         deps=_window, consumer="PolicySettings.MaintenanceEndTime -> MaintenanceCalendar")
 
 elements("ActiveHours", "Cat_Scheduling", ("Configure Active Hours", "Configurar o Horário Ativo"),
-         ("Hours in which the user normally works. Automatic restarts are not started inside active hours unless the deadline wins (Configure Deadline Precedence). These are the solution's own active hours; Windows Update active hours are not changed.",
-          "Horas em que o usuário normalmente trabalha. Reinicializações automáticas não começam dentro do horário ativo, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). É o horário ativo da própria solução; o horário ativo do Windows Update não é alterado."),
+         ("Hours in which the user normally works. Automatic restarts do not start inside active hours; at the absolute deadline Configure Deadline Precedence decides, and by default the deadline wins. These are the solution's own active hours; Windows Update active hours are not changed.",
+          "Horas em que o usuário normalmente trabalha. Reinicializações automáticas não começam dentro do horário ativo; no prazo absoluto quem decide é Configurar a Precedência do Prazo e, por padrão, o prazo prevalece. É o horário ativo da própria solução; o horário ativo do Windows Update não é alterado."),
          [dec("ActiveHoursStart", 8, 0, 23, ("Start hour (0-23):", "Hora inicial (0-23):")),
           dec("ActiveHoursEnd", 17, 0, 23, ("End hour (0-23):", "Hora final (0-23):"))],
-         enabled=("Active hours apply.", "O horário ativo é aplicado."),
+         enabled=("Automatic restarts wait until the end hour.", "As reinicializações automáticas aguardam a hora final."),
+         unset=("no active hours apply.", "nenhum horário ativo é aplicado."),
          consumer="PolicySettings.ActiveHoursStart, ActiveHoursEnd -> MaintenanceCalendar")
 
 boolean("AllowUserScheduledRestart", "Cat_Scheduling", "AllowUserScheduledRestart", 1,
         ("Allow User Scheduled Restart", "Permitir Reinicialização Agendada pelo Usuário"),
-        ("Shows the Schedule restart button. The user picks a time between now + 15 minutes and the deadline; at that time the final countdown starts. Scheduling does not consume a snooze and never moves the deadline.",
-         "Exibe o botão Agendar reinicialização. O usuário escolhe um horário entre agora + 15 minutos e o prazo; nesse horário começa a contagem final. Agendar não consome adiamento e nunca move o prazo."),
+        ("Shows the Schedule restart button. The user picks a time from 15 minutes ahead up to the deadline. The device restarts at that time, after the final countdown, and until then the user can cancel the schedule. No reminders come before that countdown. Scheduling does not consume a snooze and never moves the deadline; if the deadline moves before the chosen time, the schedule is cancelled.",
+         "Exibe o botão Agendar reinicialização. O usuário escolhe um horário a partir de 15 minutos à frente e até o prazo. O dispositivo reinicia nesse horário, depois da contagem final, e até lá o usuário pode cancelar o agendamento. Antes dessa contagem não há lembretes. Agendar não consome adiamento e nunca move o prazo; se o prazo passar a vir antes do horário escolhido, o agendamento é cancelado."),
         ("The Schedule restart button is shown.", "O botão Agendar reinicialização é exibido."),
         ("The button is hidden.", "O botão é ocultado."),
         consumer="PolicySettings.AllowUserScheduledRestart -> RebootEngine.ScheduleRestart")
 
 elements("DeadlinePrecedence", "Cat_Scheduling", ("Configure Deadline Precedence", "Configurar a Precedência do Prazo"),
-         ("DeadlineWins: at the absolute deadline the countdown starts even outside maintenance windows, active hours or exceptions. WindowsAndExceptionsFirst: the countdown waits for an allowed time and for exceptions to end (exceptions remain limited by Maximum Exception Duration).",
-          "DeadlineWins: no prazo absoluto a contagem começa mesmo fora das janelas, do horário ativo ou com exceções. WindowsAndExceptionsFirst: a contagem aguarda um horário permitido e o fim das exceções (as exceções continuam limitadas pela Duração Máxima de Exceção)."),
+         ("DeadlineWins: at the absolute deadline the countdown starts even outside the maintenance window, inside active hours or during an exception. WindowsAndExceptionsFirst: the countdown waits for an allowed time and for exceptions to end (exceptions remain limited by Maximum Exception Duration).",
+          "DeadlineWins: no prazo absoluto a contagem começa mesmo fora da janela de manutenção, dentro do horário ativo ou durante uma exceção. WindowsAndExceptionsFirst: a contagem aguarda um horário permitido e o fim das exceções (as exceções continuam limitadas pela Duração Máxima de Exceção)."),
          [enum("DeadlinePrecedence", 0, [("DeadlineWins", 0, ("The deadline wins", "O prazo prevalece")),
                                           ("WindowsAndExceptionsFirst", 1, ("Windows and exceptions first", "Janelas e exceções primeiro"))],
                ("Precedence:", "Precedência:"))],
          consumer="PolicySettings.DeadlinePrecedence -> RebootEngine")
 
 elements("WeekendBehavior", "Cat_Scheduling", ("Configure Weekend Behavior", "Configurar o Comportamento no Fim de Semana"),
-         ("Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends; an expired deadline is handled on Monday with the post-logon grace period, unless the deadline wins.",
-          "Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana; um prazo vencido é tratado na segunda-feira com a carência pós-logon, salvo se o prazo prevalecer."),
+         ("Normal treats Saturday and Sunday like other days. PauseReminders shows no reminders on weekends, and an automatic restart waits until Monday unless the deadline wins (Configure Deadline Precedence). When the first reminder of a cycle is due on a weekend it comes on Monday, and the minimum notice begins then. A final countdown is always shown.",
+          "Normal trata sábado e domingo como os demais dias. PauseReminders não exibe lembretes no fim de semana, e uma reinicialização automática aguarda a segunda-feira, salvo se o prazo prevalecer (Configurar a Precedência do Prazo). Quando o primeiro lembrete de um ciclo cairia no fim de semana, ele vem na segunda-feira, e o aviso mínimo começa ali. Uma contagem final é sempre exibida."),
          [enum("WeekendBehavior", 0, [("Normal", 0, ("Normal", "Normal")), ("PauseReminders", 1, ("Pause reminders on weekends", "Pausar lembretes no fim de semana"))],
                ("Behavior:", "Comportamento:"))],
          consumer="PolicySettings.WeekendBehavior -> RebootEngine")
 
 # ---------------------------------------------------------------- Exceptions
-def _exc(name, value, default, en, pt, sen, spt, how_en, how_pt):
+def _exc(name, value, default, en, pt, sen, spt, how_en, how_pt, reminders=False):
+    """`reminders`: the agent also holds the reminders of that user while the condition is true."""
+    hold = (" Reminders below the critical stage also wait.", " Os lembretes abaixo do estágio crítico também aguardam.") if reminders else ("", "")
     boolean(name, "Cat_Exceptions", value, default, (en, pt), (sen + " " + how_en, spt + " " + how_pt),
-            ("The final countdown and automatic restart are deferred while the condition is true, limited by Maximum Exception Duration.",
-             "A contagem final e a reinicialização automática são adiadas enquanto a condição existir, limitadas pela Duração Máxima de Exceção."),
+            ("The final countdown and the automatic restart wait while the condition is true, up to the time of Configure Maximum Exception Duration. At the absolute deadline they wait only when Configure Deadline Precedence is set to windows and exceptions first; by default the deadline wins." + hold[0],
+             "A contagem final e a reinicialização automática aguardam enquanto a condição existir, até o tempo de Configurar a Duração Máxima de Exceção. No prazo absoluto só aguardam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro; por padrão o prazo prevalece." + hold[1]),
             ("The condition is ignored.", "A condição é ignorada."),
             consumer="PolicySettings.%s -> ExceptionEvaluator" % value)
 
 _exc("DeferDuringPresentation", "DeferDuringPresentation", 1, "Defer During Presentation", "Adiar Durante Apresentação",
      "Defers while the user is presenting.", "Adia enquanto o usuário apresenta.",
      "Detection: SHQueryUserNotificationState returns QUNS_PRESENTATION_MODE (Windows presentation settings or an app that turns presentation mode on). Full-screen slide shows are covered by Defer During Full Screen Applications.",
-     "Detecção: SHQueryUserNotificationState retorna QUNS_PRESENTATION_MODE (configurações de apresentação do Windows ou um aplicativo que liga o modo de apresentação). Apresentações em tela cheia são cobertas por Adiar Durante Aplicativos em Tela Cheia.")
+     "Detecção: SHQueryUserNotificationState retorna QUNS_PRESENTATION_MODE (configurações de apresentação do Windows ou um aplicativo que liga o modo de apresentação). Apresentações em tela cheia são cobertas por Adiar Durante Aplicativos em Tela Cheia.", reminders=True)
 _exc("DeferDuringFullScreen", "DeferDuringFullScreen", 0, "Defer During Full Screen Applications", "Adiar Durante Aplicativos em Tela Cheia",
      "Defers while a full screen application is in the foreground.", "Adia enquanto um aplicativo em tela cheia está em primeiro plano.",
      "Detection: SHQueryUserNotificationState returns QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN.",
-     "Detecção: SHQueryUserNotificationState retorna QUNS_BUSY ou QUNS_RUNNING_D3D_FULL_SCREEN.")
+     "Detecção: SHQueryUserNotificationState retorna QUNS_BUSY ou QUNS_RUNNING_D3D_FULL_SCREEN.", reminders=True)
 _exc("DeferDuringMeetings", "DeferDuringMeetings", 1, "Defer During Active Meetings", "Adiar Durante Reuniões Ativas",
      "Defers while a meeting is likely in progress.", "Adia enquanto uma reunião provavelmente está em andamento.",
      "Heuristic: a known meeting app (Teams, Zoom, Webex) is using the microphone right now, according to the Windows microphone privacy records of the user (CapabilityAccessManager). The camera and other apps are not considered, and a meeting app that is open without using the microphone is not a meeting. No audio, video or screen content is captured.",
-     "Heurística: um aplicativo de reunião conhecido (Teams, Zoom, Webex) está usando o microfone agora, segundo os registros de privacidade do microfone do usuário no Windows (CapabilityAccessManager). A câmera e outros aplicativos não são considerados, e um aplicativo de reunião aberto sem usar o microfone não é reunião. Nenhum conteúdo de áudio, vídeo ou tela é capturado.")
+     "Heurística: um aplicativo de reunião conhecido (Teams, Zoom, Webex) está usando o microfone agora, segundo os registros de privacidade do microfone do usuário no Windows (CapabilityAccessManager). A câmera e outros aplicativos não são considerados, e um aplicativo de reunião aberto sem usar o microfone não é reunião. Nenhum conteúdo de áudio, vídeo ou tela é capturado.", reminders=True)
 _exc("DeferDuringRemoteDesktop", "DeferDuringRdp", 0, "Defer During Remote Desktop Sessions", "Adiar Durante Sessões de Área de Trabalho Remota",
      "Defers while an active Remote Desktop session exists on the device.", "Adia enquanto existe uma sessão ativa de Área de Trabalho Remota no dispositivo.",
      "Detection: WTS session protocol of the active sessions.", "Detecção: protocolo WTS das sessões ativas.")
@@ -654,8 +678,8 @@ _exc("DeferOnBattery", "DeferOnBattery", 0, "Defer When Running On Battery", "Ad
      "Detection: GetSystemPowerStatus.", "Detecção: GetSystemPowerStatus.")
 
 elements("MinimumBatteryLevel", "Cat_Exceptions", ("Configure Minimum Battery Level", "Configurar o Nível Mínimo de Bateria"),
-         ("When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration). 0 turns the check off. Used when Defer When Running On Battery is disabled.",
-          "Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada."),
+         ("When the device runs on battery below this percentage, the automatic restart is deferred (limited by Maximum Exception Duration and, by default, by the absolute deadline). 0 turns the check off. Used when Defer When Running On Battery is disabled.",
+          "Quando o dispositivo está na bateria abaixo deste percentual, a reinicialização automática é adiada (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto). 0 desliga a verificação. Usado quando Adiar Quando em Bateria está desabilitada."),
          [dec("MinimumBatteryPercent", 20, 0, 100, ("Minimum battery (%):", "Bateria mínima (%):"))],
          consumer="PolicySettings.MinimumBatteryPercent -> ExceptionEvaluator")
 
@@ -672,22 +696,22 @@ elements("ProcessExclusionList", "Cat_Exceptions", ("Configure Process Exclusion
          consumer="PolicySettings.CriticalProcesses -> ExceptionEvaluator")
 
 elements("MaximumExceptionDuration", "Cat_Exceptions", ("Configure Maximum Exception Duration", "Configurar a Duração Máxima de Exceção"),
-         ("Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. 0 disables all exceptions.",
-          "Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. 0 desativa todas as exceções."),
+         ("Total time, per cycle, that exceptions (presentation, meeting, battery, RDP, critical applications, locked session, multiple users, Windows Installer) may defer the final countdown. When it is exhausted exceptions are ignored. At the absolute deadline they count only when Configure Deadline Precedence is set to windows and exceptions first. 0 disables all exceptions.",
+          "Tempo total, por ciclo, em que as exceções (apresentação, reunião, bateria, RDP, aplicativos críticos, sessão bloqueada, múltiplos usuários, Windows Installer) podem adiar a contagem final. Esgotado, as exceções são ignoradas. No prazo absoluto elas só contam quando Configurar a Precedência do Prazo está em janelas e exceções primeiro. 0 desativa todas as exceções."),
          [dec("MaximumExceptionMinutes", 120, 0, 1440, ("Maximum (minutes):", "Máximo (minutos):"))],
          consumer="PolicySettings.MaximumExceptionMinutes -> RebootEngine")
 
 elements("LockedSessionBehavior", "Cat_Exceptions", ("Configure Locked Session Behavior", "Configurar o Comportamento com Sessão Bloqueada"),
-         ("ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration).",
-          "ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção)."),
+         ("ContinueCountdown lets the countdown end in a restart even if every user session is locked. DeferWhileLocked treats locked sessions as an exception (limited by Maximum Exception Duration and, by default, by the absolute deadline).",
+          "ContinueCountdown permite que a contagem termine em reinicialização mesmo com todas as sessões bloqueadas. DeferWhileLocked trata a sessão bloqueada como exceção (limitada pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto)."),
          [enum("LockedSessionBehavior", 1, [("ContinueCountdown", 0, ("Continue the countdown", "Continuar a contagem")),
                                              ("DeferWhileLocked", 1, ("Defer while locked", "Adiar enquanto bloqueada"))],
                ("Behavior:", "Comportamento:"))],
          consumer="PolicySettings.LockedSessionBehavior -> ExceptionEvaluator")
 
 elements("SharedDeviceBehavior", "Cat_Exceptions", ("Configure Shared Device Behavior", "Configurar o Comportamento em Dispositivo Compartilhado"),
-         ("A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration).",
-          "O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção)."),
+         ("A device always has one counter. NotifyAllSessions notifies every interactive session (console and RDP); any user can snooze for the device. NotifyConsoleOnly notifies only the console session. DeferWhileMultipleUsers notifies everyone and defers the automatic restart while more than one user is signed in (limited by Maximum Exception Duration and, by default, by the absolute deadline).",
+          "O dispositivo tem sempre um único contador. NotifyAllSessions notifica todas as sessões interativas (console e RDP); qualquer usuário pode adiar pelo dispositivo. NotifyConsoleOnly notifica só a sessão de console. DeferWhileMultipleUsers notifica todos e adia a reinicialização automática enquanto houver mais de um usuário conectado (limitado pela Duração Máxima de Exceção e, por padrão, pelo prazo absoluto)."),
          [enum("SharedDeviceBehavior", 0, [("NotifyAllSessions", 0, ("Notify all sessions", "Notificar todas as sessões")),
                                             ("NotifyConsoleOnly", 1, ("Notify the console session only", "Notificar só a sessão de console")),
                                             ("DeferWhileMultipleUsers", 2, ("Defer while multiple users are signed in", "Adiar com múltiplos usuários conectados"))],
@@ -701,15 +725,16 @@ elements("DialogContent", "Cat_UX", ("Configure Dialog Content", "Configurar o C
           check("ShowUptime", 1, ("Show time since last restart", "Exibir o tempo desde a última reinicialização")),
           check("ShowDeadline", 1, ("Show deadline", "Exibir o prazo")),
           check("ShowRemainingSnoozes", 1, ("Show remaining snoozes", "Exibir os adiamentos restantes")),
-          check("ShowSupportLink", 1, ("Show support link", "Exibir o link de suporte")),
+          check("ShowSupportLink", 1, ("Show support link, phone and e-mail", "Exibir link, telefone e e-mail de suporte")),
           check("ShowProgressBar", 1, ("Show progress bar", "Exibir a barra de progresso"))],
          consumer="PolicySettings.Show* -> ReminderWindow")
 
 boolean("RestartConfirmation", "Cat_UX", "ConfirmRestartNow", 1,
         ("Require Restart Now Confirmation", "Exigir Confirmação do Reiniciar Agora"),
-        ("Asks the user to confirm before Restart now restarts the device, reminding them to save their work.",
-         "Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho."),
-        ("A confirmation is shown.", "Uma confirmação é exibida."), ("Restart now acts immediately.", "Reiniciar agora age imediatamente."),
+        ("Asks the user to confirm before Restart now restarts the device, reminding them to save their work. When other people are signed in to the same computer, the question is always asked and says that their sessions end too.",
+         "Pede confirmação antes que Reiniciar agora reinicie o dispositivo, lembrando de salvar o trabalho. Quando outras pessoas estão conectadas ao mesmo computador, a pergunta é sempre feita e avisa que as sessões delas também terminam."),
+        ("A confirmation is shown.", "Uma confirmação é exibida."),
+        ("Restart now acts immediately, unless other people are signed in.", "Reiniciar agora age imediatamente, a menos que outras pessoas estejam conectadas."),
         consumer="PolicySettings.ConfirmRestartNow -> ReminderWindow")
 
 boolean("UiAutoRestore", "Cat_UX", "UiAutoRestore", 1,
@@ -723,8 +748,8 @@ boolean("UiAutoRestore", "Cat_UX", "UiAutoRestore", 1,
 # ---------------------------------------------------------------- Windows Update Integration
 boolean("DetectPendingRestart", "Cat_WindowsUpdate", "DetectPendingRestart", 1,
         ("Detect Windows Update Pending Restart", "Detectar Reinicialização Pendente do Windows Update"),
-        ("Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is recorded only as a heuristic and never triggers anything alone.",
-         "Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations é registrado só como heurística e nunca dispara nada sozinho."),
+        ("Checks whether Windows needs a restart to finish updates. Reliable signals: Microsoft.Update.SystemInfo.RebootRequired (Windows Update Agent API) and the Component Based Servicing RebootPending key. PendingFileRenameOperations is only written to the service log and never counts.",
+         "Verifica se o Windows precisa reiniciar para concluir atualizações. Sinais confiáveis: Microsoft.Update.SystemInfo.RebootRequired (API do Windows Update Agent) e a chave RebootPending do Component Based Servicing. PendingFileRenameOperations só é gravado no log do serviço e nunca conta."),
         ("The pending state is detected, shown in messages and used by Configure Pending Restart Notification.",
          "O estado pendente é detectado, exibido nas mensagens e usado por Configurar a Notificação de Reinicialização Pendente."),
         ("Pending updates are ignored.", "Atualizações pendentes são ignoradas."),
@@ -745,13 +770,14 @@ elements("PendingRestartNotification", "Cat_WindowsUpdate", ("Configure Pending 
          [enum("PendingRestartNotification", 0, [("KeepUptimeCycle", 0, ("Keep the uptime cycle", "Manter o ciclo de uptime")),
                                                   ("AdvanceCycle", 1, ("Advance notifications and deadline", "Antecipar notificações e prazo"))],
                ("Behavior:", "Comportamento:"))],
-         deps=("Detect Windows Update Pending Restart.", "Detectar Reinicialização Pendente do Windows Update."),
+         deps=("Detect Windows Update Pending Restart must be enabled.", "Detectar Reinicialização Pendente do Windows Update precisa estar habilitada."),
          consumer="PolicySettings.PendingRestartNotification -> DeadlineCalculator")
 
 elements("PendingRestartDeadline", "Cat_WindowsUpdate", ("Configure Pending Restart Deadline", "Configurar o Prazo da Reinicialização Pendente"),
          ("Hours after a pending restart is first detected until the deadline, when AdvanceCycle is selected. Minimum notice and grace periods still apply.",
           "Horas após a primeira detecção da reinicialização pendente até o prazo, quando AdvanceCycle está selecionado. O aviso mínimo e as carências continuam valendo."),
          [dec("PendingRestartDeadlineHours", 72, 1, 720, ("Deadline (hours):", "Prazo (horas):"))],
+         deps=("Configure Pending Restart Notification must be AdvanceCycle.", "Configurar a Notificação de Reinicialização Pendente precisa estar em AdvanceCycle."),
          consumer="PolicySettings.PendingRestartDeadlineHours -> DeadlineCalculator")
 
 boolean("PreventDuplicateNotifications", "Cat_WindowsUpdate", "PreventDuplicateNotifications", 1,
@@ -819,8 +845,8 @@ elements("StageThresholds", "Cat_Advanced", ("Configure Visual Stage Thresholds"
          consumer="PolicySettings.WarningStageHours, CriticalStageHours -> StageResolver")
 
 elements("BootTimeTolerance", "Cat_Advanced", ("Configure Boot Time Tolerance", "Configurar a Tolerância do Horário de Boot"),
-         ("Two calculated kernel boot times closer than this are the same boot. It absorbs clock synchronization adjustments.",
-          "Dois horários de boot do kernel mais próximos que isto são o mesmo boot. Absorve ajustes de sincronização do relógio."),
+         ("Largest difference between two calculated boot times that still counts as the same boot. It absorbs clock synchronization. A new boot is recognized by the identity of the running kernel; this tolerance decides only when that identity is not available.",
+          "Maior diferença entre dois horários de boot calculados que ainda conta como o mesmo boot. Absorve a sincronização do relógio. Um novo boot é reconhecido pela identidade do kernel em execução; esta tolerância só decide quando essa identidade não está disponível."),
          [dec("BootTimeToleranceSeconds", 120, 30, 900, ("Tolerance (seconds):", "Tolerância (segundos):"))],
          consumer="PolicySettings.BootTimeToleranceSeconds -> BootTracker")
 

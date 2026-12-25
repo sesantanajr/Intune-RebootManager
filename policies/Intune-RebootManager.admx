@@ -4,14 +4,15 @@
   https://github.com/sesantanajr/Intune-RebootManager
   Self-contained: no dependency on Windows.admx or other namespaces. Machine policies only.
 -->
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="2.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
-    <target prefix="j365rm" namespace="Jornada365.Policies.RebootManager" />
+    <target prefix="j365rm2" namespace="Jornada365.Policies.RebootManager.V2" />
   </policyNamespaces>
-  <resources minRequiredRevision="1.0" />
+  <resources minRequiredRevision="2.0" />
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_RebootManager_1_0" displayName="$(string.SUPPORTED_RebootManager_1_0)" />
+      <definition name="SUPPORTED_RebootManager_2_0" displayName="$(string.SUPPORTED_RebootManager_2_0)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -157,6 +158,12 @@
           <item displayName="$(string.RestartBehavior_ForceAppsAfterCountdown)"><value><decimal value="2" /></value></item>
         </enum>
       </elements>
+    </policy>
+    <policy name="ReopenAppsAfterRestart" class="Machine" displayName="$(string.ReopenAppsAfterRestart)" explainText="$(string.ReopenAppsAfterRestart_Help)" key="SOFTWARE\Policies\Jornada365\RebootManager" valueName="ReopenAppsAfterRestart">
+      <parentCategory ref="Cat_Enforcement" />
+      <supportedOn ref="SUPPORTED_RebootManager_2_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="NoUserLoggedOnBehavior" class="Machine" displayName="$(string.NoUserLoggedOnBehavior)" explainText="$(string.NoUserLoggedOnBehavior_Help)" key="SOFTWARE\Policies\Jornada365\RebootManager" presentation="$(presentation.NoUserLoggedOnBehavior)">
       <parentCategory ref="Cat_Enforcement" />
