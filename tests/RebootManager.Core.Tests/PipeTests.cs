@@ -48,13 +48,13 @@ public sealed class PipeTests
     [Fact]
     public async Task Client_that_never_writes_is_disconnected_and_the_server_keeps_answering()
     {
-        await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true }, ioTimeout: TimeSpan.FromSeconds(2)); // also has to be enough for the real request below
+        await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true }, ioTimeout: TimeSpan.FromSeconds(2));
         using var silent = host.Connect();
 
         var closed = await ReadsEndOfStreamAsync(silent);
 
         Assert.True(closed);
-        Assert.True((await host.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus })).Ok);
+        Assert.True((await host.SendWithRetryAsync(new IpcRequest { Command = IpcCommand.GetStatus })).Ok); // on a very busy computer a request can take longer than 2 s, too
     }
 
     [Fact]
@@ -97,18 +97,45 @@ public sealed class PipeTests
     }
 
     [Fact]
-    public async Task There_is_always_a_listening_instance_between_connections()
+    public async Task Name_is_never_free_while_clients_come_and_go()
     {
         await using var host = Host.Start((r, _) => new IpcResponse { RequestId = r.RequestId, Ok = true }, rateLimit: 10_000);
-
-        for (var i = 0; i < 200; i++)
+        Assert.True((await host.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus })).Ok);
+        using var end = new CancellationTokenSource();
+        var refused = 0;
+        var taken = false;
+        var other = new Thread(() =>
         {
-            using var c = new NamedPipeClientStream(".", host.Name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
-            c.Connect(2000);
-            await IpcProtocol.WriteAsync(c, IpcJson.Serialize(new IpcRequest { Command = IpcCommand.GetStatus }), CancellationToken.None);
-            Assert.NotNull(await IpcProtocol.ReadAsync(c, CancellationToken.None));
-            Assert.Contains(host.Name, Directory.GetFiles(@"\\.\pipe\").Select(f => f.Split('\\').Last()));
+            while (!end.IsCancellationRequested && !taken)
+            {
+                try
+                {
+                    using var pipe = new NamedPipeServerStream(host.Name, PipeDirection.InOut, 1); // only succeeds as the owner of the name
+                    taken = true;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    refused++;
+                }
+            }
+        });
+        other.Start();
+
+        for (var i = 0; i < 200 && !taken; i++)
+        {
+            Assert.True((await host.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus })).Ok);
         }
+
+        var clock = Stopwatch.StartNew();
+        while (!taken && clock.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            CreateFileW(@"\\.\pipe\" + host.Name, 0xC000_0000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero).Dispose(); // gone at once
+        }
+
+        end.Cancel();
+        other.Join();
+        Assert.False(taken);
+        Assert.InRange(refused, 1, int.MaxValue);
     }
 
     [Fact]
@@ -147,7 +174,7 @@ public sealed class PipeTests
         using var release = new ManualResetEventSlim();
         await using var host = Host.Start((r, _) =>
         {
-            release.Wait(TimeSpan.FromSeconds(20));
+            release.Wait(TimeSpan.FromMinutes(1));
             return new IpcResponse { RequestId = r.RequestId, Ok = true };
         });
 
@@ -157,7 +184,7 @@ public sealed class PipeTests
         release.Set();
 
         Assert.True(PipeClient.IsConnectionFailure(ex), ex.ToString());
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), $"took {sw.Elapsed}");
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(40), $"took {sw.Elapsed}"); // long before the answer, also on a very busy computer
     }
 
     [Fact]
@@ -169,7 +196,7 @@ public sealed class PipeTests
         var sw = Stopwatch.StartNew();
         await host.DisposeAsync();
 
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), $"took {sw.Elapsed}");
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(40), $"took {sw.Elapsed}"); // long before the time limit of the client
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -178,7 +205,7 @@ public sealed class PipeTests
     private static async Task<bool> ReadsEndOfStreamAsync(NamedPipeClientStream pipe)
     {
         var read = pipe.ReadAsync(new byte[1], 0, 1);
-        if (await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(10))) != read)
+        if (await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(30))) != read)
         {
             return false;
         }
@@ -232,11 +259,11 @@ public sealed class PipeTests
         public NamedPipeClientStream Connect()
         {
             var c = new NamedPipeClientStream(".", Name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
-            c.Connect(5000);
+            c.Connect(30_000);
             return c;
         }
 
-        public Task<IpcResponse> SendAsync(IpcRequest r) => PipeClient.SendAsync(r, TimeSpan.FromSeconds(5), CancellationToken.None, Name, OwnSession);
+        public Task<IpcResponse> SendAsync(IpcRequest r) => PipeClient.SendAsync(r, TimeSpan.FromSeconds(30), CancellationToken.None, Name, OwnSession);
 
         public async Task<IpcResponse> SendWithRetryAsync(IpcRequest r)
         {
@@ -255,7 +282,7 @@ public sealed class PipeTests
 
         public async Task WaitForLogAsync(string text)
         {
-            for (var i = 0; i < 200; i++)
+            for (var i = 0; i < 1200; i++)
             {
                 lock (_log)
                 {

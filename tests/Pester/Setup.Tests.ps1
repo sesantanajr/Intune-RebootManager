@@ -93,6 +93,15 @@ Describe 'Package' {
         $bytes | Should -BeGreaterThan 0
     }
 
+    It 'does not take over the mark of a download, with which .NET Framework may refuse a library' {
+        Get-ChildItem -LiteralPath $pkg -Recurse -File | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=3' }
+        $manifest = Test-RmPackageManifest -PackageRoot $pkg
+        [void](Copy-RmPackage -PackageRoot $pkg -Manifest $manifest -Destination $target)
+        $files = @(Get-ChildItem -LiteralPath $target -Recurse -File)
+        $files.Count | Should -BeGreaterThan 0
+        @($files | Get-Item -Stream Zone.Identifier -ErrorAction SilentlyContinue) | Should -BeNullOrEmpty
+    }
+
     It 'refuses a copy that is not the verified file' {
         $manifest = Test-RmPackageManifest -PackageRoot $pkg
         [IO.File]::WriteAllText((Join-Path $pkg 'bin\lib\a.dll'), 'changed after the verification')

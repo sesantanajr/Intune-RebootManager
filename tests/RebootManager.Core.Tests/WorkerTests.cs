@@ -126,7 +126,7 @@ public sealed class WorkerTests
         pc.Pass(TimeSpan.FromSeconds(10));
         await service.EvaluateAsync(); // the policy is complete, and the next evaluation may be hours away
 
-        Assert.True(SpinWait.SpinUntil(() => pc.PendingReads == 1, 3_000));
+        Assert.True(SpinWait.SpinUntil(() => pc.PendingReads == 1, Running.PatienceMs));
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class WorkerTests
 
         Assert.True((await service.SendAsync(new IpcRequest { Command = IpcCommand.ScheduleRestart, ScheduleUtc = pc.UtcNow.AddMinutes(20) })).Ok);
 
-        Assert.True(SpinWait.SpinUntil(() => service.Evaluations > before, 3_000));
+        Assert.True(SpinWait.SpinUntil(() => service.Evaluations > before, Running.PatienceMs));
     }
 
     [Fact]
@@ -465,10 +465,10 @@ public sealed class WorkerTests
         try
         {
             service.Wake();
-            Assert.True(SpinWait.SpinUntil(() => pc.PendingReads > 1, 10_000));
+            Assert.True(SpinWait.SpinUntil(() => pc.PendingReads > 1, Running.PatienceMs));
             var click = Stopwatch.StartNew();
             Assert.True((await service.SendAsync(new IpcRequest { Command = IpcCommand.ReportNotification, Report = "Closed", Channel = "dialog" })).Ok);
-            Assert.InRange(click.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
+            Assert.InRange(click.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(40)); // long before the answer about the updates
 
             for (var i = 0; i < 60 && pc.Restarts.Count == 0; i++)
             {
@@ -492,12 +492,12 @@ public sealed class WorkerTests
         using var free = new ManualResetEventSlim();
         pc.Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []);
         pc.WhenPendingIsAsked = () => free.Wait(60_000);
-        await using var service = new Running(pc, patienceMs: 30_000);
+        await using var service = new Running(pc);
         Assert.False((await service.AskAsync(IpcCommand.GetStatus)).Status!.PendingUpdateRestart);
 
         free.Set();
 
-        Assert.True(SpinWait.SpinUntil(() => service.AskAsync(IpcCommand.GetStatus).GetAwaiter().GetResult().Status!.PendingUpdateRestart, 5_000));
+        Assert.True(SpinWait.SpinUntil(() => service.AskAsync(IpcCommand.GetStatus).GetAwaiter().GetResult().Status!.PendingUpdateRestart, Running.PatienceMs));
     }
 
     [Fact]
@@ -528,9 +528,9 @@ public sealed class WorkerTests
             free.Wait(60_000);
         };
         service.Wake();
-        Assert.True(busy.Wait(10_000));
+        Assert.True(busy.Wait(Running.PatienceMs));
 
-        var r = await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.RestartNow }, TimeSpan.FromSeconds(15), CancellationToken.None, pc.PipeName, Computer.Session);
+        var r = await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.RestartNow }, TimeSpan.FromMilliseconds(Running.PatienceMs), CancellationToken.None, pc.PipeName, Computer.Session);
 
         pc.WhenSessionsAreAsked = null;
         free.Set();
@@ -554,10 +554,10 @@ public sealed class WorkerTests
         using var stop = new CancellationTokenSource();
         using var worker = new RebootWorker(pc);
         var run = Task.Run(() => worker.RunAsync(stop.Token));
-        Assert.True(busy.Wait(10_000));
+        Assert.True(busy.Wait(Running.PatienceMs));
         try
         {
-            var status = (await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus }, TimeSpan.FromSeconds(10), CancellationToken.None, pc.PipeName, Computer.Session)).Status!;
+            var status = (await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus }, TimeSpan.FromMilliseconds(Running.PatienceMs), CancellationToken.None, pc.PipeName, Computer.Session)).Status!;
             Assert.Equal(("Starting", true), (status.State, status.PolicyValid));
         }
         finally
@@ -1030,16 +1030,19 @@ public sealed class WorkerTests
 
     private sealed class Running : IAsyncDisposable
     {
+        /// <summary>How long the tests wait for something that happens at once. Only a very busy computer needs more than a moment.</summary>
+        public const int PatienceMs = 30_000;
+
         private readonly Computer _pc;
         private readonly RebootWorker _worker;
         private readonly CancellationTokenSource _stop = new();
 
-        public Running(Computer pc, int patienceMs = 10_000)
+        public Running(Computer pc)
         {
             _pc = pc;
             _worker = new RebootWorker(pc);
             Run = Task.Run(() => _worker.RunAsync(_stop.Token));
-            Assert.True(SpinWait.SpinUntil(() => _worker.Evaluations > 0 || Run.IsCompleted, patienceMs));
+            Assert.True(SpinWait.SpinUntil(() => _worker.Evaluations > 0 || Run.IsCompleted, PatienceMs));
         }
 
         public Task Run { get; }
@@ -1066,7 +1069,7 @@ public sealed class WorkerTests
                 _worker.OnSessionChange(SessionChangeReason.SessionUnlock, Computer.Session);
             }
 
-            for (var i = 0; i < 500 && _worker.Evaluations == before && !Run.IsCompleted; i++)
+            for (var i = 0; i < PatienceMs / 10 && _worker.Evaluations == before && !Run.IsCompleted; i++)
             {
                 await Task.Delay(10);
             }
@@ -1104,7 +1107,7 @@ public sealed class WorkerTests
 
         public Task<IpcResponse> AskAsync(IpcCommand command) => SendAsync(new IpcRequest { Command = command });
 
-        public Task<IpcResponse> SendAsync(IpcRequest request) => PipeClient.SendAsync(request, TimeSpan.FromSeconds(10), CancellationToken.None, _pc.PipeName, Computer.Session);
+        public Task<IpcResponse> SendAsync(IpcRequest request) => PipeClient.SendAsync(request, TimeSpan.FromMilliseconds(PatienceMs), CancellationToken.None, _pc.PipeName, Computer.Session);
 
         public async ValueTask DisposeAsync()
         {

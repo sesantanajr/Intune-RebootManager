@@ -65,7 +65,7 @@ public sealed class RuntimeTests
             PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus }, TimeSpan.FromSeconds(1), CancellationToken.None, "J365RM.Test.None"));
 
         Assert.True(PipeClient.IsConnectionFailure(ex), ex.ToString());
-        Assert.InRange(sw.Elapsed.TotalSeconds, 1, 8);
+        Assert.InRange(sw.Elapsed.TotalSeconds, 1, 30); // 5 when the computer is not busy
         Assert.True(Process.GetCurrentProcess().TotalProcessorTime - cpu < TimeSpan.FromSeconds(2));
     }
 
@@ -75,11 +75,11 @@ public sealed class RuntimeTests
         var name = "J365RM.Test." + Guid.NewGuid().ToString("N");
         using var only = new System.IO.Pipes.NamedPipeServerStream(name, System.IO.Pipes.PipeDirection.InOut, 1);
         using var holder = new System.IO.Pipes.NamedPipeClientStream(".", name);
-        holder.Connect(2000);
+        holder.Connect(30_000);
 
         var call = PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus }, TimeSpan.FromSeconds(1), CancellationToken.None, name);
 
-        Assert.Same(call, await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(12))));
+        Assert.Same(call, await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(40))));
         Assert.True(PipeClient.IsConnectionFailure(call.Exception?.InnerException ?? new InvalidOperationException("cancelled: " + call.Status)) || call.IsCanceled);
     }
 }

@@ -67,7 +67,7 @@ public sealed class AgentTests
             _ => Task.FromResult(++received < 3))
         { RetryDelay = TimeSpan.FromMilliseconds(10) };
 
-        await poller.RunAsync(CancellationToken.None).WaitOrThrow(5000); // ends because the third status says so
+        await poller.RunAsync(CancellationToken.None).WaitOrThrow(30_000); // ends because the third status says so
 
         Assert.Equal(3, received);
     }
@@ -84,7 +84,7 @@ public sealed class AgentTests
             },
             _ => Task.FromResult(seen.Count < 3));
 
-        await poller.RunAsync(CancellationToken.None).WaitOrThrow(5000);
+        await poller.RunAsync(CancellationToken.None).WaitOrThrow(30_000);
 
         Assert.Equal([(IpcCommand.GetStatus, null), (IpcCommand.WaitForUpdate, 41), (IpcCommand.WaitForUpdate, 42)], seen);
     }
@@ -94,7 +94,7 @@ public sealed class AgentTests
     {
         var poller = new StatusPoller((_, _, _) => throw new IOException("no pipe"), _ => Task.FromResult(true)) { RetryDelay = TimeSpan.FromMilliseconds(10), MaxOutage = Pause };
 
-        await poller.RunAsync(CancellationToken.None).WaitOrThrow(5000);
+        await poller.RunAsync(CancellationToken.None).WaitOrThrow(30_000);
     }
 
     [Theory]
@@ -279,6 +279,6 @@ public sealed class AgentTests
     private static async Task RunForAsync(StatusPoller poller, double ms)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(ms));
-        await poller.RunAsync(stop.Token).WaitOrThrow(5000);
+        await poller.RunAsync(stop.Token).WaitOrThrow(30_000);
     }
 }

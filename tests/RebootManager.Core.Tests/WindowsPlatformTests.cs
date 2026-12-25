@@ -38,7 +38,7 @@ public sealed class WindowsPlatformTests
     [Fact]
     public void Kernel_identity_stays_the_same_until_its_key_disappears()
     {
-        var path = @"Software\RebootManager.Tests\" + Guid.NewGuid().ToString("N");
+        var path = @"Software\RebootManager.Tests." + Guid.NewGuid().ToString("N");
         try
         {
             var first = KernelSession.ReadOrCreate(Registry.CurrentUser, path);
@@ -56,14 +56,14 @@ public sealed class WindowsPlatformTests
         }
         finally
         {
-            Registry.CurrentUser.DeleteSubKeyTree(@"Software\RebootManager.Tests", throwOnMissingSubKey: false);
+            Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
         }
     }
 
     [Fact]
     public void Policy_written_while_the_last_change_is_handled_is_noticed_too()
     {
-        var path = @"Software\RebootManager.Tests\" + Guid.NewGuid().ToString("N");
+        var path = @"Software\RebootManager.Tests." + Guid.NewGuid().ToString("N");
         try
         {
             using var policy = Registry.CurrentUser.CreateSubKey(path)!;
@@ -81,18 +81,18 @@ public sealed class WindowsPlatformTests
             watcher.Start();
 
             var clock = Stopwatch.StartNew();
-            while (seen == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
+            while (seen == 0 && clock.Elapsed < TimeSpan.FromSeconds(30))
             {
                 policy.SetValue("ManagementMode", (int)clock.ElapsedMilliseconds); // until the watcher has begun
                 Thread.Sleep(200);
             }
 
-            Assert.True(changes.TryTake(out _, 5_000), "the first change was not noticed");
-            Assert.True(changes.TryTake(out _, 5_000), "the change during the first notification was not noticed");
+            Assert.True(changes.TryTake(out _, 30_000), "the first change was not noticed");
+            Assert.True(changes.TryTake(out _, 30_000), "the change during the first notification was not noticed");
         }
         finally
         {
-            Registry.CurrentUser.DeleteSubKeyTree(@"Software\RebootManager.Tests", throwOnMissingSubKey: false);
+            Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
         }
     }
 
