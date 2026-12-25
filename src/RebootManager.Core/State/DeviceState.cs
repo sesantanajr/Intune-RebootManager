@@ -93,6 +93,9 @@ public sealed class CycleState
     public long LastSeenUnbiasedMs { get; set; }
     public DateTime LastSeenUtc { get; set; }
 
+    /// <summary>What the times of this cycle count. Null in states written by version 1.0.</summary>
+    public UptimeCalculation? Clock { get; set; }
+
     /// <summary>Cycle time of the first run or of a state recovery (first installation grace period).</summary>
     public long? FirstRunElapsedMs { get; set; }
 
@@ -104,12 +107,18 @@ public sealed class CycleState
 
     public int SnoozesUsed { get; set; }
     public long? SnoozeUntilElapsedMs { get; set; }
+
+    /// <summary>Always counted with sleep, unlike the other times: it is a time of day.</summary>
     public long? ScheduledRestartElapsedMs { get; set; }
+
     public long? NextNotificationElapsedMs { get; set; }
     public long? LastNotificationElapsedMs { get; set; }
     public long? CountdownStartedElapsedMs { get; set; }
     public long? CountdownEndsElapsedMs { get; set; }
     public bool CountdownUserScheduled { get; set; }
+
+    /// <summary>The countdown already went on once because a restart of the user did not happen.</summary>
+    public bool CountdownProlonged { get; set; }
 
     public long ExceptionConsumedMs { get; set; }
     public long? ExceptionActiveSinceElapsedMs { get; set; }
@@ -145,16 +154,35 @@ public sealed class CycleState
     /// <summary>Forgets a running countdown and a restart request that no longer apply.</summary>
     public void ClearRestart()
     {
+        ClearCountdown();
+        ClearRequest();
+    }
+
+    public void ClearCountdown()
+    {
         CountdownStartedElapsedMs = null;
         CountdownEndsElapsedMs = null;
         CountdownUserScheduled = false;
+        CountdownProlonged = false;
+    }
+
+    public void ClearRequest()
+    {
         RestartRequestId = null;
         RestartRequestUserInitiated = false;
         RestartRequestedUtc = null;
         RestartRequestedElapsedMs = null;
     }
 
-    public void ResetTimers()
+    public void ForgetAttempts()
+    {
+        RestartAttempts = 0;
+        RetryNotBeforeElapsedMs = null;
+        AutomaticRestartSuspended = false;
+    }
+
+    /// <summary>The reminders start over, as before the first one. The uptime and what is known about the device stay.</summary>
+    public void StartOver()
     {
         FirstNotificationUtc = null;
         FirstNotificationElapsedMs = null;
@@ -164,24 +192,33 @@ public sealed class CycleState
         ScheduledRestartElapsedMs = null;
         NextNotificationElapsedMs = null;
         LastNotificationElapsedMs = null;
-        CountdownStartedElapsedMs = null;
-        CountdownEndsElapsedMs = null;
-        CountdownUserScheduled = false;
         ExceptionConsumedMs = 0;
         ExceptionActiveSinceElapsedMs = null;
         ExceptionReasons = [];
         GraceFloorElapsedMs = null;
         GraceExtensions = 0;
-        PendingDetectedElapsedMs = null;
-        RestartRequestId = null;
-        RestartRequestUserInitiated = false;
-        RestartRequestedUtc = null;
-        RestartRequestedElapsedMs = null;
-        RestartAttempts = 0;
-        RetryNotBeforeElapsedMs = null;
-        AutomaticRestartSuspended = false;
         AuditWarningLogged = false;
         AuditDeadlineLogged = false;
         DeadlineLogged = false;
+        ClearRestart();
+        ForgetAttempts();
+    }
+
+    /// <summary>Keeps every running time where it is for people when the policy starts to count the uptime in another way.</summary>
+    /// <param name="ms">New reading of the cycle clock minus the old one.</param>
+    public void MoveTimers(long ms)
+    {
+        FirstRunElapsedMs += ms;
+        FirstNotificationElapsedMs += ms;
+        SnoozeUntilElapsedMs += ms;
+        NextNotificationElapsedMs += ms;
+        LastNotificationElapsedMs += ms;
+        CountdownStartedElapsedMs += ms;
+        CountdownEndsElapsedMs += ms;
+        ExceptionActiveSinceElapsedMs += ms;
+        GraceFloorElapsedMs += ms;
+        PendingDetectedElapsedMs += ms;
+        RestartRequestedElapsedMs += ms;
+        RetryNotBeforeElapsedMs += ms;
     }
 }

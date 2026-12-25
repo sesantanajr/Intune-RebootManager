@@ -101,6 +101,74 @@ public sealed class BootIdentityTests
         }
     }
 
+    /// <summary>Version 1.0 could not restart a computer with a user signed in (error 1191): it gave up after its last attempt.</summary>
+    [Fact]
+    public void Computer_that_version_1_0_could_not_restart_starts_over_with_the_notice_of_the_policy()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(121));
+        m.Eval();
+        for (var i = 0; i < 5; i++)
+        {
+            m.RunUntil(x => x.CanSnooze, TimeSpan.FromHours(20));
+            Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            var d = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(50));
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "(1191)");
+            m.State.RestartHistory.Add(new RestartRecord { Id = d.Restart.Id, RequestedUtc = m.Now, ElapsedAtRequestMs = d.ElapsedMs }); // 1.0 kept it
+        }
+
+        m.State.RestartBlockedUntilUtc = m.Now.AddHours(20);
+        Assert.True(m.State.Cycle!.AutomaticRestartSuspended);
+        var cycle = m.State.Cycle.CycleId;
+        m.Advance(TimeSpan.FromHours(40));
+
+        m.Engine.ForgetFailedRestarts();
+
+        var upgrade = m.Now;
+        var first = m.Eval();
+        Assert.Equal(cycle, first.CycleId);
+        Assert.True(first.NotificationDue);
+        Assert.Equal(upgrade.AddHours(m.Policy.MinimumNoticeHours), first.DeadlineUtc!.Value, TimeSpan.FromSeconds(1));
+        m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(6));
+        Assert.Equal(upgrade.AddHours(m.Policy.MinimumNoticeHours), m.Now, TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
+    public void Update_of_the_program_keeps_the_reminders_of_a_computer_without_failed_restarts()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(125));
+        m.Eval();
+        Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+        var before = m.Eval();
+
+        m.Engine.ForgetFailedRestarts();
+
+        var after = m.Eval();
+        Assert.Equal((before.SnoozesUsed, before.SnoozeUntilUtc, before.DeadlineUtc), (after.SnoozesUsed, after.SnoozeUntilUtc, after.DeadlineUtc));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Fast_startup_before_the_installation_does_not_shorten_its_grace_period(bool recovered)
+    {
+        var m = new TestMachine(TestMachine.Enforce(p => p with { AcceptHybridShutdown = true }), TimeSpan.FromHours(400)) { Kernel = "first" };
+        m.Boot = new BootObservation { PreviousShutdown = ShutdownKind.Restart, LastHybridBootUtc = m.Now.AddHours(-200) };
+        if (recovered)
+        {
+            m.Engine.RecoverFromCorruption(m.Ctx, m.Policy, "test");
+        }
+
+        var start = m.Now;
+        Assert.InRange(TimeSpan.FromMilliseconds(m.Eval().ElapsedMs).TotalHours, 199.9, 200.1); // since the accepted boot, in the first reminder
+        m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(48));
+
+        Assert.True(m.Now - start >= TimeSpan.FromHours(m.Policy.FirstInstallGraceHours), $"restart {m.Now - start} after the installation");
+    }
+
     [Fact]
     public void Boot_that_the_policy_does_not_accept_ends_the_pending_restart_without_confirming_it()
     {

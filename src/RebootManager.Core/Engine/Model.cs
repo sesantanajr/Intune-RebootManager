@@ -184,6 +184,9 @@ public sealed record EvaluationContext
     public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Utc;
     public BootObservation Boot { get; init; } = BootObservation.Unknown;
     public IReadOnlyList<SessionInfo> Sessions { get; init; } = [];
+
+    /// <summary>False when Windows did not tell who is signed in: somebody may be working.</summary>
+    public bool SessionsKnown { get; init; } = true;
     public ExceptionSignals Signals { get; init; } = ExceptionSignals.None;
     public PendingRestartInfo Pending { get; init; } = PendingRestartInfo.None;
     public bool SystemShuttingDown { get; init; }

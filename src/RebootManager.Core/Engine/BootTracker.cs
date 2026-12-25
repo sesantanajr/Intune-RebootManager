@@ -44,6 +44,7 @@ public static class BootTracker
             s.FirstSeenUtc ??= ctx.UtcNow;
             ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
                 $"First observation of this device. Kernel boot {kernelBoot:O}; cycle {c.CycleId} starts at that boot."));
+            AcceptHybridBoot(s, ctx, p, kernelBoot, tol, ev);
             return new BootUpdate(true, false, !ctx.Boot.Available);
         }
 
@@ -97,22 +98,9 @@ public static class BootTracker
             c.KernelBootUtc = kernelBoot;
         }
 
-        if (ctx.Boot.LastHybridBootUtc is DateTime hb && hb > c.KernelBootUtc.AddMilliseconds(tol) && hb > (c.LastHybridHandledUtc ?? DateTime.MinValue))
+        if (AcceptHybridBoot(s, ctx, p, kernelBoot, tol, ev))
         {
-            c.LastHybridHandledUtc = hb;
-            if (IsAccepted(p, BootKind.HybridBoot))
-            {
-                var since = (long)Math.Max(0, (ctx.UtcNow - hb).TotalMilliseconds);
-                var prev = c;
-                s.Cycle = c = NewCycle(kernelBoot, hb, BootKind.HybridBoot, Math.Max(0, ctx.BiasedMs - since), Math.Max(0, ctx.UnbiasedMs - since), ctx);
-                c.LastHybridHandledUtc = hb;
-                ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
-                    $"Fast Startup boot at {hb:O} accepted by policy. Previous cycle {prev.CycleId} closed; new cycle {c.CycleId}."));
-                return new BootUpdate(true, true, !ctx.Boot.Available);
-            }
-
-            ev.Add(new EngineEvent(EventIds.BootNotAccepted, EventLevel.Information,
-                $"Fast Startup boot at {hb:O} does not satisfy the policy (hybrid shutdown not accepted). The cycle continues."));
+            return new BootUpdate(true, true, !ctx.Boot.Available);
         }
 
         var resumed = false;
@@ -133,6 +121,40 @@ public static class BootTracker
         var sinceLastSeen = ctx.BiasedMs - c.LastSeenBiasedMs;
         Touch(c, ctx);
         return new BootUpdate(false, resumed, !ctx.Boot.Available, sinceLastSeen);
+    }
+
+    /// <summary>Handles a Fast Startup boot that was not seen before.</summary>
+    /// <returns>True when the policy accepts it and a new cycle began at that boot.</returns>
+    private static bool AcceptHybridBoot(DeviceState s, EvaluationContext ctx, PolicySettings p, DateTime kernelBoot, long tol, List<EngineEvent> ev)
+    {
+        var c = s.Cycle!;
+        if (ctx.Boot.LastHybridBootUtc is not DateTime hb || hb <= c.KernelBootUtc.AddMilliseconds(tol) || hb <= (c.LastHybridHandledUtc ?? DateTime.MinValue))
+        {
+            return false;
+        }
+
+        c.LastHybridHandledUtc = hb;
+        if (!IsAccepted(p, BootKind.HybridBoot))
+        {
+            ev.Add(new EngineEvent(EventIds.BootNotAccepted, EventLevel.Information,
+                $"Fast Startup boot at {hb:O} does not satisfy the policy (hybrid shutdown not accepted). The cycle continues."));
+            return false;
+        }
+
+        var since = (long)Math.Max(0, (ctx.UtcNow - hb).TotalMilliseconds);
+        var next = NewCycle(kernelBoot, hb, BootKind.HybridBoot, Math.Max(0, ctx.BiasedMs - since), Math.Max(0, ctx.UnbiasedMs - since), ctx);
+        next.LastHybridHandledUtc = hb;
+        var sinceFirstRun = c.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs) - c.FirstRunElapsedMs;
+        if (sinceFirstRun < since)
+        {
+            // The boot is older than the first run: it does not end the grace period of the installation.
+            next.FirstRunElapsedMs = next.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs) - sinceFirstRun;
+        }
+
+        s.Cycle = next;
+        ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
+            $"Fast Startup boot at {hb:O} accepted by policy. Previous cycle {c.CycleId} closed; new cycle {next.CycleId}."));
+        return true;
     }
 
     private static bool IsNewKernel(CycleState c, EvaluationContext ctx, DateTime kernelBoot, long tol)

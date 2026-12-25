@@ -326,8 +326,9 @@ internal sealed class RebootWorker : IDisposable
         {
             // Re-read the policy right before acting: a policy removed or switched to audit in the last minutes cancels the restart.
             var fresh = PolicyLoader.Load(_env.PolicySource);
-            if (!_engine.ConfirmAutomaticRestart(fresh.Settings, fresh.IsValid, request.Id))
+            if (!fresh.IsValid || !RebootEngine.IsAutomaticRestartMode(RebootEngine.ResolveMode(fresh.Settings)))
             {
+                _engine.WithdrawRestart(request.Id, "the policy no longer allows automatic restarts");
                 SaveState();
                 Wake();
                 return null;

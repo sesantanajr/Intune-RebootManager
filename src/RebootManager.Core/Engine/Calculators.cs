@@ -82,7 +82,12 @@ public static class DeadlineCalculator
         return (warn, deadline);
     }
 
-    public static long Compute(PolicySettings p, CycleState c, long baseDeadline, long warnAt)
+    /// <param name="p">Policy in use.</param>
+    /// <param name="c">State of the cycle.</param>
+    /// <param name="baseDeadline">Deadline of the policy alone.</param>
+    /// <param name="warnAt">First reminder.</param>
+    /// <param name="withGrace">Include what was added after a logon or a resume.</param>
+    public static long Compute(PolicySettings p, CycleState c, long baseDeadline, long warnAt, bool withGrace = true)
     {
         var deadline = baseDeadline;
         if (c.FirstNotificationElapsedMs is long fn)
@@ -106,7 +111,7 @@ public static class DeadlineCalculator
             deadline = Math.Max(deadline, fr + p.FirstInstallGraceMs);
         }
 
-        if (c.GraceFloorElapsedMs is long gf)
+        if (withGrace && c.GraceFloorElapsedMs is long gf)
         {
             deadline = Math.Max(deadline, gf);
         }
@@ -260,11 +265,6 @@ public static class StageResolver
 {
     public static Stage Resolve(PolicySettings p, CycleState c, long elapsed, long deadline, bool snoozesExhausted, bool finalDue)
     {
-        if (c.CountdownEndsElapsedMs is not null)
-        {
-            return Stage.FinalCountdown;
-        }
-
         var toDeadline = deadline - elapsed;
         if (finalDue || snoozesExhausted || toDeadline <= p.CriticalStageMs)
         {

@@ -617,22 +617,37 @@ public class EngineTests
     }
 
     [Fact]
-    public void Reboot_loop_protection_blocks_repeated_early_restarts()
+    public void Reboot_loop_protection_stops_restarts_that_follow_each_other()
     {
-        var p = TestMachine.Enforce(x => x with { MaximumUptimeHours = 4, WarningThresholdHours = 1, MinimumNoticeHours = 0, FirstInstallGraceHours = 0, SnoozeEnabled = false });
-        var m = new TestMachine(p, TimeSpan.FromMinutes(1));
-        m.State.RestartHistory.Add(new RestartRecord { Id = Guid.NewGuid(), RequestedUtc = m.Now.AddHours(-2), ElapsedAtRequestMs = 10 * 60_000 });
-        m.State.RestartHistory.Add(new RestartRecord { Id = Guid.NewGuid(), RequestedUtc = m.Now.AddHours(-1), ElapsedAtRequestMs = 10 * 60_000 });
-        var m2 = new TestMachine(p, TimeSpan.FromMinutes(1)) { State = m.State };
-        m2.Engine = new RebootEngine(m2.State);
-        // Force the deadline right after boot (the situation a loop would create).
-        m2.Eval();
-        m2.State.Cycle!.FirstNotificationElapsedMs = 0;
-        m2.State.Cycle.CountdownEndsElapsedMs = 5 * 60_000;
-        m2.State.Cycle.CountdownStartedElapsedMs = 0;
-        var d = m2.RunUntil(x => x.Events.Any(e => e.Id == EventIds.RebootLoopProtection), TimeSpan.FromMinutes(10), x => Assert.Null(x.Restart));
+        // Windows still reports a waiting update after every restart, and the user postpones the reminder once each time.
+        var m = new TestMachine(TestMachine.Enforce(p => p with
+        {
+            PendingRestartNotification = PendingRestartNotification.AdvanceCycle,
+            MinimumNoticeHours = 0,
+            FirstInstallGraceHours = 0,
+            MaximumSnoozes = 1,
+            SnoozeSequence = "15",
+            FinalCountdownMinutes = 5,
+        }), TimeSpan.FromMinutes(1)) { Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []) };
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.NotNull(PostponeOnce().Restart);
+            m.Reboot(ShutdownKind.Restart, TimeSpan.FromMinutes(1));
+        }
+
+        var d = PostponeOnce();
+
         Assert.Null(d.Restart);
-        Assert.NotNull(m2.State.RestartBlockedUntilUtc);
+        Assert.Contains(d.Events, e => e.Id == EventIds.RebootLoopProtection);
+        Assert.NotNull(m.State.RestartBlockedUntilUtc);
+        Assert.Equal("RebootLoopProtection", m.Eval().DeferralReason);
+
+        EngineDecision PostponeOnce()
+        {
+            m.Eval();
+            Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+            return m.RunUntil(x => x.Restart is not null || x.Events.Any(e => e.Id == EventIds.RebootLoopProtection), H);
+        }
     }
 
     [Fact]
@@ -714,16 +729,6 @@ public class EngineTests
         var r = m.Engine.Snooze(m.Policy, m.Ctx, 60, "alice");
         Assert.True(r.Accepted);
         Assert.Equal(60, (int)(r.Decision.SnoozeUntilUtc!.Value - m.Now).TotalMinutes);
-    }
-
-    [Fact]
-    public void Fresh_policy_rechecked_before_restart_can_cancel_it()
-    {
-        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(167.9));
-        var d = m.RunUntil(x => x.Restart is not null, H);
-        Assert.False(m.Engine.ConfirmAutomaticRestart(m.Policy with { Enabled = false }, true, d.Restart!.Id));
-        Assert.Null(m.State.Cycle!.RestartRequestId);
-        Assert.Contains(m.Eval().Events, e => e.Id == EventIds.CountdownCancelled);
     }
 
     [Fact]
