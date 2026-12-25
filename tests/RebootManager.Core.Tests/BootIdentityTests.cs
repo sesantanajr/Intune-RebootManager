@@ -166,8 +166,11 @@ public sealed class BootIdentityTests
 
         m.Engine.ForgetFailedRestarts();
 
+        Assert.Empty(m.State.RestartHistory);
+        Assert.Null(m.State.RestartBlockedUntilUtc);
         var upgrade = m.Now;
         var first = m.Eval();
+        Assert.Contains("are forgotten", Assert.Single(first.Events, e => e.Id == EventIds.ApplicationUpdated).Message);
         Assert.Equal(cycle, first.CycleId);
         Assert.True(first.NotificationDue);
         Assert.Equal(upgrade.AddHours(m.Policy.MinimumNoticeHours), first.DeadlineUtc!.Value, TimeSpan.FromSeconds(1));
@@ -219,6 +222,20 @@ public sealed class BootIdentityTests
     {
         m.Eval();
         return m.State.Cycle!.GraceFloorElapsedMs;
+    }
+
+    [Fact]
+    public void Update_of_the_program_while_an_attempt_is_under_way_forgets_that_attempt_too()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(168));
+        m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(5)); // an application blocks it, and the setup comes
+
+        m.Engine.ForgetFailedRestarts();
+
+        var d = m.Eval();
+        Assert.Equal(EngineState.Warning, d.State);
+        Assert.True(d.NotificationDue);
+        Assert.Equal(0, m.State.Cycle!.RestartAttempts);
     }
 
     [Fact]
@@ -335,6 +352,21 @@ public sealed class BootIdentityTests
         m.RunUntil(d => d.State == EngineState.RestartPending, TimeSpan.FromMinutes(11)); // an application blocks this one
 
         Assert.True(m.State.Cycle!.AutomaticRestartSuspended);
+    }
+
+    [Fact]
+    public void Attempt_that_ends_in_a_shutdown_leaves_the_failed_ones_before_it()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { AcceptFullShutdown = false }), TimeSpan.FromHours(167));
+        m.RunUntil(d => d.Restart is not null, TimeSpan.FromHours(2));
+        m.RunUntil(d => d.State == EngineState.RestartPending, TimeSpan.FromMinutes(11)); // an application blocks this one
+        m.RunUntil(d => d.Restart is not null, TimeSpan.FromHours(2));
+        Assert.Equal(2, m.State.Cycle!.RestartAttempts);
+
+        m.Reboot(ShutdownKind.PowerOff, TimeSpan.FromMinutes(1));
+        m.Eval();
+
+        Assert.Equal(1, m.State.Cycle!.RestartAttempts);
     }
 
     [Fact]

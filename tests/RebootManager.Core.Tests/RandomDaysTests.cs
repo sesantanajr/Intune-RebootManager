@@ -62,6 +62,9 @@ internal sealed class RandomDays
     private bool _irreplaceable; // and Windows accepts no request that takes its place
     private long? _blockedSince; // since when Windows answers every request with that shutdown
     private bool _updatesWait; // what Windows Update said when it answered the last time
+    private long _comparedAt;
+    private bool _holds; // an exception holds the restart, or a countdown runs at whose end there may be one
+    private long _held;
 
     private Guid? _underWay;
     private bool _automaticUnderWay;
@@ -250,6 +253,11 @@ internal sealed class RandomDays
             _automaticCountdown = false;
             _updatesWait = _m.Pending.Required;
         }
+
+        _held = newCycle ? 0 : _holds ? _held + _total - _comparedAt : _held;
+        _holds = d.DeferralReason?.StartsWith("Exception:", StringComparison.Ordinal) == true || _m.State.Cycle!.CountdownEndsElapsedMs is not null;
+        _comparedAt = _total;
+        True(_m.State.Cycle!.ExceptionConsumedMs <= _held + _uptimeTolerance, $"exceptions held the restart for {_held / Minute} min, their budget says {_m.State.Cycle.ExceptionConsumedMs / Minute} min");
 
         var modeChanged = d.Mode != _mode && (_m.PolicySettled || RebootEngine.IsAutomaticRestartMode(d.Mode));
         var enforcementBegins = modeChanged && _mode is { } before && !RebootEngine.IsAutomaticRestartMode(before) && RebootEngine.IsAutomaticRestartMode(d.Mode);

@@ -4,11 +4,10 @@ using RebootManager.Core.State;
 
 namespace RebootManager.Core.Engine;
 
-/// <param name="NewCycle">A boot that satisfies the policy started a new cycle.</param>
 /// <param name="Resumed">The device was asleep, hibernated or in Fast Startup since the last evaluation.</param>
 /// <param name="Inconclusive">The boot information could not be read.</param>
 /// <param name="SinceLastSeenMs">Time since the last evaluation in the same kernel session.</param>
-public sealed record BootUpdate(bool NewCycle, bool Resumed, bool Inconclusive, long SinceLastSeenMs = 0);
+public sealed record BootUpdate(bool Resumed, bool Inconclusive, long SinceLastSeenMs = 0);
 
 /// <summary>Detects new kernel sessions, Fast Startup boots, resumes and clock changes, and decides whether a boot satisfies the policy.
 /// A new kernel session is recognized by its identity, kept in a place that disappears with the kernel. The monotonic tick count and
@@ -46,7 +45,7 @@ public static class BootTracker
             ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
                 $"First observation of this device. Kernel boot {kernelBoot:O}; cycle {c.CycleId} starts at that boot."));
             AcceptHybridBoot(s, ctx, p, kernelBoot, ev);
-            return new BootUpdate(true, false, !ctx.Boot.Available);
+            return new BootUpdate(false, !ctx.Boot.Available);
         }
 
         if (IsNewKernel(c, ctx, kernelBoot, tol))
@@ -74,7 +73,7 @@ public static class BootTracker
                 c.State = prev.RestartRequestId is not null ? EngineState.RestartCompleted : EngineState.Monitoring;
                 ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
                     $"Valid boot ({kind}) at {kernelBoot:O}. Previous cycle {prev.CycleId} closed; new cycle {c.CycleId}."));
-                return new BootUpdate(true, false, !ctx.Boot.Available);
+                return new BootUpdate(false, !ctx.Boot.Available);
             }
 
             // Boot not accepted (full shutdown while AcceptFullShutdown is disabled): uptime keeps accumulating.
@@ -97,7 +96,7 @@ public static class BootTracker
             Touch(c, ctx);
             ev.Add(new EngineEvent(EventIds.BootNotAccepted, EventLevel.Warning,
                 $"Boot at {kernelBoot:O} ({kind}) does not satisfy the policy (Accept Full Shutdown is disabled). Cycle {c.CycleId} continues."));
-            return new BootUpdate(false, true, !ctx.Boot.Available);
+            return new BootUpdate(true, !ctx.Boot.Available);
         }
 
         // Same kernel session.
@@ -110,7 +109,7 @@ public static class BootTracker
 
         if (AcceptHybridBoot(s, ctx, p, kernelBoot, ev))
         {
-            return new BootUpdate(true, true, !ctx.Boot.Available);
+            return new BootUpdate(true, !ctx.Boot.Available);
         }
 
         var resumed = false;
@@ -130,7 +129,7 @@ public static class BootTracker
 
         var sinceLastSeen = ctx.BiasedMs - c.LastSeenBiasedMs;
         Touch(c, ctx);
-        return new BootUpdate(false, resumed, !ctx.Boot.Available, sinceLastSeen);
+        return new BootUpdate(resumed, !ctx.Boot.Available, sinceLastSeen);
     }
 
     /// <summary>Handles a Fast Startup boot that was not seen before.</summary>

@@ -92,6 +92,8 @@ Restart
 * When a program ended right after it had connected to the service, the name of the pipe was free for a moment.
 * Boots were recognized twice or not at all in some cases, for example after the clock had been set back, and a boot that does not count
   could be reported as "restart confirmed". An attempt that ended because the computer was shut down counted as a failed one.
+* While the calendar or a missing user held a restart, that time used up `MaximumExceptionMinutes`. A meeting on the next day then did
+  not hold the restart any more.
 * A countdown that ran while the computer was asleep or while nobody was signed in could be too short to be seen. It is now shown again,
   normally for at least five minutes.
 
@@ -127,8 +129,9 @@ Installer and scripts
 * `Get-Configuration.ps1` showed nothing when it was started with `-File`, and `Get-Help` did not show the help of the scripts.
 * Diagnostics tool: a mistyped command counted as success, `status --json` was not JSON when the service did not answer, and
   `preview --stage` accepted wrong names.
-* Log lines were lost while another program had the log open. The anonymized diagnostics package could keep a name that has the same
-  length as another one.
+* Log lines were lost while another program had the log open. The hours of uptime in the events had a decimal comma or a decimal point,
+  depending on the language of the computer, and event 1604 came every minute while Windows was shutting down.
+* The anonymized diagnostics package could keep a name that has the same length as another one.
 
 Policies
 

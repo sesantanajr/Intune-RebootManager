@@ -677,6 +677,10 @@ public sealed class RebootEngine(DeviceState state)
 
     private string? Gate(PolicySettings p, EvaluationContext ctx, CycleState c, long elapsed, bool absoluteDue, DateTime local, Builder b)
     {
+        // The budget of the exceptions only counts the time that they hold the restart, not the time that something else holds it.
+        // At the end of a countdown the exception also costs that countdown, because the user gets another one after it.
+        var heldSince = c.ExceptionActiveSinceElapsedMs ?? c.CountdownStartedElapsedMs;
+        c.ExceptionActiveSinceElapsedMs = null;
         if (State.RestartBlockedUntilUtc is DateTime blocked)
         {
             // The date comes from the system clock: a clock that was wrong at that moment cannot suspend restarts for longer than a day.
@@ -715,15 +719,9 @@ public sealed class RebootEngine(DeviceState state)
             if (p.MaximumExceptionMs > 0)
             {
                 var active = ExceptionEvaluator.Active(p, ctx);
-                b.ActiveExceptions = active;
                 if (active.Count > 0)
                 {
-                    // At the end of a countdown the exception also costs that countdown, because the user gets another one after it.
-                    if ((c.ExceptionActiveSinceElapsedMs ?? c.CountdownStartedElapsedMs) is long since)
-                    {
-                        c.ExceptionConsumedMs += Math.Max(0, elapsed - since);
-                    }
-
+                    c.ExceptionConsumedMs += Math.Max(0, elapsed - (heldSince ?? elapsed));
                     c.ExceptionActiveSinceElapsedMs = elapsed;
                     if (c.ExceptionConsumedMs < p.MaximumExceptionMs)
                     {
@@ -739,10 +737,6 @@ public sealed class RebootEngine(DeviceState state)
 
                     b.Events.Add(new EngineEvent(EventIds.ExceptionBudgetExhausted, EventLevel.Warning,
                         $"Exception budget of {p.MaximumExceptionMinutes} min exhausted; exceptions ({string.Join(", ", active)}) are ignored."));
-                }
-                else
-                {
-                    c.ExceptionActiveSinceElapsedMs = null;
                 }
             }
         }
@@ -923,7 +917,6 @@ public sealed class RebootEngine(DeviceState state)
         public long? UptimeDeadline { get; set; }
         public RestartRequest? Restart { get; set; }
         public string? Deferral { get; set; }
-        public IReadOnlyList<string> ActiveExceptions { get; set; } = [];
         public bool NotificationDue { get; set; }
         public TimeSpan? CalendarWait { get; set; }
 
@@ -976,7 +969,6 @@ public sealed class RebootEngine(DeviceState state)
                 NotificationDue = NotificationDue,
                 NotificationSeq = engine.State.NotificationSeq,
                 Restart = Restart,
-                ActiveExceptions = ActiveExceptions,
                 DeferralReason = Deferral,
                 Compliance = compliance,
                 PendingUpdateRestart = pending,

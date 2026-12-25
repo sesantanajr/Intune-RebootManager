@@ -74,7 +74,7 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 
 | ID | Nome | Nível | Onde | Significado |
 |---|---|---|---|---|
-| 1600 | RestartRequested | Aviso ou Informação | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | O pedido de reinicialização foi criado (Aviso: "Restart requested...", com o motivo, o identificador, as opções e a tentativa) e aceito pelo Windows (Informação: "accepted by Windows"). O serviço também grava, somente em arquivo, cada chamada e a resposta do Windows, por exemplo "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." |
+| 1600 | RestartRequested | Aviso ou Informação | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | O pedido de reinicialização foi criado (Aviso: "Restart requested...", com o motivo, o identificador, as opções e, se não foi um usuário quem pediu, a tentativa) e aceito pelo Windows (Informação: "accepted by Windows"). O serviço também grava, somente em arquivo, cada chamada e a resposta do Windows, por exemplo "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." |
 | 1601 | RestartConfirmed | Informação | Arquivo e Log de Eventos | Um novo boot confirmou a reinicialização solicitada. |
 | 1602 | RestartFailed | Erro | Arquivo e Log de Eventos (mais uma entrada somente em arquivo) | A reinicialização não ocorreu: o Windows recusou o pedido, ou não houve novo boot em 10 minutos (3 minutos quando o usuário pediu), por exemplo porque um aplicativo segurou a reinicialização. A mensagem diz se haverá nova tentativa. Se o Windows recusou, a entrada em arquivo tem cada chamada e o código de erro. O erro 1190 significa que outro programa ou usuário agendou um desligamento. O serviço espera até 24 horas por ele sem contar tentativas; depois a reinicialização toma o lugar dele. |
 | 1603 | RebootLoopProtection | Erro | Arquivo e Log de Eventos | A proteção contra loop bloqueou novas reinicializações automáticas por 24 horas. |
@@ -101,6 +101,24 @@ Veja [Registros de log](Registros-de-Log) para formato, níveis e retenção.
 | 2100 | AgentLaunched | Informação | Somente arquivo | O agente foi iniciado em uma sessão de usuário (sessão, usuário e PID). |
 | 2101 | AgentLaunchFailed | Erro ou Aviso | Somente arquivo; o último caso também no Log de Eventos | Erro: `RebootManager.UI.exe` não encontrado ("Run Repair.ps1"). Aviso: o agente não pôde ser iniciado em uma sessão. Aviso: nenhum agente responde durante a contagem final, e o próprio Windows mostra o horário da reinicialização. |
 | 2200 | BrandingInvalid | Aviso | Somente arquivo | Uma imagem de identidade visual foi rejeitada ou não pôde ser atualizada; as imagens internas são usadas. Veja [Identidade visual](Identidade-Visual). |
+
+## Um ciclo completo
+
+O que dizem os eventos de um computador em que o usuário adia uma vez e depois o prazo final o reinicia. À esquerda está o uptime; os
+lembretes repetidos foram omitidos. Os textos são em inglês em qualquer idioma do Windows.
+
+```text
+120:00  1200  Warning phase started at 120.0 h of uptime.
+120:00  1201  Notification 1 (Normal) shown to CONTOSO\alice via toast.
+145:00  1300  Snooze requested by CONTOSO\alice (default).
+145:00  1301  Snooze 1 granted for 480 min.
+167:45  1500  Deadline reached at 167.8 h of uptime (mode MandatoryRestart).
+167:45  1501  Final countdown started (15 min).
+168:00  1600  Restart requested: Maximum uptime deadline. Id 7d1b…; force applications: False; install updates: False; attempt 1.
+168:00  1600  Restart 7d1b… accepted by Windows.
+  0:01  1601  Restart request 7d1b… confirmed: new kernel session started at 2026-03-09T07:01:30.0000000Z.
+  0:01  1010  Valid boot (ColdBootAfterRestart) at 2026-03-09T07:01:30.0000000Z. Previous cycle 55c0… closed; new cycle 9e42….
+```
 
 ## Consultas úteis
 

@@ -244,7 +244,6 @@ public sealed record EngineDecision
     public bool NotificationDue { get; init; }
     public long NotificationSeq { get; init; }
     public RestartRequest? Restart { get; init; }
-    public IReadOnlyList<string> ActiveExceptions { get; init; } = [];
     public string? DeferralReason { get; init; }
     public ComplianceStatus Compliance { get; init; }
     public bool PendingUpdateRestart { get; init; }

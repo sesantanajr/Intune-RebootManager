@@ -69,7 +69,7 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | 1500 | DeadlineReached | Warning | The final countdown of the absolute deadline is due, `FinalCountdownMinutes` before it. A deadline that the last snooze has brought closer writes no 1500. In audit mode the event comes at the deadline itself; the text starts with `[Audit]` and says that the device would be restarted in enforcement mode. |
 | 1501 | CountdownStarted | Warning or Information | Warning: the final countdown started (minutes; also for a restart scheduled by the user). Information: a countdown that nobody could see is shown again for some minutes. |
 | 1502 | CountdownCancelled | Information | The final countdown ended without a restart. The text gives the reason: the restart is not due any more, the policy no longer allows it, or the calendar or an exception holds it. |
-| 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the reason, the request ID, the options and the attempt). Information: Windows accepted the request. The service also writes a file-only entry with every call and its answer, for example "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." If Windows accepts none of the calls, that entry has the ID 1602 and level Error. |
+| 1600 | RestartRequested | Warning or Information | Warning: the engine asks the service to restart (text with the reason, the request ID, the options and, unless a user asked for it, the attempt). Information: Windows accepted the request. The service also writes a file-only entry with every call and its answer, for example "sent to Windows. Calls: InitiateShutdown as signed-in user, reopen apps: accepted." If Windows accepts none of the calls, that entry has the ID 1602 and level Error. |
 | 1601 | RestartConfirmed | Information | A new kernel session confirmed the requested restart. |
 | 1602 | RestartFailed | Error | The restart did not happen (Windows refused the call, or there was no new boot within 10 minutes, 3 minutes when the user asked for it); the text states the reason and what follows (retry after the cooldown or suspension for the cycle). Error 1190 means that another program or user has scheduled a shutdown. The service waits up to 24 hours for it without counting an attempt; then the restart takes its place. |
 | 1603 | RebootLoopProtection | Error | Automatic restarts are blocked for 24 hours (too many restarts, or restarts shortly after boot). |
@@ -86,6 +86,24 @@ The Application log level (Information, Warning, Error) matches the CMTrace line
 | 2100 | AgentLaunched | Information | The user agent started in a session (session ID, user, process ID). File only. |
 | 2101 | AgentLaunchFailed | Warning or Error | Warning: the agent could not be started in a session. Error: the agent executable was not found (run `Repair.ps1`). Both only in the file. Warning in the file and in the Application log: no agent answers during a final countdown, and Windows shows the time of the restart instead. |
 | 2200 | BrandingInvalid | Warning | A branding image was rejected or could not be refreshed; the built-in image is used. File only. |
+
+## A whole cycle
+
+What the events of a computer say when one snooze is used and the deadline then restarts it. On the left is the uptime; repeated
+reminders are left out. The texts are the same in every language of Windows.
+
+```text
+120:00  1200  Warning phase started at 120.0 h of uptime.
+120:00  1201  Notification 1 (Normal) shown to CONTOSO\alice via toast.
+145:00  1300  Snooze requested by CONTOSO\alice (default).
+145:00  1301  Snooze 1 granted for 480 min.
+167:45  1500  Deadline reached at 167.8 h of uptime (mode MandatoryRestart).
+167:45  1501  Final countdown started (15 min).
+168:00  1600  Restart requested: Maximum uptime deadline. Id 7d1b…; force applications: False; install updates: False; attempt 1.
+168:00  1600  Restart 7d1b… accepted by Windows.
+  0:01  1601  Restart request 7d1b… confirmed: new kernel session started at 2026-03-09T07:01:30.0000000Z.
+  0:01  1010  Valid boot (ColdBootAfterRestart) at 2026-03-09T07:01:30.0000000Z. Previous cycle 55c0… closed; new cycle 9e42….
+```
 
 ## Query examples
 

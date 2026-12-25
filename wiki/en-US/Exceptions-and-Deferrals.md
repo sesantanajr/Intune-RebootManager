@@ -35,6 +35,8 @@ An agent reads the presentation, full-screen and microphone signals only if your
 `MaximumExceptionMinutes` (default 120, range 0-1440) is the total time per cycle that exceptions may defer the countdown or restart.
 
 * While an exception is active, the time it holds is added to the consumed budget and the restart is deferred (event 1400).
+* Time in which something else holds the restart does not count: the calendar, a missing user (`NoUserBehavior` = 1) or the protection
+  against restart loops.
 * When the budget is used up, exceptions are ignored for the rest of the cycle (event 1401) and the countdown proceeds.
 * `0` disables **all** exceptions, including the always-on Windows Installer check.
 * The service re-checks exceptions about every 5 minutes while deferring.

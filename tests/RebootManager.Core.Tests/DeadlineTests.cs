@@ -134,6 +134,32 @@ public sealed class DeadlineTests
         Assert.Equal(back + (4 * H), m.Now, Second);
     }
 
+    /// <summary>The service hears of it later, for example because it starts after somebody has signed in.</summary>
+    [Fact]
+    public void Time_after_a_sign_in_begins_at_the_sign_in()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { PostLogonGraceMinutes = 60 }), TimeSpan.FromHours(167.5));
+        m.Eval();
+        m.LastLogon = m.Now.AddMinutes(-20);
+
+        Assert.Equal(m.LastLogon.Value + H, m.Eval().DeadlineUtc!.Value, Second);
+        m.RunUntil(x => x.Restart is not null, 3 * H);
+
+        Assert.Equal(m.LastLogon.Value + H, m.Now, Second);
+    }
+
+    /// <summary>The first reminder comes when the final countdown should already run: then the policy says how much time is left.</summary>
+    [Theory]
+    [InlineData(167.7, 4)]
+    [InlineData(167.75, 0.5)]
+    [InlineData(200, 0.5)]
+    public void First_reminder_after_the_begin_of_the_countdown_is_overdue(double uptime, double hours)
+    {
+        var m = new TestMachine(TestMachine.Enforce(p => p with { OverdueBehavior = OverdueBehavior.FinalCountdownAfterGrace, FirstInstallGraceHours = 0 }), TimeSpan.FromHours(uptime));
+
+        Assert.Equal(m.Now.AddHours(hours), m.Eval().DeadlineUtc!.Value, Second);
+    }
+
     /// <summary>After Fast Startup, which counts as a resume by default, somebody signs in a few seconds later. That is not a second
     /// return, and the grace period of the sign-in is not lost because the resume took the last one.</summary>
     [Theory]

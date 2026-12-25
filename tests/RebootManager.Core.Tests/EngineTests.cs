@@ -288,7 +288,7 @@ public class EngineTests
 
         m.RunUntil(x => x.NotificationDue, TimeSpan.FromHours(4));
 
-        Assert.True(m.Now - since <= TimeSpan.FromMinutes(31), $"the next reminder after {m.Now - since}");
+        Assert.InRange(m.Now - since, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(31));
     }
 
     [Fact]
@@ -514,6 +514,67 @@ public class EngineTests
     }
 
     [Fact]
+    public void Next_look_at_a_restart_that_the_calendar_holds_is_at_the_end_of_that_time()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with
+        {
+            DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst,
+            EvaluationIntervalMinutes = 240,
+            NotificationRepeatMinutes = 1440,
+            ActiveHoursConfigured = true,
+            ActiveHoursStart = 6,
+            ActiveHoursEnd = 9,
+        }), TimeSpan.FromHours(168.25));
+        Assert.Equal(new TimeSpan(7, 15, 0), m.Now.TimeOfDay);
+
+        var d = m.Eval();
+
+        Assert.Equal("ActiveHours", d.DeferralReason);
+        Assert.Equal(TimeSpan.FromMinutes(105), d.NextEvaluation);
+    }
+
+    /// <summary>A meeting holds the restart. Then the calendar or a missing user holds it, and afterwards there is a meeting again.</summary>
+    [Theory]
+    [InlineData("ActiveHours")]
+    [InlineData("WaitingForUserSession")]
+    public void Budget_of_the_exceptions_counts_only_the_time_that_they_hold(string other)
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with
+        {
+            DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst,
+            MaximumExceptionMinutes = 30,
+            ActiveHoursConfigured = other == "ActiveHours",
+            ActiveHoursStart = 7,
+            ActiveHoursEnd = 18,
+            NoUserBehavior = NoUserBehavior.WaitForUser,
+        }), TimeSpan.FromHours(167.75));
+        m.Signals = new ExceptionSignals { MeetingLikely = true };
+        Assert.Equal(new TimeSpan(6, 45, 0), m.Now.TimeOfDay);
+        for (var minutes = 0; minutes < 15; minutes += 5)
+        {
+            Assert.Equal("Exception:Meeting", m.Eval().DeferralReason);
+            m.Advance(TimeSpan.FromMinutes(5));
+        }
+
+        var alice = m.Sessions.ToList();
+        m.Sessions.Clear();
+        if (other == "ActiveHours")
+        {
+            m.Sessions.AddRange(alice);
+        }
+
+        Assert.Equal(other, m.Eval().DeferralReason);
+        m.Advance(TimeSpan.FromHours(11));
+        m.Sessions.Clear();
+        m.Sessions.AddRange(alice);
+
+        Assert.Equal("Exception:Meeting", m.Eval().DeferralReason);
+        var back = m.Now;
+        m.RunUntil(x => x.State == EngineState.FinalWarning, H);
+        Assert.Equal(TimeSpan.FromMinutes(20), m.Now - back); // it had held the restart for ten minutes before
+    }
+
+    [Fact]
     public void Deadline_wins_over_exceptions_at_the_absolute_deadline()
     {
         var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(167.5));
@@ -619,8 +680,10 @@ public class EngineTests
         Assert.True(PolicySettings.Default.ReopenAppsAfterRestart);
     }
 
-    [Fact]
-    public void Reboot_loop_protection_stops_restarts_that_follow_each_other()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Reboot_loop_protection_stops_restarts_that_follow_each_other(bool anotherBefore)
     {
         // Windows still reports a waiting update after every restart, and the user postpones the reminder once each time.
         var m = new TestMachine(TestMachine.Enforce(p => p with
@@ -632,6 +695,11 @@ public class EngineTests
             SnoozeSequence = "15",
             FinalCountdownMinutes = 5,
         }), TimeSpan.FromMinutes(1)) { Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []) };
+        if (anotherBefore)
+        {
+            m.State.RestartHistory.Add(new RestartRecord { Id = Guid.NewGuid(), RequestedUtc = m.Now.AddDays(-3), ElapsedAtRequestMs = 168 * 3_600_000L });
+        }
+
         for (var i = 0; i < 2; i++)
         {
             Assert.NotNull(PostponeOnce().Restart);
@@ -643,6 +711,7 @@ public class EngineTests
         Assert.Null(d.Restart);
         Assert.Null(d.CountdownEndsUtc);
         Assert.Contains("repeated restarts shortly after boot", Assert.Single(d.Events, e => e.Id == EventIds.RebootLoopProtection).Message);
+        Assert.True(d.NotificationDue);
         Assert.NotNull(m.State.RestartBlockedUntilUtc);
         Assert.Equal("RebootLoopProtection", m.Eval().DeferralReason);
 
@@ -786,6 +855,30 @@ public class EngineTests
         var r = m.Engine.Snooze(m.Policy, m.Ctx, 60, "alice");
         Assert.True(r.Accepted);
         Assert.Equal(60, (int)(r.Decision.SnoozeUntilUtc!.Value - m.Now).TotalMinutes);
+    }
+
+    [Fact]
+    public void Without_a_choice_only_the_next_snooze_of_the_policy_is_accepted()
+    {
+        var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
+        m.Eval();
+
+        Assert.Equal(ActionCode.InvalidDuration, m.Engine.Snooze(m.Policy, m.Ctx, 240, "alice").Code);
+        Assert.Equal(ActionCode.Accepted, m.Engine.Snooze(m.Policy, m.Ctx, 480, "alice").Code);
+    }
+
+    [Fact]
+    public void Snoozes_that_the_policy_takes_away_do_not_bring_the_restart_closer()
+    {
+        var m = new TestMachine(TestMachine.Enforce(p => p with { SnoozeSequence = "60" }), TimeSpan.FromHours(121));
+        var deadline = m.Eval().DeadlineUtc;
+        Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+
+        m.Policy = m.Policy with { SnoozeEnabled = false };
+        var d = m.Eval();
+
+        Assert.Equal(deadline, d.DeadlineUtc);
+        Assert.False(d.CanSnooze);
     }
 
     [Fact]

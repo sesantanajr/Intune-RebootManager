@@ -10,6 +10,8 @@ As exceções seguram a contagem final e a reinicialização automática enquant
 
 Cada vez que uma exceção segura a reinicialização, o serviço registra o evento 1400 com os motivos e o tempo usado. Enquanto há exceção, o serviço reavalia a cada 5 minutos.
 
+O tempo em que outra coisa segura a reinicialização não conta: o calendário, a falta de um usuário (`NoUserBehavior` = 1) ou a proteção contra loop.
+
 ## Exceções disponíveis
 
 | Exceção | Política | Padrão | Como é detectada |
