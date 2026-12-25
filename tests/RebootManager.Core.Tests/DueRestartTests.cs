@@ -82,6 +82,51 @@ public sealed class DueRestartTests
     }
 
     [Theory]
+    [InlineData("Shown", false)]
+    [InlineData("Failed", false)]
+    [InlineData("Closed", false)]
+    [InlineData("Ignored", false)]
+    [InlineData("Snooze", false)]
+    [InlineData("Schedule", false)]
+    [InlineData("Shown", true)]
+    [InlineData("Closed", true)]
+    public void Countdown_that_begins_while_a_message_arrives_is_shown(string message, bool chosenByUser)
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(chosenByUser ? 130 : 160));
+        var begin = m.Eval().DeadlineUtc!.Value - TimeSpan.FromMinutes(m.Policy.FinalCountdownMinutes);
+        if (chosenByUser)
+        {
+            Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(2), "alice").Accepted);
+            begin = m.Now.AddHours(2) - TimeSpan.FromMinutes(m.Policy.FinalCountdownMinutes);
+        }
+
+        m.RunUntil(d => m.Now + d.NextEvaluation >= begin, TimeSpan.FromHours(10));
+        Assert.Null(m.State.Cycle!.CountdownEndsElapsedMs);
+        m.Advance(begin - m.Now + Second); // the countdown is due, and the service has not evaluated again yet
+
+        Assert.Equal(EngineState.FinalWarning, Send(m, message).Decision.State);
+        m.Advance(Second);
+        var next = m.Eval();
+        m.Advance(Second);
+
+        Assert.True(next.NotificationDue);
+        Assert.Equal(Stage.FinalCountdown, next.Stage);
+        Assert.False(m.Eval().NotificationDue); // once
+    }
+
+    [Fact]
+    public void Log_names_the_reminder_that_was_shown_and_not_the_stage_of_this_moment()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(160));
+        var d = m.RunUntil(x => x is { NotificationDue: true, Stage: Stage.Critical }, TimeSpan.FromHours(10));
+        m.Advance(d.DeadlineUtc!.Value - m.Now - Minute); // meanwhile the final countdown is due
+
+        var shown = Assert.Single(Send(m, "Shown").Decision.Events, e => e.Id == EventIds.NotificationShown);
+
+        Assert.Contains("(Critical) shown to alice", shown.Message);
+    }
+
+    [Theory]
     [InlineData("Closed")]
     [InlineData("Ignored")]
     [InlineData("Snooze")]

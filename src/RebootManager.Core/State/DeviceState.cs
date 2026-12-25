@@ -21,6 +21,7 @@ public sealed class DeviceState
     public List<RestartRecord> RestartHistory { get; set; } = [];
     public DateTime? RestartBlockedUntilUtc { get; set; }
     public long NotificationSeq { get; set; }
+    public Stage? NotificationStage { get; set; }
     public EffectiveMode? LastMode { get; set; }
 
     /// <summary>Stores the configured (validated) raw values of a valid policy, not the defaults, so that

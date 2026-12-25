@@ -248,7 +248,7 @@ public sealed class RebootEngine(DeviceState state)
         switch (report)
         {
             case NotificationReport.Shown:
-                _actionEvents.Add(new EngineEvent(EventIds.NotificationShown, EventLevel.Information, $"Notification {before.NotificationSeq} ({before.Stage}) shown to {actor} via {channel}."));
+                _actionEvents.Add(new EngineEvent(EventIds.NotificationShown, EventLevel.Information, $"Notification {before.NotificationSeq} ({State.NotificationStage ?? before.Stage}) shown to {actor} via {channel}."));
                 break;
             case NotificationReport.Failed:
                 _actionEvents.Add(new EngineEvent(EventIds.NotificationFailed, EventLevel.Warning, $"Notification via {channel} failed for {actor}."));
@@ -551,13 +551,13 @@ public sealed class RebootEngine(DeviceState state)
         var stage = st == EngineState.FinalWarning ? Stage.FinalCountdown : StageResolver.Resolve(p, c, elapsed, deadline, exhausted, finalDue);
         if (planNotifications)
         {
-            PlanNotification(p, c, st, local, elapsed, b);
+            PlanNotification(p, c, st, stage, local, elapsed, b);
         }
 
         return b.Done(st, stage, deadline);
     }
 
-    private void PlanNotification(PolicySettings p, CycleState c, EngineState st, DateTime local, long elapsed, Builder b)
+    private void PlanNotification(PolicySettings p, CycleState c, EngineState st, Stage stage, DateTime local, long elapsed, Builder b)
     {
         var eligible = st is EngineState.Warning or EngineState.DeferredByException or EngineState.RestartPending or EngineState.PolicyError or EngineState.FinalWarning;
         if (!eligible)
@@ -570,10 +570,12 @@ public sealed class RebootEngine(DeviceState state)
             return;
         }
 
-        var countdownJustStarted = st == EngineState.FinalWarning && c.CountdownStartedElapsedMs == elapsed;
-        if (countdownJustStarted || c.NextNotificationElapsedMs is null || elapsed >= c.NextNotificationElapsedMs)
+        // Every countdown is shown, also one that began while a message of an agent was handled: nothing is planned there.
+        var countdownNotShown = st == EngineState.FinalWarning && c.CountdownStartedElapsedMs is long started && !(c.LastNotificationElapsedMs >= started);
+        if (countdownNotShown || c.NextNotificationElapsedMs is null || elapsed >= c.NextNotificationElapsedMs)
         {
             State.NotificationSeq++;
+            State.NotificationStage = stage;
             c.LastNotificationElapsedMs = elapsed;
             c.NextNotificationElapsedMs = elapsed + p.NotificationRepeatMs;
             b.NotificationDue = true;
