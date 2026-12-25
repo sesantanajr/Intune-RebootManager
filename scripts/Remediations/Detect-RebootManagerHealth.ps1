@@ -2,12 +2,13 @@
 .SYNOPSIS
     Intune Remediations, detection: is Reboot Manager installed, running and working?
 .DESCRIPTION
-    Issue (exit 1) when a program or the service is missing, when the service is disabled or stopped, when it runs but does not answer
-    or no longer evaluates the device, and when the policy is invalid. The service itself is asked, so the result does not depend on the
-    status in the registry (policy "Enable Local Compliance Reporting"). A computer that has just started or woken up and a setup in
-    progress are not issues. One line of output. Read-only.
+    Issue (exit 1) when the last setup was interrupted, when a program or the service is missing, when the service is disabled or
+    stopped, when it runs but does not answer or no longer evaluates the device, and when the policy is invalid. The service itself is
+    asked, so the result does not depend on the status in the registry (policy "Enable Local Compliance Reporting"). A computer that has
+    just started or woken up and a setup in progress are not issues. One line of output. Read-only.
 .NOTES
-    Windows PowerShell 5.1, SYSTEM. Works in 32-bit and 64-bit PowerShell. Standalone file. Exit codes: 0 healthy, 1 issue found.
+    Windows PowerShell 5.1, SYSTEM. Works in 32-bit and 64-bit PowerShell and in the Constrained Language Mode. Standalone file.
+    Exit codes: 0 healthy, 1 issue found.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -24,7 +25,7 @@ function Test-SetupRunning {
     # The setup of the product keeps this file open until it ends.
     $lock = Join-Path $env:ProgramW6432 'Jornada365\RebootManager.setup'
     if (-not (Test-Path -LiteralPath $lock)) { return $false }
-    try { [IO.File]::Open($lock, 'Open', 'Read', 'ReadWrite').Dispose(); return $false } catch { return $true }
+    try { $null = Get-Content -LiteralPath $lock -TotalCount 1 -ErrorAction Stop; return $false } catch { return $true }
 }
 
 function Test-JustStarted {
@@ -35,10 +36,11 @@ function Test-JustStarted {
 function Get-HoursSinceEvaluation($Status) {
     # 0 when the service does not say: before its first evaluation, or version 1.0.
     if (-not $Status.LastEvaluationUtc) { return 0 }
-    return ([datetime]::UtcNow - [datetime]::Parse($Status.LastEvaluationUtc, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind')).TotalHours
+    return ([datetime]::UtcNow - [datetime]::Parse($Status.LastEvaluationUtc, [cultureinfo]::InvariantCulture, 'RoundtripKind')).TotalHours
 }
 
 function Get-HealthProblem {
+    if (Test-Path -LiteralPath (Join-Path $env:ProgramW6432 'Jornada365\RebootManager.undo')) { return 'the last setup was interrupted' }
     foreach ($name in 'RebootManager.Service.exe', 'RebootManager.UI.exe', 'RebootManager.Diagnostics.exe') {
         if (-not (Test-Path -LiteralPath (Join-Path $env:ProgramW6432 ('Jornada365\RebootManager\' + $name)))) { 'missing {0}' -f $name }
     }

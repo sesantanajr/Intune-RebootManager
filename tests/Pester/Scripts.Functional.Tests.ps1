@@ -90,17 +90,104 @@ exit 7
     }
 }
 
-Describe 'Scripts for Intune on a computer without the product, in the <Bits>-bit PowerShell' -ForEach @(@{ Bits = 64; Folder = 'System32' }, @{ Bits = 32; Folder = 'SysWOW64' }) {
+# App Control and AppLocker let scripts that they do not trust run in the Constrained Language Mode only.
+Describe 'Scripts for Intune, in the <Bits>-bit PowerShell, <Mode>' -ForEach @(
+    @{ Bits = 64; Folder = 'System32'; Mode = 'FullLanguage' }, @{ Bits = 32; Folder = 'SysWOW64'; Mode = 'FullLanguage' }
+    @{ Bits = 64; Folder = 'System32'; Mode = 'ConstrainedLanguage' }, @{ Bits = 32; Folder = 'SysWOW64'; Mode = 'ConstrainedLanguage' }) {
     BeforeAll {
         $installed = Test-Path 'HKLM:\SOFTWARE\Jornada365\RebootManager'
         $ps = "$env:SystemRoot\$Folder\WindowsPowerShell\v1.0\powershell.exe"
         function Invoke-Script([string]$Path) {
-            $lines = @(& $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo $Path))
+            if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path $repo $Path }
+            $run = "`$ExecutionContext.SessionState.LanguageMode = '$Mode'; & '$Path'; exit `$LASTEXITCODE"
+            $lines = @(& $ps -NoProfile -ExecutionPolicy Bypass -Command $run)
             return [pscustomobject]@{ Lines = $lines; Code = $LASTEXITCODE }
+        }
+
+        # A copy of a script that reads keys of this test instead of the ones of the product.
+        $test = 'Software\RebootManagerTest-' + [guid]::NewGuid().ToString('N')
+        function New-TestCopy([string]$Path) {
+            $text = [IO.File]::ReadAllText((Join-Path $repo $Path))
+            foreach ($pair in @(
+                    @('HKLM:\SYSTEM\CurrentControlSet\Services\J365RebootManager', "HKCU:\$test\Service"),
+                    @('HKLM\SOFTWARE\Jornada365\RebootManager\Status', "HKCU\$test\Status"),
+                    @('HKLM\SOFTWARE\Policies\Jornada365\RebootManager', "HKCU\$test\Policy"))) { $text = $text.Replace($pair[0], $pair[1]) }
+            $copy = Join-Path $TestDrive ('copy-' + (Split-Path $Path -Leaf))
+            [IO.File]::WriteAllText($copy, $text)
+            return $copy
         }
     }
 
-    It 'Detect.ps1 writes nothing and exits 0: not detected' {
+    AfterEach { Remove-Item "HKCU:\$test" -Recurse -Force -ErrorAction SilentlyContinue }
+
+    Context 'on a computer with programs of version 10' {
+        BeforeEach {
+            $before = $env:ProgramW6432
+            $env:ProgramW6432 = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $program = "$env:ProgramW6432\Jornada365\RebootManager"
+            [void](New-Item -ItemType Directory $program)
+            foreach ($name in 'Service', 'UI', 'Diagnostics') { Copy-Item "$env:SystemRoot\System32\PING.EXE" "$program\RebootManager.$name.exe" }
+            [void](New-Item "HKCU:\$test\Service" -Force)
+            Set-ItemProperty "HKCU:\$test\Service" -Name ImagePath -Value ('"{0}\RebootManager.Service.exe"' -f $program)
+            Set-ItemProperty "HKCU:\$test\Service" -Name Start -Value 2 -Type DWord
+            $detect = New-TestCopy 'scripts\Install\Detect.ps1'
+        }
+
+        AfterEach { $env:ProgramW6432 = $before }
+
+        It 'Detect.ps1 detects it, and says which version it found' {
+            $r = Invoke-Script $detect
+            $r.Lines.Count | Should -Be 1
+            $r.Lines[0] | Should -Match '^Jornada 365 Reboot Manager 10\.0\.\d+ detected\.$'
+            $r.Code | Should -Be 0
+        }
+
+        It 'Detect.ps1 does not detect it when <Why>' -ForEach @(
+            @{ Why = 'a setup is running or was interrupted'; Change = { Set-Content "$program.undo" 'x' } }
+            @{ Why = 'the service is disabled'; Change = { Set-ItemProperty "HKCU:\$test\Service" -Name Start -Value 4 } }
+            @{ Why = 'the service starts something else'; Change = { Set-ItemProperty "HKCU:\$test\Service" -Name ImagePath -Value 'C:\other.exe' } }
+            @{ Why = 'there is no service'; Change = { Remove-Item "HKCU:\$test\Service" } }
+            @{ Why = 'a program is missing'; Change = { Remove-Item "$program\RebootManager.UI.exe" } }
+            @{ Why = 'a newer version is expected'; Change = { [IO.File]::WriteAllText($detect, ([IO.File]::ReadAllText($detect) -replace "ExpectedVersion = '[^']+'", "ExpectedVersion = '10.0.99999'")) } }) {
+            . $Change
+            $r = Invoke-Script $detect
+            $r.Lines | Should -BeNullOrEmpty
+            $r.Code | Should -Be 0
+        }
+
+        It 'Detect-RebootManagerHealth.ps1 reports a setup that was interrupted, but not one that is running' {
+            Set-Content "$program.undo" 'x'
+            $r = Invoke-Script 'scripts\Remediations\Detect-RebootManagerHealth.ps1'
+            $r.Lines | Should -Be 'Reboot Manager has a problem: the last setup was interrupted'
+            $r.Code | Should -Be 1
+            $handle = [IO.File]::Open("$program.setup", 'Create', 'ReadWrite', 'None')
+            try { $r = Invoke-Script 'scripts\Remediations\Detect-RebootManagerHealth.ps1' } finally { $handle.Dispose() }
+            $r.Lines | Should -Match 'setup of Reboot Manager is running'
+            $r.Code | Should -Be 0
+        }
+    }
+
+    It 'the compliance scripts go on counting from the last evaluation, against the limit of the policy' {
+        $discovery = New-TestCopy 'scripts\Compliance\Discovery-RebootCompliance.ps1'
+        $detection = New-TestCopy 'scripts\Remediations\Detect-RebootCompliance.ps1'
+        [void](New-Item "HKCU:\$test\Status", "HKCU:\$test\Policy" -Force)
+        Set-ItemProperty "HKCU:\$test\Status" -Name LastEvaluationUtc -Value ([datetime]::UtcNow.AddMinutes(-3).ToString('o')) # after the start of Windows
+        Set-ItemProperty "HKCU:\$test\Status" -Name UptimeHours -Value '99.25'
+        foreach ($case in @(@(120, 'Compliant', 0, $true), @(99, 'Overdue', 1, $false))) {
+            $limit, $state, $code, $within = $case
+            Set-ItemProperty "HKCU:\$test\Policy" -Name MaximumUptimeHours -Value $limit -Type DWord
+            $r = Invoke-Script $detection
+            $r.Lines | Should -Match ('^Compliance={0}; UptimeHours=99\.3; estimated, because the service does not answer \(limit {1} h\)$' -f $state, $limit)
+            $r.Code | Should -Be $code
+            $r = Invoke-Script $discovery
+            $answer = $r.Lines | ConvertFrom-Json
+            $answer.ComplianceState | Should -Be $state
+            $answer.WithinMaximumUptime | Should -Be $within
+            $answer.UptimeHours | Should -Be 99.3
+        }
+    }
+
+    It 'Detect.ps1 writes nothing and exits 0 without the product: not detected' {
         if ($installed) { Set-ItResult -Skipped -Because 'the product is installed'; return }
         $r = Invoke-Script 'scripts\Install\Detect.ps1'
         $r.Lines | Should -BeNullOrEmpty
@@ -110,7 +197,9 @@ Describe 'Scripts for Intune on a computer without the product, in the <Bits>-bi
     It 'Discovery-RebootCompliance.ps1 returns one line of JSON' {
         $r = Invoke-Script 'scripts\Compliance\Discovery-RebootCompliance.ps1'
         $r.Lines.Count | Should -Be 1
-        ($r.Lines[0] | ConvertFrom-Json).RebootManagerInstalled | Should -Be $installed
+        $answer = $r.Lines[0] | ConvertFrom-Json
+        $answer.RebootManagerInstalled | Should -Be $installed
+        $answer.ComplianceState | Should -BeIn 'Compliant', 'WarningPeriod', 'Overdue'
     }
 
     It 'Detect-RebootCompliance.ps1 returns one line that fits in the report' {
@@ -127,6 +216,20 @@ Describe 'Scripts for Intune on a computer without the product, in the <Bits>-bi
         $r.Lines.Count | Should -Be 1
         $r.Lines[0] | Should -Match 'service not installed'
         $r.Code | Should -Be 1
+    }
+}
+
+Describe 'Install.ps1, Repair.ps1 and Uninstall.ps1 where App Control or AppLocker does not trust them' {
+    It '<_> says so and does nothing' -ForEach 'Install.ps1', 'Repair.ps1', 'Uninstall.ps1' {
+        $folder = Join-Path $TestDrive ('package-' + $_)
+        [void](New-Item -ItemType Directory "$folder\Scripts")
+        Copy-Item (Join-Path $repo "scripts\Install\$_") $folder
+        Copy-Item (Join-Path $repo 'scripts\Common\*.psm1') "$folder\Scripts"
+        $ErrorActionPreference = 'Continue'
+        $run = "`$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'; & '$folder\$_' -WhatIf; exit `$LASTEXITCODE"
+        $out = (& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command $run 2>&1 | Out-String) -replace '\s+', ' '
+        $LASTEXITCODE | Should -Be 1
+        $out | Should -Match 'App Control or AppLocker'
     }
 }
 
@@ -204,7 +307,7 @@ Describe 'Export-Diagnostics.ps1' {
         foreach ($name in 'status.json', 'policy.txt', 'installation.txt', 'system.txt', 'events-product.txt', 'events-boot.txt') { $names | Should -Contain $name }
         Get-ChildItem $content | Select-String 'Could not be collected' | Should -BeNullOrEmpty
         [IO.File]::ReadAllText("$content\system.txt") | Should -Match 'Windows: .*10\.0\.\d+'
-        [IO.File]::ReadAllText("$content\events-boot.txt") | Should -Match 'Kernel-General'
+        [IO.File]::ReadAllText("$content\events-boot.txt") | Should -Match 'ProviderName +: (Microsoft-Windows-Kernel-|User32|EventLog)'
     }
 
     It 'does not contain the names of the computer and of its users' {

@@ -50,12 +50,12 @@ BeforeAll {
         return [pscustomobject]@{ Exit = [int]$info.LastTaskResult; Output = [IO.File]::ReadAllText($file).Trim() }
     }
 
-    function Wait-Until([scriptblock]$Condition, [int]$Seconds = 60) {
+    function Wait-Until([scriptblock]$Condition, [int]$Seconds = 60, [int]$Every = 1000) {
         $deadline = (Get-Date).AddSeconds($Seconds)
         do {
             $result = & $Condition
             if ($result) { return $result }
-            Start-Sleep -Seconds 1
+            Start-Sleep -Milliseconds $Every
         } while ((Get-Date) -lt $deadline)
     }
 
@@ -80,6 +80,40 @@ BeforeAll {
 
     # A program that is not a service: Windows cannot start it as one.
     function New-BrokenPackage { New-PackageVariant -Version '99.0.0' -Replace @{ 'bin\RebootManager.Service.exe' = 'C:\Windows\System32\find.exe' } }
+
+    # Starts a setup and ends its process at a definite moment: while it saves the old files or places the new ones (it waits there for a
+    # file that this function keeps open), or while it tries to start the service of the broken package.
+    function Stop-Setup([string]$Package, [string]$While) {
+        $source = @{ 'saving the old files' = $app; 'placing the new files' = "$app.new"; 'starting the service' = $null }[$While]
+        $setup = Start-Process $ps64 -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$Package\Install.ps1`"" -WindowStyle Hidden -PassThru
+        $held = @{}
+        try {
+            $reached = Wait-Until -Every 50 -Seconds 90 {
+                if ($source -and -not $held.File) { try { $held.File = [IO.File]::Open("$source\RebootManager.UI.exe", 'Open', 'Read', 'Read') } catch { $null = $_ } } # not there yet
+                if (Test-Path "$app.undo") {
+                    switch ($While) { # the files are moved in the order of their names
+                        'saving the old files' { Test-Path "$app.old\RebootManager.Core.dll" }
+                        'placing the new files' { (Test-Path "$app\RebootManager.Core.dll") -and -not (Test-Path "$app.new\RebootManager.Core.dll") }
+                        'starting the service' { -not (Test-Path "$app.new\Scripts\Uninstall.ps1") -and (Get-ItemProperty $serviceKey -ErrorAction SilentlyContinue).Start -eq 2 }
+                    }
+                }
+            }
+            $reached | Should -BeTrue -Because "the setup has to be $While"
+            $setup.HasExited | Should -BeFalse
+            Stop-Process -Id $setup.Id -Force
+            $setup.WaitForExit()
+        }
+        finally { if ($held.File) { $held.File.Dispose() } }
+        Test-Path "$app.undo" | Should -BeTrue
+    }
+
+    function Get-Folder { (Get-ChildItem 'C:\Program Files\Jornada365').Name }
+
+    # Shortcuts in the Start menu of all users that open the product.
+    function Get-Shortcut {
+        Get-ChildItem 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs' -Recurse -Filter *.lnk |
+            Where-Object { [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($_.FullName)) -like '*RebootManager.UI.exe*' }
+    }
 
     # Makes the current cycle older, as if the computer had been running longer, with the library of the product itself.
     function Add-CycleHours([double]$Hours) {
@@ -174,7 +208,9 @@ Describe 'First installation, as Intune does it (SYSTEM, from a 32-bit process)'
         $trusted = 'S-1-5-18', 'S-1-5-32-544', 'S-1-3-0' # SYSTEM, Administrators, CREATOR OWNER
         $write = [Security.AccessControl.FileSystemRights]'WriteData, AppendData, WriteExtendedAttributes, WriteAttributes, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'
         foreach ($item in @(Get-Item 'C:\ProgramData\Jornada365', $data, $app) + @(Get-ChildItem $data, $app -Recurse)) {
-            $others = @($item.GetAccessControl().GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -notin $trusted -and $_.IdentityReference.Value -notlike 'S-1-5-80-*' })
+            $others = @($item.GetAccessControl().GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
+                    $_.IdentityReference.Value -notin $trusted -and $_.IdentityReference.Value -notlike 'S-1-5-80-*' -and
+                    -not ($_.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) })
             @($others | Where-Object { $_.FileSystemRights -band $write }).Count | Should -Be 0 -Because $item.FullName
             if ($item.FullName -match '\\ProgramData\\.+\\(State|Logs|Diagnostics)') { $others.Count | Should -Be 0 -Because $item.FullName }
         }
@@ -191,6 +227,7 @@ Describe 'First installation, as Intune does it (SYSTEM, from a 32-bit process)'
         $entry.DisplayName | Should -Be 'Jornada 365 Reboot Manager'
         $entry.DisplayVersion | Should -Be $version
         $entry.QuietUninstallString | Should -BeLike "*$app\Scripts\Uninstall.ps1*"
+        @(Get-Shortcut).Count | Should -Be 1 -Because 'Windows shows notifications only of apps in the Start menu'
     }
 
     It 'wrote a log and left nothing behind' {
@@ -435,6 +472,86 @@ Describe 'Installation over an existing one' {
     }
 }
 
+Describe 'A setup that is interrupted while <_>' -ForEach 'saving the old files', 'placing the new files', 'starting the service' {
+    BeforeEach {
+        $cycle = (Get-Live).CycleId
+        Stop-Setup -Package (New-BrokenPackage) -While $_
+    }
+
+    It 'is not taken for an installation, and the health remediation undoes it' {
+        (Invoke-Script (Join-Path $intune 'Win32-app\Detect.ps1')).Output | Should -BeNullOrEmpty
+        $h = Invoke-Script (Join-Path $intune 'Remediations\Detect-RebootManagerHealth.ps1')
+        $h.Exit | Should -Be 1
+        $h.Output | Should -Match 'the last setup was interrupted'
+        $f = Invoke-AsIntune (Join-Path $intune 'Remediations\Remediate-RebootManagerHealth.ps1')
+        $f.Exit | Should -Be 0 -Because $f.Output
+        $f.Output | Should -Match 'previous version is back'
+        Get-Folder | Should -Be 'RebootManager'
+        (Invoke-Script "$app\Scripts\Repair.ps1").Exit | Should -Be 0 -Because 'every file is the one of the installed version again'
+        (Get-Live).CycleId | Should -Be $cycle
+        (Invoke-Script (Join-Path $intune 'Win32-app\Detect.ps1')).Output | Should -BeLike "*$version detected*"
+    }
+
+    It 'does not keep the next one from installing' {
+        $r = Invoke-AsIntune (Join-Path $package 'Install.ps1')
+        $r.Exit | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'interrupted'
+        Get-Folder | Should -Be 'RebootManager'
+        $live = Get-Live
+        $live.ServiceVersion | Should -Be $version
+        $live.CycleId | Should -Be $cycle
+        (Get-ItemProperty $uninstallKey).DisplayVersion | Should -Be $version
+    }
+}
+
+Describe 'A setup that cannot go back at once' {
+    It 'asks Intune to try again, is not detected, and the next one goes back first' {
+        $cycle = (Get-Live).CycleId
+        $setup = Start-Process $ps64 -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(New-BrokenPackage)\Install.ps1`"" -WindowStyle Hidden -PassThru
+        $null = $setup.Handle # keeps the exit code
+        Wait-Until -Every 50 -Seconds 90 { Test-Path "$app.old\Scripts\Uninstall.ps1" } | Should -BeTrue
+        $handle = [IO.File]::Open("$app.old\RebootManager.IPC.dll", 'Open', 'Read', 'Read')
+        try {
+            $setup.WaitForExit(300000) | Should -BeTrue
+            $setup.ExitCode | Should -Be 1618
+            (Invoke-Script (Join-Path $intune 'Win32-app\Detect.ps1')).Output | Should -BeNullOrEmpty
+        }
+        finally { $handle.Dispose() }
+        $r = Invoke-Script (Join-Path $package 'Install.ps1')
+        $r.Exit | Should -Be 0 -Because $r.Output
+        (Get-Live).CycleId | Should -Be $cycle
+        Get-Folder | Should -Be 'RebootManager'
+    }
+}
+
+Describe 'Where App Control or AppLocker restricts PowerShell' {
+    # The variable with which PowerShell itself simulates such a computer.
+    BeforeAll { [Environment]::SetEnvironmentVariable('__PSLockdownPolicy', '4', 'Machine') }
+    AfterAll { [Environment]::SetEnvironmentVariable('__PSLockdownPolicy', $null, 'Machine') }
+
+    It 'detection, health and compliance work without a signature in the <Bits>-bit PowerShell' -ForEach @(@{ Bits = 64 }, @{ Bits = 32 }) {
+        $shell = $ps64
+        if ($Bits -eq 32) { $shell = $ps32 }
+        $probe = Join-Path $TestDrive 'mode.ps1'
+        Set-Content $probe '$ExecutionContext.SessionState.LanguageMode'
+        (Invoke-Script $probe -PowerShell $shell).Output | Should -Be 'ConstrainedLanguage'
+        (Invoke-Script (Join-Path $intune 'Win32-app\Detect.ps1') -PowerShell $shell).Output | Should -BeLike "*$version detected*"
+        $h = Invoke-Script (Join-Path $intune 'Remediations\Detect-RebootManagerHealth.ps1') -PowerShell $shell
+        $h.Exit | Should -Be 0 -Because $h.Output
+        (Invoke-Script (Join-Path $intune 'Remediations\Detect-RebootCompliance.ps1') -PowerShell $shell).Output | Should -Match '; Mode=\w+; Deadline='
+        $c = (Invoke-Script (Join-Path $intune 'Compliance\Discovery-RebootCompliance.ps1') -PowerShell $shell).Output | ConvertFrom-Json
+        foreach ($name in 'RebootManagerInstalled', 'ServiceRunning', 'PolicyValid', 'WithinMaximumUptime') { $c.$name | Should -BeTrue -Because $name }
+    }
+
+    It 'the setup says what is missing and changes nothing' {
+        $id = (Get-Service64).ProcessId
+        $r = Invoke-Script (Join-Path $package 'Install.ps1')
+        $r.Exit | Should -Be 1
+        ($r.Output -replace '\s+', ' ') | Should -Match 'App Control or AppLocker'
+        (Get-Service64).ProcessId | Should -Be $id
+    }
+}
+
 Describe 'Signed package' {
     It 'installs and is detected where only signed scripts may run' {
         $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Reboot Manager test' -CertStoreLocation Cert:\LocalMachine\My
@@ -475,10 +592,62 @@ Describe 'Removal' {
     }
 
     It 'a first installation that fails leaves nothing behind' {
-        $r = Invoke-Script (Join-Path (New-BrokenPackage) 'Install.ps1')
+        # The service of this package runs and does its work, but it is not the version that the package promises.
+        $r = Invoke-Script (Join-Path (New-PackageVariant -Version '99.0.0') 'Install.ps1')
         $r.Exit | Should -Be 1
+        $r.Output | Should -Match 'did not get ready'
         Get-Service J365RebootManager -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
-        foreach ($gone in $app, "$app.new", "$app.old", $productKey, $uninstallKey) { Test-Path $gone | Should -BeFalse -Because $gone }
+        foreach ($gone in 'C:\Program Files\Jornada365\*', 'HKLM:\SOFTWARE\Jornada365\RebootManager', $uninstallKey) { Test-Path $gone | Should -BeFalse -Because $gone }
+        Get-Shortcut | Should -BeNullOrEmpty
+    }
+
+    It 'a first installation that is interrupted is undone by the next one' {
+        Stop-Setup -Package (New-BrokenPackage) -While 'placing the new files'
+        $r = Invoke-Script (Join-Path $package 'Install.ps1')
+        $r.Exit | Should -Be 0 -Because $r.Output
+        $r.Output | Should -Match 'Everything that the setup had installed was removed'
+        (Get-Live).ServiceVersion | Should -Be $version
+        Get-Folder | Should -Be 'RebootManager'
+    }
+
+    It 'a library that another program uses does not keep the rest, and goes the next time' {
+        $other = Start-Process $ps64 -ArgumentList '-NoProfile', '-Command', "[void][Reflection.Assembly]::LoadFrom('$app\RebootManager.Core.dll'); Start-Sleep 300" -WindowStyle Hidden -PassThru
+        Start-Sleep -Seconds 5
+        try {
+            $r = Invoke-Script (Join-Path $package 'Uninstall.ps1')
+            $r.Exit | Should -Be 1618 -Because $r.Output
+            foreach ($gone in $app, $productKey, $uninstallKey, "$data\State") { Test-Path $gone | Should -BeFalse -Because $gone }
+            Get-Service J365RebootManager -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+        finally { $other | Stop-Process -Force }
+        (Invoke-Script (Join-Path $package 'Uninstall.ps1')).Exit | Should -Be 0
+        Test-Path 'C:\Program Files\Jornada365' | Should -BeFalse
+    }
+
+    It 'a service that another program still has open is waited for' {
+        (Invoke-Script (Join-Path $package 'Install.ps1')).Exit | Should -Be 0
+        $open = Get-Service J365RebootManager
+        $null = $open.ServiceHandle
+        try {
+            $r = Invoke-Script (Join-Path $package 'Uninstall.ps1')
+            $r.Exit | Should -Be 0 -Because $r.Output
+            $r.Output | Should -Match 'marked for deletion'
+            $r = Invoke-Script (Join-Path $package 'Install.ps1')
+            $r.Exit | Should -Be 1618 -Because $r.Output
+            Test-Path $app | Should -BeFalse
+        }
+        finally { $open.Dispose() }
+        Wait-Until { -not (Get-Service J365RebootManager -ErrorAction SilentlyContinue) } | Should -BeTrue
+        (Invoke-Script (Join-Path $package 'Install.ps1')).Exit | Should -Be 0
+        (Invoke-Script (Join-Path $package 'Uninstall.ps1')).Exit | Should -Be 0
+    }
+
+    It 'only says what it would do with -WhatIf' {
+        (Invoke-Script (Join-Path $package 'Install.ps1')).Exit | Should -Be 0
+        $r = Invoke-Script "$app\Scripts\Uninstall.ps1" '-Elevate', '-WhatIf'
+        $r.Exit | Should -Be 0 -Because $r.Output
+        (Get-Live).ServiceVersion | Should -Be $version
+        (Invoke-Script (Join-Path $package 'Uninstall.ps1')).Exit | Should -Be 0
     }
 }
 
@@ -507,6 +676,16 @@ Describe 'Upgrade from version 1.0.0' {
         (Get-ItemProperty $productKey).Version | Should -Be '1.0.0'
         @(Get-ChildItem $app -Recurse -File).Count | Should -Be $files1
         Test-Path $uninstallKey | Should -BeFalse
+    }
+
+    It 'gets version 1.0.0 back when the upgrade is interrupted while <_>' -ForEach 'saving the old files', 'placing the new files', 'starting the service' {
+        Stop-Setup -Package (New-BrokenPackage) -While $_
+        $f = Invoke-AsIntune (Join-Path $intune 'Remediations\Remediate-RebootManagerHealth.ps1')
+        $f.Exit | Should -Be 0 -Because $f.Output
+        (Get-Service J365RebootManager).Status | Should -Be 'Running'
+        (Get-ItemProperty $productKey).Version | Should -Be '1.0.0'
+        @(Get-ChildItem $app -Recurse -File).Count | Should -Be $files1
+        Get-Folder | Should -Be 'RebootManager'
     }
 
     It 'keeps the cycle and removes the files of version 1.0.0' {

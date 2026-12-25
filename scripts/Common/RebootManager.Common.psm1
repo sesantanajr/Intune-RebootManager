@@ -28,6 +28,7 @@ function Get-RmPaths {
     return [pscustomobject]@{
         InstallDir      = $install
         SetupLock       = $install + '.setup'
+        SetupUndo       = $install + '.undo'
         ScriptsDir      = Join-Path $install 'Scripts'
         ServiceExe      = Join-Path $install 'RebootManager.Service.exe'
         AgentExe        = Join-Path $install 'RebootManager.UI.exe'
@@ -128,12 +129,15 @@ function Get-RmRelaunchCommand {
     <#
     Program and arguments that run a script again in the 64-bit Windows PowerShell; nothing when the current one will do. A 32-bit
     PowerShell, which Intune starts by default (on ARM64 too), sees other registry keys and folders. With -WindowsPowerShell the script
-    does not run in PowerShell 7 either. Use:
+    does not run in PowerShell 7 either. Where App Control or AppLocker restricts PowerShell, it stops the script. Use:
         $exe, $arguments = Get-RmRelaunchCommand -ScriptPath $PSCommandPath -Parameters $PSBoundParameters
         if ($exe) { & $exe @arguments; exit $LASTEXITCODE }
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$ScriptPath, [Collections.IDictionary]$Parameters = @{}, [switch]$WindowsPowerShell)
+    if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+        throw 'App Control or AppLocker restricts PowerShell on this computer, and this script needs all of it. Allow the scripts of the product, for example by signing the package.'
+    }
     if (-not (Test-RmOtherPowerShellNeeded $WindowsPowerShell)) { return }
     $folder = 'System32'
     if (-not [Environment]::Is64BitProcess) { $folder = 'SysNative' }

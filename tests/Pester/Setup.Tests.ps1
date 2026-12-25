@@ -151,17 +151,37 @@ Describe 'Replacing the files of an installation' {
         Remove-RmFolder -Path $old | Should -BeTrue
     }
 
-    It 'puts everything back when a file stays in use, and asks Intune to try again' {
+    It 'gives up when a file stays in use, asks Intune to try again, and can be undone' {
+        $files = Get-RmFileName -Path $app
         $handle = [IO.File]::Open((Join-Path $app 'only-in-old.txt'), 'Open', 'Read', 'Read')
         try {
             $failure = $null
             try { Switch-RmFolder -New $new -Target $app -Old $old -TimeoutSeconds 1 } catch { $failure = $_ }
             $failure.Exception.Message | Should -BeLike '*only-in-old.txt*in use*'
             $failure.Exception.Data['ExitCode'] | Should -Be 1618
-            Get-Tree $app | Should -Be $before
-            Get-Tree $new | Should -Be $after
+            Restore-RmFolder -File $files -New $new -Target $app -Old $old
         }
         finally { $handle.Dispose() }
+        Get-Tree $app | Should -Be $before
+        Get-Tree $new | Should -Be $after
+    }
+
+    It 'can be undone from every point at which it was interrupted, and so can the undoing' {
+        $files = @(Get-RmFileName -Path $app)
+        $moves = @(foreach ($name in $files) { @{ From = $app; To = $old; Name = $name } }) + @(foreach ($name in Get-RmFileName -Path $new) { @{ From = $new; To = $app; Name = $name } })
+        foreach ($done in 0..$moves.Count) {
+            foreach ($move in $moves | Select-Object -First $done) {
+                [void][IO.Directory]::CreateDirectory((Split-Path (Join-Path $move.To $move.Name) -Parent))
+                [IO.File]::Move((Join-Path $move.From $move.Name), (Join-Path $move.To $move.Name))
+            }
+            $held = @(Get-ChildItem -LiteralPath $old, $app -Recurse -File -ErrorAction SilentlyContinue)[-1].FullName
+            $handle = [IO.File]::Open($held, 'Open', 'Read', 'Read')
+            try { Restore-RmFolder -File $files -New $new -Target $app -Old $old -TimeoutSeconds 0 } catch { $_.Exception.Data['ExitCode'] | Should -Be 1618 }
+            finally { $handle.Dispose() }
+            Restore-RmFolder -File $files -New $new -Target $app -Old $old
+            Get-Tree $app | Should -Be $before -Because "it was interrupted after $done moves"
+            Get-Tree $new | Should -Be $after -Because "it was interrupted after $done moves"
+        }
     }
 
     It 'waits for a file that is in use only for a moment' {
@@ -173,10 +193,135 @@ Describe 'Replacing the files of an installation' {
         $job | Wait-Job | Remove-Job
     }
 
-    It 'can be undone after it was complete' {
-        Switch-RmFolder -New $new -Target $app -Old $old
-        Switch-RmFolder -New $old -Target $app -Old (Join-Path $root 'failed')
+    It 'without a new version only moves the files away' {
+        Switch-RmFolder -Target $app -Old $old
+        Get-RmFileName -Path $app | Should -BeNullOrEmpty
+        Get-Tree $old | Should -Be $before
+    }
+}
+
+Describe 'Deleting a folder' {
+    It 'deletes everything that is not in use, and what was in use the next time' {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        New-Tree $folder @{ 'a.txt' = '1'; 'b.txt' = '2'; 'c\d.txt' = '3' }
+        $handle = [IO.File]::Open((Join-Path $folder 'a.txt'), 'Open', 'Read', 'Read')
+        try { Remove-RmFolder -Path $folder -TimeoutSeconds 0 | Should -BeFalse } finally { $handle.Dispose() }
+        Get-Tree $folder | Should -Be 'a.txt=1'
+        Remove-RmFolder -Path $folder -TimeoutSeconds 0 | Should -BeTrue
+        Test-Path $folder | Should -BeFalse
+    }
+}
+
+Describe 'A setup that failed or was interrupted' {
+    BeforeEach {
+        Remove-Item $key -Recurse -Force -ErrorAction SilentlyContinue
+        $app = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '\Product')
+        $paths = [pscustomobject]@{
+            InstallDir = $app; SetupUndo = "$app.undo"; ScriptsDir = "$app\Scripts"; AgentExe = "$app\RebootManager.UI.exe"; ServiceName = 'J365RebootManager'
+            ServiceDisplay = 'Jornada 365 Reboot Manager'; ProductKey = "$key\Product"; UninstallKey = "$key\App"
+        }
+        $service = [pscustomobject]@{ Status = 'Running' }
+        Mock Get-RmPaths -ModuleName RebootManager.Setup { $paths }
+        Mock Get-Service -ModuleName RebootManager.Setup { $service }
+        foreach ($name in 'Stop-RmProduct', 'Register-RmService', 'Unregister-RmService', 'Start-RmService', 'Unregister-RmNotification') { Mock $name -ModuleName RebootManager.Setup { } }
+
+        # Version 1.5.0 is installed, version 2.0.0 is prepared next to it.
+        New-Tree $app @{ 'a.txt' = 'a1'; 'only-in-old.txt' = 'x1'; 'Scripts\s.txt' = 's1' }
+        New-Tree "$app.new" @{ 'a.txt' = 'a2'; 'only-in-new.txt' = 'y2'; 'Scripts\s.txt' = 's2' }
+        Set-RmValues -Key $paths.ProductKey -Values @{ Version = '1.5.0'; ShortcutPath = 'not of the installer' }
+        Set-RmValues -Key $paths.UninstallKey -Values (Get-RmUninstallEntry -Version '1.5.0' -Bytes 5000000)
+        $before = Get-Tree $app
+
+        function Step-Setup {
+            Switch-RmFolder -New "$app.new" -Target $app -Old "$app.old"
+            Set-RmValues -Key $paths.ProductKey -Values @{ Version = '2.0.0'; InstallPath = $app }
+            Set-RmValues -Key $paths.UninstallKey -Values (Get-RmUninstallEntry -Version '2.0.0' -Bytes 2000000)
+        }
+    }
+
+    It 'gives the files, the registration and the service back' {
+        Save-RmUndo
+        Step-Setup
+        Undo-RmSetup
         Get-Tree $app | Should -Be $before
+        $product = Get-ItemProperty $paths.ProductKey
+        $product.Version | Should -Be '1.5.0'
+        $product.ShortcutPath | Should -Be 'not of the installer'
+        $product.PSObject.Properties.Name | Should -Not -Contain 'InstallPath'
+        (Get-ItemProperty $paths.UninstallKey).DisplayVersion | Should -Be '1.5.0'
+        (Get-Item $paths.UninstallKey).GetValueKind('NoModify') | Should -Be 'DWord'
+        Should -Invoke Register-RmService -ModuleName RebootManager.Setup -Exactly 1
+        Should -Invoke Start-RmService -ModuleName RebootManager.Setup -Exactly 1
+        Should -Invoke Unregister-RmService -ModuleName RebootManager.Setup -Exactly 0
+        Test-Path $paths.SetupUndo | Should -BeFalse
+    }
+
+    It 'does not start a service that did not run before' {
+        $service.Status = 'Stopped'
+        Save-RmUndo
+        Step-Setup
+        Undo-RmSetup
+        Should -Invoke Register-RmService -ModuleName RebootManager.Setup -Exactly 1
+        Should -Invoke Start-RmService -ModuleName RebootManager.Setup -Exactly 0
+    }
+
+    It 'leaves nothing behind when there was no version before' {
+        Remove-Item $app, $key -Recurse -Force
+        $service = $null
+        Save-RmUndo
+        Step-Setup
+        Undo-RmSetup
+        foreach ($gone in $app, $paths.ProductKey, $paths.UninstallKey, $paths.SetupUndo) { Test-Path $gone | Should -BeFalse -Because $gone }
+        Should -Invoke Unregister-RmService -ModuleName RebootManager.Setup -Exactly 1
+        Should -Invoke Unregister-RmNotification -ModuleName RebootManager.Setup -Exactly 1
+        Should -Invoke Register-RmService -ModuleName RebootManager.Setup -Exactly 0
+    }
+
+    It 'can be undone later when a file is in use now' {
+        Save-RmUndo
+        Step-Setup
+        $handle = [IO.File]::Open("$app.old\only-in-old.txt", 'Open', 'Read', 'Read')
+        try {
+            $failure = $null
+            try { Undo-RmSetup -TimeoutSeconds 1 } catch { $failure = $_ }
+            $failure.Exception.Data['ExitCode'] | Should -Be 1618
+        }
+        finally { $handle.Dispose() }
+        Should -Invoke Start-RmService -ModuleName RebootManager.Setup -Exactly 0 -Because 'half of the files are missing'
+        (Get-ItemProperty $paths.ProductKey).Version | Should -Be '1.5.0' -Because 'nobody may take the new version for installed'
+        Undo-RmSetup
+        Get-Tree $app | Should -Be $before
+        Should -Invoke Start-RmService -ModuleName RebootManager.Setup -Exactly 1
+    }
+
+    It 'does not block the next setup when the service of the previous version does not start' {
+        Mock Start-RmService -ModuleName RebootManager.Setup { throw 'timeout' }
+        Save-RmUndo
+        Step-Setup
+        Undo-RmSetup
+        Get-Tree $app | Should -Be $before
+        Test-Path $paths.SetupUndo | Should -BeFalse
+    }
+
+    It 'had changed nothing when its note is incomplete' {
+        Save-RmUndo
+        $text = [IO.File]::ReadAllText($paths.SetupUndo)
+        foreach ($length in 0, 200) {
+            [IO.File]::WriteAllText($paths.SetupUndo, $text.Substring(0, $length))
+            Undo-RmSetup
+            Test-Path $paths.SetupUndo | Should -BeFalse
+        }
+        Get-Tree $app | Should -Be $before
+        Should -Invoke Stop-RmProduct -ModuleName RebootManager.Setup -Exactly 0
+    }
+
+    It 'cannot be undone after it was completed' {
+        Save-RmUndo
+        Step-Setup
+        Remove-RmUndo
+        Undo-RmSetup
+        [IO.File]::ReadAllText("$app\a.txt") | Should -Be 'a2'
+        Should -Invoke Stop-RmProduct -ModuleName RebootManager.Setup -Exactly 0
     }
 }
 
@@ -232,6 +377,15 @@ Describe 'Registration' {
         $e.QuietUninstallString | Should -Be ('"{0}\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "{1}\Jornada365\RebootManager\Scripts\Uninstall.ps1"' -f $env:SystemRoot, $env:ProgramW6432)
         $e.UninstallString | Should -Be ($e.QuietUninstallString + ' -Elevate')
     }
+
+    It 'writes the date as Windows expects it, also where another calendar is used' {
+        $culture = [Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            [Threading.Thread]::CurrentThread.CurrentCulture = 'th-TH'
+            (Get-RmUninstallEntry -Version '2.0.0' -Bytes 1).InstallDate | Should -BeLike ('{0}????' -f [datetime]::Now.Year)
+        }
+        finally { [Threading.Thread]::CurrentThread.CurrentCulture = $culture }
+    }
 }
 
 Describe 'Waiting for the service' {
@@ -266,6 +420,21 @@ Describe 'Waiting for the service' {
     }
 }
 
+Describe 'Stopping the product' {
+    It 'does not change a service that Windows is about to delete' {
+        Mock Get-RmPaths -ModuleName RebootManager.Setup { [pscustomobject]@{ ServiceName = 'J365RebootManager'; InstallDir = 'C:\nowhere' } }
+        Mock Get-CimInstance -ModuleName RebootManager.Setup { [pscustomobject]@{ State = 'Stopped' } }
+        Mock Get-Process -ModuleName RebootManager.Setup { }
+        Mock Set-Service -ModuleName RebootManager.Setup { }
+        foreach ($case in @(@($true, 0), @($false, 1))) {
+            $pending, $calls = $case
+            Mock Test-RmServiceDeletePending -ModuleName RebootManager.Setup { $pending }
+            Stop-RmProduct
+            Should -Invoke Set-Service -ModuleName RebootManager.Setup -Exactly $calls
+        }
+    }
+}
+
 Describe 'Starting the service' {
     It 'tries again when Windows gave up waiting, and reports the last error' {
         InModuleScope RebootManager.Setup {
@@ -284,48 +453,101 @@ Describe 'Data folder' {
     BeforeEach {
         $vendor = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $data = Join-Path $vendor 'Product'
+        $elsewhere = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        New-Tree $elsewhere @{ 'precious.txt' = 'not ours'; 'deep\precious.txt' = 'not ours' }
+        foreach ($file in "$elsewhere\precious.txt", "$elsewhere\deep\precious.txt") { & icacls.exe $file /grant '*S-1-1-0:R' /Q | Out-Null }
+
+        $folders = [pscustomobject]@{ DataDir = $data; AssetsDir = "$data\Assets"; StateDir = "$data\State"; CacheDir = "$data\Cache"; LogsDir = "$data\Logs"; DiagnosticsDir = "$data\Diagnostics" }
+        Mock Get-RmPaths -ModuleName RebootManager.Setup { $folders }
+        # The account that runs the test may not be elevated: it gets access and counts as trusted.
+        Mock Test-RmTrustedFolder -ModuleName RebootManager.Setup {
+            $item = Get-Item -LiteralPath $Path -Force
+            $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+        }
+        InModuleScope RebootManager.Setup -Parameters @{ Entry = "(A;OICI;FA;;;$me)" } {
+            param($Entry)
+            foreach ($name in 'RmVendorSddl', 'RmDataSddl') { Set-Variable $name -Scope Script -Value ((Get-Variable $name -ValueOnly).Replace($Entry, '') + $Entry) }
+        }
+
+        function Get-Sddl([string[]]$Path) { ($Path | ForEach-Object { (Get-Acl -LiteralPath $_).Sddl }) -join ' ' }
+        $foreign = "$elsewhere", "$elsewhere\precious.txt", "$elsewhere\deep", "$elsewhere\deep\precious.txt"
+        $before = Get-Sddl $foreign
+    }
+
+    AfterEach {
+        Get-Tree $elsewhere | Should -Be 'deep\precious.txt=not ours; precious.txt=not ours'
+        Get-Sddl $foreign | Should -Be $before -Because 'the permissions of other folders are not changed through a link'
     }
 
     It 'is created closed to users, with everything below it' {
-        InModuleScope RebootManager.Setup -Parameters @{ Data = $data; Me = $me } {
-            param($Data, $Me)
-            Mock Get-RmPaths { [pscustomobject]@{ DataDir = $Data; AssetsDir = "$Data\Assets"; StateDir = "$Data\State"; CacheDir = "$Data\Cache"; LogsDir = "$Data\Logs"; DiagnosticsDir = "$Data\Diagnostics" } }
-            # The account that runs the test may not be elevated: it gets access and counts as trusted.
-            Mock Test-RmTrustedFolder { -not ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
-            $script:RmVendorSddl += "(A;OICI;FA;;;$Me)"
-            $script:RmDataSddl += "(A;OICI;FA;;;$Me)"
-            Protect-RmDataFolder
-            $users = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-545'
-            foreach ($name in 'Assets', 'Cache', 'State', 'Logs', 'Diagnostics') {
-                $rules = @([IO.Directory]::GetAccessControl("$Data\$name").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference -eq $users })
-                $rules.Count | Should -Be $(if ($name -in 'Assets', 'Cache') { 1 } else { 0 }) -Because $name
-            }
-            # A second run repairs permissions that somebody changed and keeps the content.
-            [IO.File]::WriteAllText("$Data\State\state.json", 'kept')
-            & icacls.exe "$Data\State" /grant '*S-1-1-0:(OI)(CI)F' /Q | Out-Null
-            Protect-RmDataFolder
-            [IO.Directory]::GetAccessControl("$Data\State").Sddl | Should -Not -Match ';;;WD\)'
-            [IO.File]::ReadAllText("$Data\State\state.json") | Should -Be 'kept'
+        Protect-RmDataFolder
+        $users = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-545'
+        foreach ($name in 'Assets', 'Cache', 'State', 'Logs', 'Diagnostics') {
+            $rules = @([IO.Directory]::GetAccessControl("$data\$name").GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference -eq $users })
+            $rules.Count | Should -Be $(if ($name -in 'Assets', 'Cache') { 1 } else { 0 }) -Because $name
         }
     }
 
+    It 'gets its permissions back on every level, and keeps its content' {
+        Protect-RmDataFolder
+        New-Tree $data @{ 'State\state.json' = 'kept'; 'Logs\old\deep\log.txt' = 'kept' }
+        foreach ($item in "$data\State", "$data\Logs\old", "$data\Logs\old\deep\log.txt") { & icacls.exe $item /grant '*S-1-1-0:F' /Q | Out-Null }
+        Protect-RmDataFolder
+        Get-Sddl "$data\State", "$data\Logs\old", "$data\Logs\old\deep\log.txt" | Should -Not -Match ';;;WD\)'
+        Get-Tree $data | Should -Be 'Logs\old\deep\log.txt=kept; State\state.json=kept'
+    }
+
     It 'does not use a folder that is a link: it is put aside' {
-        $elsewhere = Join-Path $TestDrive 'elsewhere'
-        New-Tree $elsewhere @{ 'precious.txt' = 'not ours' }
         New-Item -ItemType Junction -Path $vendor -Target $elsewhere | Out-Null
-        InModuleScope RebootManager.Setup -Parameters @{ Data = $data; Me = $me } {
-            param($Data, $Me)
-            Mock Get-RmPaths { [pscustomobject]@{ DataDir = $Data; AssetsDir = "$Data\Assets"; StateDir = "$Data\State"; CacheDir = "$Data\Cache"; LogsDir = "$Data\Logs"; DiagnosticsDir = "$Data\Diagnostics" } }
-            Mock Test-RmTrustedFolder { -not ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
-            $script:RmVendorSddl += "(A;OICI;FA;;;$Me)"
-            $script:RmDataSddl += "(A;OICI;FA;;;$Me)"
-            Protect-RmDataFolder
-        }
-        Get-Tree $elsewhere | Should -Be 'precious.txt=not ours'
+        Protect-RmDataFolder
         (Get-Item -LiteralPath $vendor).LinkType | Should -BeNullOrEmpty
         $aside = @(Get-ChildItem -LiteralPath $TestDrive -Directory | Where-Object { $_.Name -like ((Split-Path $vendor -Leaf) + '.untrusted-*') })
         $aside.Count | Should -Be 1
         [IO.Directory]::Delete($aside[0].FullName) # the link only
+    }
+
+    It 'does not use what is in the place of one of its folders either' {
+        New-Item -ItemType Directory $data | Out-Null
+        New-Item -ItemType Junction -Path "$data\State" -Target $elsewhere | Out-Null
+        [IO.File]::WriteAllText("$data\Cache", 'a file')
+        Protect-RmDataFolder
+        foreach ($name in 'State', 'Cache') { $item = Get-Item -LiteralPath "$data\$name"; $item.PSIsContainer | Should -BeTrue; $item.LinkType | Should -BeNullOrEmpty }
+        [IO.Directory]::Delete((Get-Item "$data\State.untrusted-*").FullName) # the link only
+    }
+
+    It 'loses the links below it, on every level' {
+        Protect-RmDataFolder
+        New-Tree $data @{ 'Logs\old\log.txt' = 'kept' }
+        foreach ($link in 'State\link', 'Logs\old\link') { New-Item -ItemType Junction -Path "$data\$link" -Target $elsewhere | Out-Null }
+        Protect-RmDataFolder
+        foreach ($link in 'State\link', 'Logs\old\link') { Test-Path "$data\$link" | Should -BeFalse -Because $link }
+        Get-Tree $data | Should -Be 'Logs\old\log.txt=kept'
+    }
+
+    It 'takes no right away in the folders of other products, but nobody can create one next to it' {
+        [void](New-Item -ItemType Directory $vendor)
+        $acl = Get-Acl -LiteralPath $vendor
+        $acl.SetSecurityDescriptorSddlForm("D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICIIO;GA;;;CO)(A;OICI;0x1200a9;;;BU)(A;CI;DCLCRPCR;;;BU)(A;OICI;FA;;;$me)", 'Access') # as Windows gives them in ProgramData
+        [IO.Directory]::SetAccessControl($vendor, $acl)
+        New-Tree $vendor @{ 'Other\log.txt' = 'x' }
+        $other = Get-Sddl "$vendor\Other", "$vendor\Other\log.txt"
+        Protect-RmDataFolder
+        Get-Sddl "$vendor\Other", "$vendor\Other\log.txt" | Should -Be $other
+        $users = @((Get-Acl -LiteralPath $vendor).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) |
+                Where-Object { $_.IdentityReference.Value -eq 'S-1-5-32-545' -and -not ($_.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) })
+        $users.FileSystemRights | Should -Be 'ReadAndExecute, Synchronize'
+    }
+
+    It 'asks Intune to try again when a folder that has to be put aside is in use' {
+        New-Tree $vendor @{ 'held.txt' = 'x' }
+        Mock Test-RmTrustedFolder -ModuleName RebootManager.Setup { $false }
+        $handle = [IO.File]::Open("$vendor\held.txt", 'Open', 'Read', 'Read')
+        try {
+            $failure = $null
+            try { Protect-RmDataFolder } catch { $failure = $_ }
+            $failure.Exception.Data['ExitCode'] | Should -Be 1618
+        }
+        finally { $handle.Dispose() }
     }
 
     It 'trusts only real folders of SYSTEM and the administrators' {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using RebootManager.Core.Localization;
 using RebootManager.Core.Policy;
 using RebootManager.Core.Templating;
@@ -64,6 +65,29 @@ public sealed partial class LocalizationTests
             var result = PolicyLoader.Load(values);
             Assert.True(result.IsValid, $"{Path.GetFileName(file)}: {string.Join("; ", result.Issues)}");
             Assert.Equal(values.Count, result.Configured.Count);
+        }
+    }
+
+    [Theory]
+    [InlineData("en-US", "Example: ")]
+    [InlineData("pt-BR", "Exemplo: ")]
+    public void Examples_in_the_help_texts_are_valid_policies(string language, string label)
+    {
+        var help = XDocument.Load(Path.Combine(RepoRoot(), "policies", language, "Intune-RebootManager.adml"));
+        var examples = help.Descendants().Where(e => e.Name.LocalName == "string").SelectMany(e => e.Value.Split('\n')).Where(l => l.StartsWith(label, StringComparison.Ordinal)).ToList();
+        Assert.Equal(102, examples.Count);
+        foreach (var example in examples)
+        {
+            var values = new Dictionary<string, object>();
+            foreach (var pair in Regex.Split(example.Trim().Substring(label.Length), @"; (?=\w+=)"))
+            {
+                var name = pair.Substring(0, pair.IndexOf('='));
+                var text = pair.Substring(name.Length + 1).Trim('"'); // texts are between quotes, as in a .reg file
+                values[name] = PolicyCatalog.Values.Single(v => v.ValueName == name).Kind == PolicyValueKind.Text ? text : int.Parse(text, CultureInfo.InvariantCulture);
+            }
+
+            var result = PolicyLoader.Load(values);
+            Assert.True(result.IsValid && !result.Issues.Any(i => values.ContainsKey(i.ValueName)), $"{example}: {string.Join("; ", result.Issues)}");
         }
     }
 

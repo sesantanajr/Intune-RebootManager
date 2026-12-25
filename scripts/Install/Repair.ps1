@@ -3,15 +3,16 @@
 .SYNOPSIS
     Repairs an installation of Jornada 365 Reboot Manager without the package.
 .DESCRIPTION
-    Compares the installed files with the list of the package, restores the permissions of the data folder, the event source, the service
-    (path, delayed automatic start, recovery actions) and the entry in Settings > Apps, and starts the service. A service that runs but
-    does not answer is restarted. The cycle is kept. It never restarts the computer.
+    Undoes a setup that was interrupted, so that the previous version works again. Otherwise it compares the installed files with the
+    list of the package, restores the permissions of the data folder, the event source, the service (path, delayed automatic start,
+    recovery actions) and the entry in Settings > Apps, and starts the service. A service that runs but does not answer is restarted.
+    The cycle is kept. It never restarts the computer.
     Damaged or missing files need the package: deploy the Win32 app again.
 .EXAMPLE
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\Jornada365\RebootManager\Scripts\Repair.ps1"
 .NOTES
-    Windows PowerShell 5.1, SYSTEM or administrator. Exit codes: 0 the service runs and answers; 1 failed; 2 not installed, or files are
-    damaged; 1618 another setup is running, try again later.
+    Windows PowerShell 5.1, SYSTEM or administrator. Exit codes: 0 the service runs and answers, or the previous version runs again; 1 failed;
+    2 not installed, or files are damaged; 1618 another setup is running or files are in use, try again later.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param()
@@ -36,7 +37,17 @@ try {
     }
     $damaged = @('the application')
     if (Test-Path -LiteralPath $paths.InstallDir) { $damaged = @(Test-RmInstalledFiles -InstallDir $paths.InstallDir) }
-    if ($damaged) {
+    if (Test-Path -LiteralPath $paths.SetupUndo) {
+        if ($PSCmdlet.ShouldProcess($paths.InstallDir, 'Undo the setup that was interrupted')) {
+            Protect-RmDataFolder
+            Initialize-RmLog -Name 'Repair' -Echo
+            Write-RmLog 'The last setup was interrupted. What it had changed is undone.' 'Warning'
+            Undo-RmSetup
+            $service = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
+            if (-not $service) { $exitCode = 2 } elseif ($service.Status -ne 'Running') { $exitCode = 1 }
+        }
+    }
+    elseif ($damaged) {
         $exitCode = 2
         Write-RmLog ('Missing or damaged: {0}. Deploy the Win32 app again.' -f ($damaged -join ', ')) 'Error'
     }

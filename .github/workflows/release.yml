@@ -16,19 +16,27 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       number: ${{ steps.check.outputs.number }}
+      published: ${{ steps.check.outputs.published }}
     steps:
       - uses: actions/checkout@v7
       - id: check
         name: The tag, Directory.Build.props and CHANGELOG.md have the same version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           number=$(sed -n 's/.*<RmVersion>\(.*\)<\/RmVersion>.*/\1/p' Directory.Build.props)
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$number" ]; then echo "::error::The tag is $GITHUB_REF_NAME, Directory.Build.props has $number."; exit 1; fi
           if ! grep -q "^## \[$number\]" CHANGELOG.md; then echo "::error::CHANGELOG.md has no section for $number."; exit 1; fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
+          # Publishing a draft creates the tag, and the tag starts this workflow again: then everything is done.
+          published=$(gh release view "v$number" --json isDraft --jq '.isDraft | not' 2>/dev/null || echo false)
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          if [ "$published" = true ]; then echo "::notice::Version $number is already published."; fi
 
   test:
     name: Test
     needs: version
+    if: needs.version.outputs.published != 'true'
     uses: ./.github/workflows/ci.yml
 
   publish:

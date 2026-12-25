@@ -7,10 +7,11 @@ namespace RebootManager.Service.Platform;
 /// test compares them).</summary>
 internal static class DataFolders
 {
-    /// <summary>SYSTEM and Administrators write; users read, here and below.</summary>
-    internal const string VendorSddl = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
+    /// <summary>Folder of the publisher, shared with other products: below it everything stays as Windows has it in ProgramData, but
+    /// users cannot create anything in the folder itself.</summary>
+    internal const string VendorSddl = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICIIO;GA;;;CO)(A;OICI;0x1200a9;;;BU)(A;CIIO;DCLCRPCR;;;BU)";
 
-    /// <summary>The same, but what users can read stops at the folder itself.</summary>
+    /// <summary>SYSTEM and Administrators write; users read the folder itself, but not what is below it.</summary>
     internal const string RootSddl = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)";
 
     /// <summary>Images for the agent, which runs as the user: added to what the root passes on.</summary>

@@ -6,7 +6,8 @@
     time without a restart is estimated from its last evaluation or from the last start of Windows. A computer that has just started,
     or whose Reboot Manager is being updated, is not reported as "service not running". Read-only.
 .NOTES
-    Windows PowerShell 5.1, SYSTEM. Works in 32-bit PowerShell, which Intune uses by default, and in 64-bit PowerShell. Standalone file.
+    Windows PowerShell 5.1, SYSTEM. Works in 32-bit PowerShell, which Intune uses by default, in 64-bit PowerShell and in the
+    Constrained Language Mode. Standalone file.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -23,7 +24,7 @@ function Test-SetupRunning {
     # The setup of the product keeps this file open until it ends.
     $lock = Join-Path $env:ProgramW6432 'Jornada365\RebootManager.setup'
     if (-not (Test-Path -LiteralPath $lock)) { return $false }
-    try { [IO.File]::Open($lock, 'Open', 'Read', 'ReadWrite').Dispose(); return $false } catch { return $true }
+    try { $null = Get-Content -LiteralPath $lock -TotalCount 1 -ErrorAction Stop; return $false } catch { return $true }
 }
 
 function Test-JustStarted {
@@ -31,31 +32,38 @@ function Test-JustStarted {
     return ((Get-Date) - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime).TotalMinutes -lt 15
 }
 
+function Get-RegistryValue([string]$Key) {
+    # reg.exe reads the 64-bit view, also for a 32-bit process, which would be sent to WOW6432Node, and in the Constrained Language Mode.
+    $ErrorActionPreference = 'Continue'
+    $values = @{}
+    foreach ($line in @(& "$env:SystemRoot\System32\reg.exe" query $Key /reg:64 2>$null)) {
+        if ($line -match '^ +(\w+) +REG_(SZ|DWORD) +(.*)$') { $values[$Matches[1]] = $Matches[3] }
+    }
+    return $values
+}
+
 function Get-RebootState {
     # Hours since the last restart, and whether that is within the limit of the policy.
     $live = Get-LiveStatus
     if ($live -and $live.Compliance) {
-        $live | Add-Member -NotePropertyName UptimeHours -NotePropertyValue ([Math]::Round($live.UptimeMs / 3600000, 1))
+        $live | Add-Member -NotePropertyName UptimeHours -NotePropertyValue ([int]($live.UptimeMs / 360000) / 10)
         return $live
     }
     # The service does not answer: its last evaluation plus the time since then or, when Windows started after it, the time since that start.
-    # The 64-bit view on purpose: a 32-bit process would be sent to WOW6432Node.
-    $registry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
     $hours = ((Get-Date) - $boot).TotalHours
-    $status = $registry.OpenSubKey('SOFTWARE\Jornada365\RebootManager\Status')
-    if ($status -and $status.GetValue('LastEvaluationUtc')) {
-        $evaluated = [datetime]::Parse($status.GetValue('LastEvaluationUtc'), [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind')
+    $status = Get-RegistryValue 'HKLM\SOFTWARE\Jornada365\RebootManager\Status'
+    if ($status['LastEvaluationUtc']) {
+        $evaluated = [datetime]::Parse($status['LastEvaluationUtc'], [cultureinfo]::InvariantCulture, 'RoundtripKind')
         if ($boot.ToUniversalTime() -lt $evaluated) {
-            $hours = [double]::Parse($status.GetValue('UptimeHours'), [Globalization.CultureInfo]::InvariantCulture) + ([datetime]::UtcNow - $evaluated).TotalHours
+            $hours = [double]::Parse($status['UptimeHours'], [cultureinfo]::InvariantCulture) + ([datetime]::UtcNow - $evaluated).TotalHours
         }
     }
-    $maximum = 168
-    $policy = $registry.OpenSubKey('SOFTWARE\Policies\Jornada365\RebootManager')
-    if ($policy) { $maximum = [int]$policy.GetValue('MaximumUptimeHours', $maximum) }
+    $maximum = (Get-RegistryValue 'HKLM\SOFTWARE\Policies\Jornada365\RebootManager')['MaximumUptimeHours']
+    if (-not $maximum) { $maximum = 168 }
     $compliance = 'Compliant'
-    if ($hours -ge $maximum) { $compliance = 'Overdue' }
-    return [pscustomobject]@{ Compliance = $compliance; UptimeHours = [Math]::Round($hours, 1); Estimated = $true; MaximumUptimeHours = $maximum }
+    if ($hours -ge [int]$maximum) { $compliance = 'Overdue' }
+    return @{ Compliance = $compliance; UptimeHours = [int]($hours * 10) / 10; Estimated = $true; MaximumUptimeHours = [int]$maximum }
 }
 
 $result = [ordered]@{

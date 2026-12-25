@@ -3,8 +3,9 @@
 .SYNOPSIS
     Building blocks of Install.ps1, Repair.ps1 and Uninstall.ps1.
 .DESCRIPTION
-    Verifies and copies the package, replaces the files of an installation without losing the old ones, protects the data folder,
-    registers the service and the application, and waits until the service answers. Nothing here restarts the computer.
+    Verifies and copies the package, replaces the files of an installation without losing the old ones, undoes a setup that failed or
+    was interrupted, protects the data folder, registers the service and the application, and waits until the service answers.
+    Nothing here restarts the computer.
 .NOTES
     Windows PowerShell 5.1. ASCII only. No external modules. An error that has a meaning for Intune carries its exit code in
     Exception.Data['ExitCode'].
@@ -17,8 +18,13 @@ Import-Module (Join-Path $PSScriptRoot 'RebootManager.Common.psm1')
 # Exit codes that Intune or Windows Installer already know.
 $script:RmExitCode = @{ PackageDamaged = 1603; TryAgain = 1618; NotSupported = 1633; NewerInstalled = 1638 }
 
+# What the setup writes into the key of the product. Other values there belong to the service.
+$script:RmProductValues = 'Version', 'InstallPath', 'InstalledUtc'
+
 # Permissions of the data folder. The service uses the same ones when it creates a missing folder (DataFolders.cs; a test compares them).
-$script:RmVendorSddl = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)'
+# The folder of the publisher is shared with other products: below it everything stays as Windows has it in ProgramData, but users cannot
+# create anything in the folder itself.
+$script:RmVendorSddl = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICIIO;GA;;;CO)(A;OICI;0x1200a9;;;BU)(A;CIIO;DCLCRPCR;;;BU)'
 $script:RmDataSddl = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)'
 $script:RmReadableSddl = 'D:AI(A;OICI;0x1200a9;;;BU)'
 $script:RmPrivateSddl = 'D:AI'
@@ -118,7 +124,7 @@ function Test-RmPackageManifest {
 }
 
 function Copy-RmPackage {
-    <# Copies the files of a verified package to a new folder, in the layout of the installation, and checks every copy. Files that are not
+    <# Writes the files of a verified package to a new folder, in the layout of the installation, and checks every one. Files that are not
        in the manifest stay behind. Returns the number of bytes. #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$PackageRoot, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Destination)
@@ -127,15 +133,24 @@ function Copy-RmPackage {
         $relative = Get-RmInstalledPath -PackagePath $entry.path
         if (-not $relative) { continue }
         $target = Join-Path $Destination $relative
-        [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
-        [IO.File]::Copy((Join-Path $PackageRoot $entry.path), $target, $true)
+        # Written, not copied: a copy keeps the mark of a download, and .NET Framework refuses to load marked libraries.
+        $content = [IO.File]::ReadAllBytes((Join-Path $PackageRoot $entry.path))
+        Save-RmFile -Path $target -Content $content
         if ((Get-RmFileHash256 -Path $target) -ne $entry.sha256) { throw (New-RmError ('The copy of {0} is not the verified file.' -f $entry.path) PackageDamaged) }
-        # A package downloaded with a browser marks its files, and .NET Framework refuses to load marked libraries.
-        Unblock-File -LiteralPath $target
-        $bytes += (Get-Item -LiteralPath $target).Length
+        $bytes += $content.Length
     }
-    [IO.File]::Copy((Join-Path $PackageRoot 'manifest.json'), (Join-Path $Destination 'Scripts\manifest.json'), $true)
+    Save-RmFile -Path (Join-Path $Destination 'Scripts\manifest.json') -Content ([IO.File]::ReadAllBytes((Join-Path $PackageRoot 'manifest.json')))
     return $bytes
+}
+
+function Save-RmFile {
+    <# Writes a file that is on the disk when the function returns. What is only in the memory of Windows is lost in a power failure. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowEmptyCollection()][byte[]]$Content)
+    [void][IO.Directory]::CreateDirectory((Split-Path $Path -Parent))
+    $stream = [IO.File]::Create($Path)
+    try { $stream.Write($Content, 0, $Content.Length); $stream.Flush($true) }
+    finally { $stream.Dispose() }
 }
 
 function Test-RmInstalledFiles {
@@ -152,22 +167,28 @@ function Test-RmInstalledFiles {
     }
 }
 
-function Move-RmTree {
-    <# Moves every file below From to the same place below To. Waits for a file that another program holds. #>
+function Get-RmFileName {
+    <# Relative paths of all files below a folder; nothing when there is no such folder. #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [int]$TimeoutSeconds = 60)
-    if (-not (Test-Path -LiteralPath $From)) { return }
-    $root = (Get-Item -LiteralPath $From -Force).FullName.TrimEnd('\')
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $root = (Get-Item -LiteralPath $Path -Force).FullName.TrimEnd('\')
+    foreach ($file in @(Get-ChildItem -LiteralPath $root -Recurse -File -Force)) { $file.FullName.Substring($root.Length + 1) }
+}
+
+function Move-RmFile {
+    <# Moves files, given by their relative path, from one folder to the same place below another. Waits for a file that another program holds. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To, [string[]]$Name, [int]$TimeoutSeconds = 60)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    foreach ($file in @(Get-ChildItem -LiteralPath $root -Recurse -File -Force)) {
-        $relative = $file.FullName.Substring($root.Length + 1)
-        $target = Join-Path $To $relative
+    foreach ($file in $Name) {
+        $target = Join-Path $To $file
         [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
         while ($true) {
-            try { [IO.File]::Move($file.FullName, $target); break }
+            try { [IO.File]::Move((Join-Path $From $file), $target); break }
             catch {
                 if ((Get-Date) -ge $deadline) {
-                    throw (New-RmError ('{0} is still in use by another program: {1}' -f $relative, $_.Exception.GetBaseException().Message) TryAgain)
+                    throw (New-RmError ('{0} is still in use by another program: {1}' -f $file, $_.Exception.GetBaseException().Message) TryAgain)
                 }
                 Start-Sleep -Milliseconds 250
             }
@@ -175,44 +196,114 @@ function Move-RmTree {
     }
 }
 
-function Switch-RmFolder {
-    <#
-    Replaces the files of Target by the files of New and keeps the old ones in Old. If anything fails, everything goes back.
-    It moves file by file. Renaming the folder would fail while any program or console uses it, and a program that is running can be
-    renamed but not overwritten or deleted.
-    #>
+function Remove-RmEmptyFolder {
+    <# Deletes the folders below a folder that have no files. One that is somebody's current folder stays, empty. #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Old, [int]$TimeoutSeconds = 60)
-    $placing = $false
-    try {
-        Move-RmTree -From $Target -To $Old -TimeoutSeconds $TimeoutSeconds
-        $placing = $true
-        Move-RmTree -From $New -To $Target -TimeoutSeconds $TimeoutSeconds
-    }
-    catch {
-        $failure = $_
-        if ($placing) { Move-RmTree -From $Target -To $New }
-        Move-RmTree -From $Old -To $Target
-        throw $failure
-    }
-    # Folders that the new version does not have. One that is somebody's current folder stays, empty.
-    Get-ChildItem -LiteralPath $Target -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending |
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    Get-ChildItem -LiteralPath $Path -Recurse -Directory -Force | Sort-Object { $_.FullName.Length } -Descending |
         Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
+function Switch-RmFolder {
+    <#
+    Replaces the files of Target by the files of New and keeps the old ones in Old. Without New, the files only go away.
+    It moves file by file. Renaming the folder would fail while any program or console uses it, and a program that is running can be
+    renamed but not overwritten or deleted. Where it stops half way, Restore-RmFolder goes back.
+    #>
+    [CmdletBinding()]
+    param([string]$New, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Old, [int]$TimeoutSeconds = 60)
+    Move-RmFile -From $Target -To $Old -Name (Get-RmFileName -Path $Target) -TimeoutSeconds $TimeoutSeconds
+    if ($New) { Move-RmFile -From $New -To $Target -Name (Get-RmFileName -Path $New) -TimeoutSeconds $TimeoutSeconds }
+    Remove-RmEmptyFolder -Path $Target
+}
+
+function Restore-RmFolder {
+    <#
+    Undoes Switch-RmFolder, wherever it stopped, and can be repeated. File lists what Target had before. A file is always in one place
+    only: what is in Target and is not on the list, or is also in Old, belongs to the new version.
+    #>
+    [CmdletBinding()]
+    param([string[]]$File, [Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Target, [Parameter(Mandatory)][string]$Old, [int]$TimeoutSeconds = 60)
+    $added = @(Get-RmFileName -Path $Target | Where-Object { $File -notcontains $_ -or (Test-Path -LiteralPath (Join-Path $Old $_)) })
+    Move-RmFile -From $Target -To $New -Name $added -TimeoutSeconds $TimeoutSeconds
+    Move-RmFile -From $Old -To $Target -Name (Get-RmFileName -Path $Old) -TimeoutSeconds $TimeoutSeconds
+    Remove-RmEmptyFolder -Path $Target
+}
+
 function Remove-RmFolder {
-    <# Deletes a folder and waits for files that are in use. Returns whether it is gone. #>
+    <# Deletes a folder, or a file, and waits for what is in use. Returns whether it is gone. #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Path, [int]$TimeoutSeconds = 20)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while (Test-Path -LiteralPath $Path) {
-        try { Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop }
-        catch {
-            if ((Get-Date) -ge $deadline) { return $false }
-            Start-Sleep -Milliseconds 500
-        }
+        Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue # a file in use does not keep the others
+        if (-not (Test-Path -LiteralPath $Path)) { break }
+        if ((Get-Date) -ge $deadline) { return $false }
+        Start-Sleep -Milliseconds 500
     }
     return $true
+}
+
+# ---------------------------------------------------------------- undoing a setup
+
+function Save-RmUndo {
+    <# Writes down files, registration and service as they are before a setup changes them. As long as this note exists the setup is not
+       complete, and Undo-RmSetup can go back: at once, or in the next setup when this one was interrupted. #>
+    [CmdletBinding()]
+    param()
+    $paths = Get-RmPaths
+    $service = Get-Service -Name $paths.ServiceName -ErrorAction SilentlyContinue
+    $note = @{
+        File    = @(Get-RmFileName -Path $paths.InstallDir)
+        Service = $null -ne $service
+        Running = $null -ne $service -and $service.Status -ne 'Stopped'
+        Product = Get-RmValues -Key $paths.ProductKey -Name $script:RmProductValues
+        App     = Get-RmValues -Key $paths.UninstallKey -Name @((Get-RmUninstallEntry -Version '0' -Bytes 0).Keys)
+    }
+    Save-RmFile -Path $paths.SetupUndo -Content ([Text.Encoding]::UTF8.GetBytes([Management.Automation.PSSerializer]::Serialize($note, 3)))
+}
+
+function Undo-RmSetup {
+    <# Goes back to what Save-RmUndo wrote down, wherever the setup stopped. Can be repeated until it succeeds: the note is deleted last. #>
+    [CmdletBinding()]
+    param([int]$TimeoutSeconds = 60)
+    $paths = Get-RmPaths
+    if (-not (Test-Path -LiteralPath $paths.SetupUndo)) { return }
+    $text = [IO.File]::ReadAllText($paths.SetupUndo)
+    try { $note = [Management.Automation.PSSerializer]::Deserialize($text) }
+    catch {
+        Write-RmLog 'The last setup stopped before it changed anything.' # the note is on the disk before the first change
+        Remove-RmUndo
+        return
+    }
+    Stop-RmProduct
+    if (-not $note.Service) {
+        Unregister-RmService
+        Unregister-RmNotification
+    }
+    Restore-RmValues -Key $paths.ProductKey -Name $script:RmProductValues -Values $note.Product
+    Restore-RmValues -Key $paths.UninstallKey -Name @((Get-RmUninstallEntry -Version '0' -Bytes 0).Keys) -Values $note.App
+    Restore-RmFolder -File $note.File -New ($paths.InstallDir + '.new') -Target $paths.InstallDir -Old ($paths.InstallDir + '.old') -TimeoutSeconds $TimeoutSeconds
+    if ($note.Service) { Register-RmService }
+    Remove-RmUndo
+    foreach ($folder in ($paths.InstallDir + '.new'), ($paths.InstallDir + '.old')) { [void](Remove-RmFolder -Path $folder) }
+    if (-not $note.File) { [void](Remove-RmFolder -Path $paths.InstallDir) }
+
+    if (-not $note.Service) { Write-RmLog 'Everything that the setup had installed was removed.' 'Warning'; return }
+    if ($note.Running) {
+        try { Start-RmService }
+        catch { Write-RmLog ('The previous version is back, but its service does not start: {0}' -f $_.Exception.Message) 'Error'; return }
+    }
+    Write-RmLog 'The previous version is back.' 'Warning'
+}
+
+function Remove-RmUndo {
+    <# From here on there is nothing to undo: the new version has proved itself, or everything is as it was before. #>
+    [CmdletBinding()]
+    param()
+    $file = (Get-RmPaths).SetupUndo
+    if (-not (Remove-RmFolder -Path $file)) { throw (New-RmError ('{0} is in use by another program.' -f $file) TryAgain) }
 }
 
 # ---------------------------------------------------------------- data folder
@@ -239,24 +330,39 @@ function Protect-RmDataFolder {
     [CmdletBinding()]
     param()
     $paths = Get-RmPaths
-    foreach ($folder in @(@((Split-Path $paths.DataDir -Parent), $script:RmVendorSddl), @($paths.DataDir, $script:RmDataSddl))) {
+    foreach ($folder in @(@((Split-Path $paths.DataDir -Parent), $script:RmVendorSddl), @($paths.DataDir, $script:RmDataSddl), @($paths.AssetsDir, $script:RmReadableSddl),
+            @($paths.CacheDir, $script:RmReadableSddl), @($paths.StateDir, $script:RmPrivateSddl), @($paths.LogsDir, $script:RmPrivateSddl), @($paths.DiagnosticsDir, $script:RmPrivateSddl))) {
         $path, $sddl = $folder
         if ((Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue) -and -not (Test-RmTrustedFolder -Path $path)) {
             $aside = '{0}.untrusted-{1}' -f $path, (Get-Date -Format 'yyyyMMddHHmmss')
-            [IO.Directory]::Move($path, $aside)
+            try { [IO.Directory]::Move($path, $aside) }
+            catch { throw (New-RmError ('{0} does not belong to SYSTEM or the administrators and could not be put aside: {1}' -f $path, $_.Exception.GetBaseException().Message) TryAgain) }
             Write-RmLog ('{0} was a link or did not belong to SYSTEM or the administrators. It was not used and is now {1}.' -f $path, $aside) 'Warning'
         }
         Set-RmFolderSddl -Path $path -Sddl $sddl
         if (-not (Test-RmTrustedFolder -Path $path)) { throw ('{0} could not be protected.' -f $path) }
     }
-    foreach ($folder in @(@($paths.AssetsDir, $script:RmReadableSddl), @($paths.CacheDir, $script:RmReadableSddl), @($paths.StateDir, $script:RmPrivateSddl),
-            @($paths.LogsDir, $script:RmPrivateSddl), @($paths.DiagnosticsDir, $script:RmPrivateSddl))) {
-        Set-RmFolderSddl -Path $folder[0] -Sddl $folder[1]
-        if (Get-ChildItem -LiteralPath $folder[0] -Force | Select-Object -First 1) {
-            & icacls.exe (Join-Path $folder[0] '*') /reset /T /C /Q | Out-Null
-            if ($LASTEXITCODE -ne 0) { Write-RmLog ('Permissions below {0} could not all be reset (icacls returned {1}).' -f $folder[0], $LASTEXITCODE) 'Warning' }
-        }
+    foreach ($path in $paths.AssetsDir, $paths.CacheDir, $paths.StateDir, $paths.LogsDir, $paths.DiagnosticsDir) { Reset-RmFolderContent -Path $path }
+}
+
+function Reset-RmFolderContent {
+    <# Gives everything below a folder the permissions of the folder and an owner that can be trusted. Links go away: something else could
+       be changed through them. For the same reason this works level by level, because "icacls /T" follows links to other places. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $ErrorActionPreference = 'Continue' # Windows PowerShell would stop at the first message of icacls
+    foreach ($item in @(Get-ChildItem -LiteralPath $Path -Force)) {
+        if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        $item.Delete() # only the link, not what it points to
+        Write-RmLog ('{0} was a link and was removed.' -f $item.FullName) 'Warning'
     }
+    $items = @(Get-ChildItem -LiteralPath $Path -Force)
+    if (-not $items) { return }
+    foreach ($change in @('/setowner', '*S-1-5-32-544'), @('/reset')) {
+        & icacls.exe (Join-Path $Path '*') @change /L /C /Q 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-RmLog ('icacls {0} did not succeed for everything in {1} ({2}).' -f $change[0], $Path, $LASTEXITCODE) 'Warning' }
+    }
+    foreach ($folder in $items) { if ($folder.PSIsContainer) { Reset-RmFolderContent -Path $folder.FullName } }
 }
 
 # ---------------------------------------------------------------- service
@@ -276,6 +382,15 @@ function Wait-RmServiceStatus {
     }
 }
 
+function Test-RmServiceDeletePending {
+    <# True while Windows waits for other programs (for example the Services console) to let go of a service that was deleted. Until then it
+       can be neither changed nor created again. #>
+    [CmdletBinding()]
+    param()
+    $values = Get-RmValues -Key ('HKLM:\SYSTEM\CurrentControlSet\Services\{0}' -f (Get-RmPaths).ServiceName) -Name 'DeleteFlag'
+    return $null -ne $values -and $values['DeleteFlag'] -eq 1
+}
+
 function Stop-RmProduct {
     <# Stops the service, the agents in the user sessions and the diagnostics tool. The service stays disabled until Register-RmService. #>
     [CmdletBinding()]
@@ -284,7 +399,7 @@ function Stop-RmProduct {
     $svc = Get-CimInstance -ClassName Win32_Service -Filter ("Name='{0}'" -f $paths.ServiceName)
     if ($svc) {
         # Nothing may start it while its files are replaced: neither the recovery actions of Windows nor a remediation script.
-        Set-Service -Name $paths.ServiceName -StartupType Disabled
+        if (-not (Test-RmServiceDeletePending)) { Set-Service -Name $paths.ServiceName -StartupType Disabled }
         if ($svc.State -ne 'Stopped') {
             try { (Get-Service -Name $paths.ServiceName).Stop() }
             catch { Write-RmLog ('The service did not accept the stop: {0}' -f $_.Exception.GetBaseException().Message) 'Warning' }
@@ -391,6 +506,23 @@ function Register-RmEventSource {
     Write-RmLog ('Event source {0} registered in the Application log.' -f $source)
 }
 
+function Unregister-RmNotification {
+    <# Removes what service and agent register so that Windows shows their notifications: the shortcut in the Start menu and, for every
+       user who is signed in, name and icon. Other users keep an unused entry. #>
+    [CmdletBinding()]
+    param()
+    $product = Get-RmValues -Key (Get-RmPaths).ProductKey -Name 'ShortcutPath'
+    $programs = [Environment]::GetFolderPath('CommonPrograms') + '\'
+    if ($product -and $product['ShortcutPath'] -and $product['ShortcutPath'].StartsWith($programs, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $product['ShortcutPath'])) {
+        Remove-Item -LiteralPath $product['ShortcutPath'] -Force
+        Write-RmLog ('Shortcut removed: {0}' -f $product['ShortcutPath'])
+    }
+    foreach ($user in @(Get-ChildItem -LiteralPath 'Registry::HKEY_USERS' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^S-1-(5-21|12-1)-[\d-]+$' })) {
+        $entry = 'Registry::HKEY_USERS\{0}\Software\Classes\AppUserModelId\Jornada365.RebootManager' -f $user.PSChildName
+        if (Test-Path -LiteralPath $entry) { Remove-Item -LiteralPath $entry -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 # ---------------------------------------------------------------- registration of the application
 
 function Get-RmUninstallEntry {
@@ -405,7 +537,7 @@ function Get-RmUninstallEntry {
         Publisher            = 'Jornada 365'
         DisplayIcon          = $paths.AgentExe
         InstallLocation      = $paths.InstallDir
-        InstallDate          = Get-Date -Format 'yyyyMMdd'
+        InstallDate          = [datetime]::Now.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
         EstimatedSize        = [int][Math]::Floor($Bytes / 1KB)
         UninstallString      = $command + ' -Elevate'
         QuietUninstallString = $command
@@ -417,10 +549,10 @@ function Get-RmUninstallEntry {
 }
 
 function Get-RmValues {
-    <# The named values that a registry key has; nothing when the key does not exist. #>
+    <# The named values that a registry key has; $null when the key does not exist. #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Key, [Parameter(Mandatory)][string[]]$Name)
-    if (-not (Test-Path -LiteralPath $Key)) { return }
+    if (-not (Test-Path -LiteralPath $Key)) { return $null } # a real null: Save-RmUndo writes it down
     $item = Get-Item -LiteralPath $Key
     $values = @{}
     foreach ($n in $Name) { if ($item.Property -contains $n) { $values[$n] = $item.GetValue($n) } }
@@ -451,5 +583,6 @@ function Restore-RmValues {
 }
 
 Export-ModuleMember -Function New-RmError, Get-RmExitCode, Get-RmSystemFacts, Get-RmPrerequisiteProblem, Enter-RmSetup, Test-RmPackageManifest, Copy-RmPackage,
-    Test-RmInstalledFiles, Switch-RmFolder, Remove-RmFolder, Protect-RmDataFolder, Wait-RmServiceStatus, Stop-RmProduct, Register-RmService,
-    Unregister-RmService, Start-RmService, Wait-RmServiceReady, Register-RmEventSource, Get-RmUninstallEntry, Get-RmValues, Set-RmValues, Restore-RmValues
+    Test-RmInstalledFiles, Get-RmFileName, Switch-RmFolder, Restore-RmFolder, Remove-RmFolder, Save-RmUndo, Undo-RmSetup, Remove-RmUndo,
+    Protect-RmDataFolder, Wait-RmServiceStatus, Test-RmServiceDeletePending, Stop-RmProduct, Register-RmService, Unregister-RmService, Start-RmService, Wait-RmServiceReady,
+    Register-RmEventSource, Unregister-RmNotification, Get-RmUninstallEntry, Get-RmValues, Set-RmValues, Restore-RmValues

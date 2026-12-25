@@ -5,7 +5,8 @@
 .DESCRIPTION
     Removes the service, the agents, the files, the shortcut that notifications need, the registration of the application, the cycle and
     the image cache. Logs, diagnostics and branding images stay unless -RemoveAllData is used. Policy values under
-    HKLM\SOFTWARE\Policies are never touched: they belong to Intune or Group Policy. It never restarts the computer.
+    HKLM\SOFTWARE\Policies are never touched: they belong to Intune or Group Policy. A file that another program uses does not keep the
+    rest; it is removed when the script runs again. It never restarts the computer.
 .PARAMETER RemoveAllData
     Also removes logs, diagnostics, branding images and the event source.
 .PARAMETER Elevate
@@ -23,7 +24,7 @@ $ErrorActionPreference = 'Stop'
 $modules = $PSScriptRoot
 if (-not (Test-Path -LiteralPath (Join-Path $modules 'RebootManager.Common.psm1'))) { $modules = Join-Path $PSScriptRoot 'Scripts' }
 Import-Module (Join-Path $modules 'RebootManager.Common.psm1') -Force
-if ($Elevate -and -not (Test-RmAdministrator)) {
+if ($Elevate -and -not $WhatIfPreference -and -not (Test-RmAdministrator)) {
     $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
     if ($RemoveAllData) { $arguments += ' -RemoveAllData' }
     try { exit (Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs -Wait -PassThru).ExitCode }
@@ -50,38 +51,24 @@ try {
     if ($PSCmdlet.ShouldProcess($paths.InstallDir, 'Remove Jornada 365 Reboot Manager')) {
         Write-RmLog ('Removal started (all data: {0}).' -f [bool]$RemoveAllData)
         Stop-RmProduct
+        Remove-RmUndo # an interrupted setup is not undone any more
+        # What another program has loaded can be moved, but not deleted. The scripts are moved last: if a file cannot even be moved, the entry
+        # in Settings > Apps still works.
+        Switch-RmFolder -Target $paths.InstallDir -Old (Join-Path ($paths.InstallDir + '.old') ([guid]::NewGuid().ToString('N')))
         Unregister-RmService
-
-        $product = Get-RmValues -Key $paths.ProductKey -Name 'ShortcutPath'
-        $programs = [Environment]::GetFolderPath('CommonPrograms') + '\'
-        if ($product -and $product['ShortcutPath'] -and $product['ShortcutPath'].StartsWith($programs, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $product['ShortcutPath'])) {
-            Remove-Item -LiteralPath $product['ShortcutPath'] -Force
-            Write-RmLog ('Shortcut removed: {0}' -f $product['ShortcutPath'])
-        }
-        # Name and icon of the notifications, registered by the agent for each user. Users who are not signed in keep an unused entry.
-        foreach ($user in @(Get-ChildItem -LiteralPath 'Registry::HKEY_USERS' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^S-1-(5-21|12-1)-[\d-]+$' })) {
-            $entry = 'Registry::HKEY_USERS\{0}\Software\Classes\AppUserModelId\Jornada365.RebootManager' -f $user.PSChildName
-            if (Test-Path -LiteralPath $entry) { Remove-Item -LiteralPath $entry -Recurse -Force -ErrorAction SilentlyContinue }
-        }
-
-        foreach ($folder in @($paths.InstallDir, ($paths.InstallDir + '.new'), ($paths.InstallDir + '.old'), ($paths.InstallDir + '.staging'))) {
-            if (-not (Remove-RmFolder -Path $folder)) { throw (New-RmError ('{0} is still in use by another program.' -f $folder) TryAgain) }
-        }
-        Write-RmLog 'Files removed.'
-
-        $data = @($paths.StateDir, $paths.CacheDir)
-        if ($RemoveAllData) { $data = @($paths.DataDir) }
-        if (Test-RmTrustedFolder -Path $paths.DataDir) {
-            foreach ($folder in $data) { if (-not (Remove-RmFolder -Path $folder)) { throw (New-RmError ('{0} is still in use by another program.' -f $folder) TryAgain) } }
-            Write-RmLog 'Cycle and image cache removed.'
-        }
-        if ($RemoveAllData -and [Diagnostics.EventLog]::SourceExists($paths.EventSource)) { Remove-EventLog -Source $paths.EventSource }
-
-        # Last, so that a removal that failed half way can be repeated.
+        Unregister-RmNotification
         foreach ($key in @($paths.UninstallKey, $paths.ProductKey)) { if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force } }
         $vendor = Split-Path $paths.ProductKey -Parent
         if ((Test-Path -LiteralPath $vendor) -and -not (Get-ChildItem -LiteralPath $vendor) -and -not (Get-Item -LiteralPath $vendor).Property) { Remove-Item -LiteralPath $vendor -Force }
+        if ($RemoveAllData -and [Diagnostics.EventLog]::SourceExists($paths.EventSource)) { Remove-EventLog -Source $paths.EventSource }
+
+        $folders = @($paths.InstallDir, ($paths.InstallDir + '.new'), ($paths.InstallDir + '.old'), ($paths.InstallDir + '.staging'))
+        if (Test-RmTrustedFolder -Path $paths.DataDir) {
+            if ($RemoveAllData) { $folders += $paths.DataDir } else { $folders += $paths.StateDir, $paths.CacheDir }
+        }
+        $left = @(foreach ($folder in $folders) { if (-not (Remove-RmFolder -Path $folder)) { $folder } })
         if (Test-Path -LiteralPath $paths.PolicyKey) { Write-RmLog 'The policy values stay: remove the assignment in Intune or Group Policy to clear them.' }
+        if ($left) { throw (New-RmError ('the product is removed, except for files that another program uses in {0}.' -f ($left -join ', ')) TryAgain) }
         Write-RmLog 'Removed.'
     }
 }
