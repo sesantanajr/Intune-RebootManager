@@ -377,6 +377,23 @@ Describe 'Reminder in the session of the user' {
         $shown | Should -Not -BeNullOrEmpty
         Write-Host ('  ' + ($shown[-1] -replace '^<!\[LOG\[' -replace '\]LOG\].*$'))
     }
+
+    It 'can be replaced by a message of Windows, for a final countdown that no agent shows' {
+        $user = Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $user) { Set-ItResult -Skipped -Because 'nobody is signed in on this computer'; return }
+        # The call of the service, made as SYSTEM like there. The countdown itself is left out: these tests never let one run.
+        $script = Join-Path $TestDrive 'message.ps1'
+        Set-Content $script -Encoding ASCII -Value @(
+            "`$service = [Reflection.Assembly]::LoadFrom('$package\bin\RebootManager.Service.exe')"
+            "`$show = `$service.GetType('RebootManager.Service.Platform.WtsSessions').GetMethod('ShowMessage')"
+            "if (`$show.Invoke(`$null, @($($user.SessionId), 'Reboot Manager E2E', 'This message closes by itself.', [TimeSpan]::FromSeconds(15)))) { exit 0 }"
+            'exit 1')
+        (Invoke-AsIntune $script).Exit | Should -Be 0
+        if ((Get-Process -Id $PID).SessionId -ne $user.SessionId) { return } # the window can only be seen from its own session
+        Add-Type -Namespace Rm -Name User32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);'
+        Wait-Until { [Rm.User32]::FindWindowW([NullString]::Value, 'Reboot Manager E2E') -ne [IntPtr]::Zero } -Seconds 10 | Should -BeTrue
+        Wait-Until { [Rm.User32]::FindWindowW([NullString]::Value, 'Reboot Manager E2E') -eq [IntPtr]::Zero } -Seconds 40 | Should -BeTrue
+    }
 }
 
 Describe 'Failures' {
@@ -626,8 +643,7 @@ Describe 'Removal' {
 
     It 'a service that another program still has open is waited for' {
         (Invoke-Script (Join-Path $package 'Install.ps1')).Exit | Should -Be 0
-        $open = Get-Service J365RebootManager
-        $null = $open.ServiceHandle
+        $handle = (Get-Service J365RebootManager).ServiceHandle # each reading opens another one, so this one has to be kept
         try {
             $r = Invoke-Script (Join-Path $package 'Uninstall.ps1')
             $r.Exit | Should -Be 0 -Because $r.Output
@@ -636,7 +652,7 @@ Describe 'Removal' {
             $r.Exit | Should -Be 1618 -Because $r.Output
             Test-Path $app | Should -BeFalse
         }
-        finally { $open.Dispose() }
+        finally { $handle.Dispose() }
         Wait-Until { -not (Get-Service J365RebootManager -ErrorAction SilentlyContinue) } | Should -BeTrue
         (Invoke-Script (Join-Path $package 'Install.ps1')).Exit | Should -Be 0
         (Invoke-Script (Join-Path $package 'Uninstall.ps1')).Exit | Should -Be 0
