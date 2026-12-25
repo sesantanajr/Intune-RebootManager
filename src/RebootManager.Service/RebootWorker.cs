@@ -28,9 +28,18 @@ internal sealed class RebootWorker : IDisposable
     private static readonly TimeSpan AgentRelaunchDelay = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan BootSettleTime = TimeSpan.FromMinutes(5);
 
+    private static readonly TimeSpan PendingLifetime = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan CleanupInterval = TimeSpan.FromHours(12);
+
     /// <summary>Group Policy deletes every value and writes it again, Intune sends one after the other: a policy that has just changed may
     /// be half of one. It is used, and restarts the computer, when it has stayed the same for this time.</summary>
     private static readonly TimeSpan PolicySettleTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long an evaluation waits for the Windows Update Agent, which can take minutes or never answer.</summary>
+    private static readonly TimeSpan PendingPatience = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a click waits for its turn. The agent waits longer (AgentController.ActAsync): what it calls failed never happens later.</summary>
+    private static readonly TimeSpan ActionPatience = TimeSpan.FromSeconds(10);
 
     /// <summary>An agent asks for the status at least every <see cref="WaitForUpdateTimeout"/>; after this time without a question there is none.</summary>
     private static readonly TimeSpan AgentSilence = TimeSpan.FromSeconds(60);
@@ -49,8 +58,8 @@ internal sealed class RebootWorker : IDisposable
     private readonly CmTraceLog _policyLog;
     private readonly ServiceEnvironment _env;
     private readonly RemoteFetcher _fetcher = new();
-    private readonly ConcurrentDictionary<int, (ClientSignals Signals, DateTime Utc)> _clientSignals = new();
-    private readonly ConcurrentDictionary<int, DateTime> _launchAttempts = new();
+    private readonly ConcurrentDictionary<int, (ClientSignals Signals, TimeSpan At)> _clientSignals = new();
+    private readonly ConcurrentDictionary<int, TimeSpan> _launchAttempts = new();
     private readonly ConcurrentDictionary<int, long> _agentContactMs = new();
     private readonly HashSet<int> _announced = [];
     private long _evaluations;
@@ -65,7 +74,7 @@ internal sealed class RebootWorker : IDisposable
     private (string Fingerprint, long SinceMs)? _newPolicy;
     private string? _toastName;
     private volatile bool _brandingDirty = true;
-    private DateTime? _brandingRetryUtc;
+    private TimeSpan? _brandingRetry;
     private int _brandingFailures;
     private UiPolicyDto _ui = new();
     private (string? Logo, string? Banner, string? Icon) _brandingFiles;
@@ -79,8 +88,9 @@ internal sealed class RebootWorker : IDisposable
     private (BootObservation Value, long ReadMs, long SleptMs)? _boot;
     private volatile bool _bootDirty;
     private volatile bool _pendingDirty;
-    private (DateTime Utc, PendingRestartInfo Value)? _pendingCache;
-    private DateTime _lastCleanupUtc = DateTime.MinValue;
+    private (TimeSpan At, PendingRestartInfo Value)? _pending;
+    private Task<PendingRestartInfo>? _pendingQuery;
+    private TimeSpan? _lastCleanup;
     private volatile bool _systemShuttingDown;
 
     public RebootWorker(ServiceEnvironment? environment = null)
@@ -95,6 +105,9 @@ internal sealed class RebootWorker : IDisposable
     /// <summary>Passes of the main loop since the start, failed ones included.</summary>
     internal long Evaluations => Interlocked.Read(ref _evaluations);
 
+    /// <summary>Time since the start of Windows, sleep included. Nobody can set it, unlike the clock.</summary>
+    private TimeSpan Running => TimeSpan.FromMilliseconds(_env.BiasedMs);
+
     /// <summary>Runs until <paramref name="stoppingToken"/> is cancelled by the service control manager.</summary>
     public async Task RunAsync(CancellationToken stoppingToken)
     {
@@ -108,7 +121,7 @@ internal sealed class RebootWorker : IDisposable
             throw;
         }
 
-        var limiter = new RateLimiter(() => _settings.IpcMaxRequestsPerMinute, () => DateTime.UtcNow);
+        var limiter = new RateLimiter(() => _settings.IpcMaxRequestsPerMinute, () => Running);
         var server = new PipeServer(HandleIpcAsync, limiter, (m, warn) =>
         {
             if (warn)
@@ -131,11 +144,12 @@ internal sealed class RebootWorker : IDisposable
             TimeSpan next;
             try
             {
-                if (_brandingDirty || _brandingRetryUtc <= _env.UtcNow)
+                if (_brandingDirty || _brandingRetry <= Running)
                 {
                     await RefreshBrandingAsync(stoppingToken).ConfigureAwait(false);
                 }
 
+                await RefreshPendingAsync(stoppingToken).ConfigureAwait(false);
                 next = await EvaluateAsync(stoppingToken).ConfigureAwait(false);
                 failures = 0;
             }
@@ -287,9 +301,9 @@ internal sealed class RebootWorker : IDisposable
         var ctx = BuildContext();
         var decision = _engine.Evaluate(_settings, ctx);
         Apply(decision, ctx);
-        if (_env.UtcNow - _lastCleanupUtc > TimeSpan.FromHours(12))
+        if (_lastCleanup is not { } cleanup || Running - cleanup > CleanupInterval)
         {
-            _lastCleanupUtc = _env.UtcNow;
+            _lastCleanup = Running;
             _log.CleanupArchives();
             _uiLog.CleanupArchives();
             _policyLog.CleanupArchives();
@@ -384,6 +398,33 @@ internal sealed class RebootWorker : IDisposable
         return _boot!.Value.Value;
     }
 
+    /// <summary>Asks Windows about updates that wait for a restart. This happens outside of the lock and an evaluation waits only a moment for it:
+    /// an answer that comes later brings the next evaluation, and until then the previous one counts.</summary>
+    private async Task RefreshPendingAsync(CancellationToken ct)
+    {
+        if (_pendingQuery is null)
+        {
+            if (!_settings.DetectPendingRestart || (!_pendingDirty && _pending is { } known && Running - known.At <= PendingLifetime))
+            {
+                return;
+            }
+
+            _pendingDirty = false;
+            _pendingQuery = Task.Run(() => _env.PendingRestart(m => _log.Verbose(m)), CancellationToken.None);
+            await Task.WhenAny(_pendingQuery, Task.Delay(PendingPatience, ct)).ConfigureAwait(false);
+            if (!_pendingQuery.IsCompleted)
+            {
+                _ = _pendingQuery.ContinueWith(_ => Wake(), TaskScheduler.Default);
+            }
+        }
+
+        if (_pendingQuery is { IsCompleted: true } query)
+        {
+            _pendingQuery = null;
+            _pending = (Running, await query.ConfigureAwait(false));
+        }
+    }
+
     private EvaluationContext BuildContext()
     {
         TimeZoneInfo.ClearCachedData();
@@ -395,8 +436,9 @@ internal sealed class RebootWorker : IDisposable
         var sessions = list.Complete ? list.Sessions : [.. list.Sessions, .. _sessions.Where(s => list.Sessions.All(x => x.SessionId != s.SessionId))];
         _sessions = sessions;
         var (onBattery, percent) = _env.Power();
+        var running = Running;
         var live = _clientSignals
-            .Where(kv => now - kv.Value.Utc < ClientSignalLifetime && sessions.Any(s => s.SessionId == kv.Key))
+            .Where(kv => running - kv.Value.At < ClientSignalLifetime && sessions.Any(s => s.SessionId == kv.Key))
             .Select(kv => kv.Value.Signals)
             .ToList();
         var signals = new ExceptionSignals
@@ -410,18 +452,6 @@ internal sealed class RebootWorker : IDisposable
             WindowsInstallerBusy = _env.WindowsInstallerBusy(),
         };
 
-        var pending = PendingRestartInfo.None;
-        if (_settings.DetectPendingRestart)
-        {
-            if (_pendingCache is not { } p || _pendingDirty || now - p.Utc > TimeSpan.FromMinutes(5) || now < p.Utc)
-            {
-                _pendingDirty = false;
-                _pendingCache = p = (now, _env.PendingRestart(m => _log.Verbose(m)));
-            }
-
-            pending = p.Value;
-        }
-
         var logon = Interlocked.Read(ref _lastLogonTicks);
         return new EvaluationContext
         {
@@ -434,7 +464,7 @@ internal sealed class RebootWorker : IDisposable
             Sessions = sessions,
             SessionsKnown = list.Complete,
             Signals = signals,
-            Pending = pending,
+            Pending = _pending?.Value ?? PendingRestartInfo.Unknown,
             SystemShuttingDown = _systemShuttingDown || _env.ShuttingDown,
             LastLogonUtc = logon == 0 ? null : new DateTime(logon, DateTimeKind.Utc),
             PolicyValid = _policyValid,
@@ -452,7 +482,7 @@ internal sealed class RebootWorker : IDisposable
         var fingerprint = result.Hash + "\n" + string.Join("\n", result.Issues);
         var state = _engine.State;
         var first = _policyFingerprint is null;
-        var now = _env.BiasedMs;
+        var now = _env.UnbiasedMs; // whoever writes the policy sleeps with the computer
         if (_newPolicy?.Fingerprint != fingerprint)
         {
             _newPolicy = (first ? state.PolicyHash == result.Hash : _policyFingerprint == fingerprint) ? null : (fingerprint, now);
@@ -460,6 +490,13 @@ internal sealed class RebootWorker : IDisposable
         else if (now - _newPolicy.Value.SinceMs >= PolicySettleTime.TotalMilliseconds)
         {
             _newPolicy = null;
+        }
+
+        if (_newPolicy is null && state.PolicyHash != result.Hash)
+        {
+            // Not earlier: a service that starts again at once would take half a policy for the one that was in use before.
+            state.PolicyHash = result.Hash;
+            state.PolicyChangedUtc = _env.UtcNow;
         }
 
         if (fingerprint == _policyFingerprint || (!first && _newPolicy is not null))
@@ -490,15 +527,13 @@ internal sealed class RebootWorker : IDisposable
         if (result.Hash != _policyHash)
         {
             _policyHash = result.Hash;
-            if (state.PolicyHash != result.Hash)
-            {
-                state.PolicyChangedUtc = _env.UtcNow;
-                state.PolicyHash = result.Hash;
-            }
-
             _policyLog.Info($"Policy {(first ? "loaded" : "changed")}: {result.Configured.Count} configured values, hash {result.Hash[..Math.Min(16, result.Hash.Length)]}.",
                 first ? EventIds.PolicyLoaded : EventIds.PolicyChanged);
             _brandingDirty = true;
+            if (!first)
+            {
+                Wake(); // the next pass begins with what this policy needs: its images and the updates that wait for a restart
+            }
         }
 
         if (!result.IsValid)
@@ -558,7 +593,7 @@ internal sealed class RebootWorker : IDisposable
         ct.ThrowIfCancellationRequested();
         _brandingFailures = assets.Any(a => a.Retry) ? _brandingFailures + 1 : 0;
         var retry = TimeSpan.FromMinutes(15 * Math.Pow(2, Math.Clamp(_brandingFailures - 1, 0, 4))); // 15 min, doubling up to 4 h
-        _brandingRetryUtc = _brandingFailures > 0 ? _env.UtcNow + retry : null;
+        _brandingRetry = _brandingFailures > 0 ? Running + retry : null;
         foreach (var a in assets.Where(a => a.Error is not null))
         {
             _log.Warn($"Branding {a.Asset}: {a.Error} {(a.CachePath is null ? "The built-in image is used." : "The last downloaded image is used.")}{(a.Retry ? $" Next attempt in {retry.TotalMinutes:F0} min." : "")}", EventIds.BrandingInvalid);
@@ -668,7 +703,7 @@ internal sealed class RebootWorker : IDisposable
 
         foreach (var s in _sessions.Where(s => SessionEligible(s.SessionId)))
         {
-            var now = _env.UtcNow;
+            var now = Running;
             if (_launchAttempts.TryGetValue(s.SessionId, out var last) && now - last < AgentRelaunchDelay)
             {
                 continue;
@@ -705,7 +740,13 @@ internal sealed class RebootWorker : IDisposable
 
         var now = _env.UnbiasedMs; // an agent does not ask while the computer sleeps
         var running = d.ElapsedMs - (_engine.State.Cycle?.CountdownStartedElapsedMs ?? d.ElapsedMs);
-        foreach (var s in _sessions.Where(s => SessionEligible(s.SessionId) && !_announced.Contains(s.SessionId)))
+        var audience = _sessions.Where(s => SessionEligible(s.SessionId)).ToList();
+        if (audience.Count == 0 && !ctx.SessionsKnown)
+        {
+            audience.Add(new SessionInfo(_env.ConsoleSessionId(), "unknown user", true, false, false, true)); // somebody may be there: Windows does not tell
+        }
+
+        foreach (var s in audience.Where(s => !_announced.Contains(s.SessionId)))
         {
             var silent = now - _agentContactMs.GetOrAdd(s.SessionId, now);
             if (Math.Min(silent, running) < AgentSilence.TotalMilliseconds)
@@ -769,7 +810,7 @@ internal sealed class RebootWorker : IDisposable
                 }
 
                 var previous = _clientSignals.TryGetValue(who.SessionId, out var old) ? old.Signals : null;
-                _clientSignals[who.SessionId] = (req.Signals!, _env.UtcNow);
+                _clientSignals[who.SessionId] = (req.Signals!, Running);
                 if (previous != req.Signals)
                 {
                     Wake();
@@ -783,7 +824,12 @@ internal sealed class RebootWorker : IDisposable
             return Deny(req, who, "This session cannot act on the restart cycle.");
         }
 
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        if (!await _gate.WaitAsync(ActionPatience, ct).ConfigureAwait(false))
+        {
+            _log.Warn($"IPC {req.Command} of {who} not carried out: the service was busy for {ActionPatience.TotalSeconds:F0} s.", EventIds.IpcRejected);
+            return IpcResponse.Fail(req.RequestId, "Busy", "The service is busy.");
+        }
+
         try
         {
             LoadPolicy();
@@ -825,7 +871,7 @@ internal sealed class RebootWorker : IDisposable
         var version = Interlocked.Read(ref _statusVersion);
         if (last is null)
         {
-            return new StatusDto { ServiceVersion = ProductVersion, State = "Starting", StatusVersion = version, NowUtc = _env.UtcNow, AgentShouldExit = false, Ui = _ui };
+            return new StatusDto { ServiceVersion = ProductVersion, State = "Starting", PolicyValid = _policyValid, StatusVersion = version, NowUtc = _env.UtcNow, AgentShouldExit = false, Ui = _ui };
         }
 
         var d = last.Decision;

@@ -21,7 +21,7 @@ public sealed class WpfHost : IDisposable
         var thread = new Thread(() =>
         {
             Application.ResourceAssembly = typeof(App).Assembly;
-            new App().InitializeComponent();
+            AppThatDoesNotStart().InitializeComponent();
             ready.SetResult(Dispatcher.CurrentDispatcher);
             Dispatcher.Run();
         }) { IsBackground = true };
@@ -33,6 +33,18 @@ public sealed class WpfHost : IDisposable
     public Task RunAsync(Func<Task> test) => _dispatcher.InvokeAsync(test).Task.Unwrap();
 
     public void Dispose() => _dispatcher.InvokeShutdown();
+
+    /// <summary>The start, which a new application puts into the queue of its thread, would make it the agent of this session. The session
+    /// may already have one: of an installed product, or of the same tests in another folder.</summary>
+    private static App AppThatDoesNotStart()
+    {
+        static void Forget(object sender, DispatcherHookEventArgs e) => e.Operation.Abort();
+        var hooks = Dispatcher.CurrentDispatcher.Hooks;
+        hooks.OperationPosted += Forget;
+        var app = new App();
+        hooks.OperationPosted -= Forget;
+        return app;
+    }
 }
 
 [Collection(nameof(SerialTests))]

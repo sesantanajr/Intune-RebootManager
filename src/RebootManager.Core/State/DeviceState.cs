@@ -118,8 +118,14 @@ public sealed class CycleState
     public long? CountdownEndsElapsedMs { get; set; }
     public bool CountdownUserScheduled { get; set; }
 
+    /// <summary>The agents were asked to show the countdown that runs.</summary>
+    public bool CountdownAnnounced { get; set; }
+
     /// <summary>The countdown already went on once because a restart of the user did not happen.</summary>
     public bool CountdownProlonged { get; set; }
+
+    /// <summary>Time without sleep when the countdown was shown again for the first time.</summary>
+    public long? CountdownInterruptedAwakeMs { get; set; }
 
     public long ExceptionConsumedMs { get; set; }
     public long? ExceptionActiveSinceElapsedMs { get; set; }
@@ -127,6 +133,8 @@ public sealed class CycleState
 
     public long? GraceFloorElapsedMs { get; set; }
     public int GraceExtensions { get; set; }
+    /// <summary>When the last extension was counted.</summary>
+    public long? LastGraceElapsedMs { get; set; }
     public DateTime? LastLogonHandledUtc { get; set; }
     public DateTime? LastHybridHandledUtc { get; set; }
     public DateTime? LastHibernateHandledUtc { get; set; }
@@ -141,6 +149,12 @@ public sealed class CycleState
     public long? RetryNotBeforeElapsedMs { get; set; }
     public bool AutomaticRestartSuspended { get; set; }
 
+    /// <summary>Windows refused the last request before the suspension: no application was asked.</summary>
+    public bool SuspendedByRefusal { get; set; }
+
+    /// <summary>Since when Windows refuses every request because something else has scheduled a shutdown. Counted with sleep.</summary>
+    public long? ShutdownScheduledSinceMs { get; set; }
+
     public bool AuditWarningLogged { get; set; }
     public bool AuditDeadlineLogged { get; set; }
     public bool DeadlineLogged { get; set; }
@@ -151,6 +165,9 @@ public sealed class CycleState
     public long ElapsedMs(UptimeCalculation calc, long biasedNow, long unbiasedNow) => calc == UptimeCalculation.ExcludeSleep
         ? AccumulatedUnbiasedMs + Math.Max(0, unbiasedNow - AnchorUnbiasedMs)
         : AccumulatedBiasedMs + Math.Max(0, biasedNow - AnchorBiasedMs);
+
+    /// <summary>A snooze waits while a restart is scheduled or its countdown runs, and goes on when the user cancels that restart.</summary>
+    public bool SnoozeRunning(long elapsed) => elapsed < SnoozeUntilElapsedMs && ScheduledRestartElapsedMs is null && CountdownEndsElapsedMs is null;
 
     /// <summary>Forgets a running countdown and a restart request that no longer apply.</summary>
     public void ClearRestart()
@@ -164,7 +181,9 @@ public sealed class CycleState
         CountdownStartedElapsedMs = null;
         CountdownEndsElapsedMs = null;
         CountdownUserScheduled = false;
+        CountdownAnnounced = false;
         CountdownProlonged = false;
+        CountdownInterruptedAwakeMs = null;
     }
 
     public void ClearRequest()
@@ -180,9 +199,12 @@ public sealed class CycleState
         RestartAttempts = 0;
         RetryNotBeforeElapsedMs = null;
         AutomaticRestartSuspended = false;
+        SuspendedByRefusal = false;
+        ShutdownScheduledSinceMs = null;
     }
 
-    /// <summary>The reminders start over, as before the first one. The uptime and what is known about the device stay.</summary>
+    /// <summary>The reminders start over, as before the first one. The uptime, what is known about the device, the time that somebody
+    /// has after coming back, and a restart that is under way or that the user scheduled stay.</summary>
     public void StartOver()
     {
         FirstNotificationUtc = null;
@@ -190,18 +212,21 @@ public sealed class CycleState
         Overdue = false;
         SnoozesUsed = 0;
         SnoozeUntilElapsedMs = null;
-        ScheduledRestartElapsedMs = null;
         NextNotificationElapsedMs = null;
         LastNotificationElapsedMs = null;
         ExceptionConsumedMs = 0;
         ExceptionActiveSinceElapsedMs = null;
         ExceptionReasons = [];
-        GraceFloorElapsedMs = null;
         GraceExtensions = 0;
+        LastGraceElapsedMs = null;
         AuditWarningLogged = false;
         AuditDeadlineLogged = false;
         DeadlineLogged = false;
-        ClearRestart();
+        if (!CountdownUserScheduled)
+        {
+            ClearCountdown();
+        }
+
         ForgetAttempts();
     }
 
@@ -218,6 +243,7 @@ public sealed class CycleState
         CountdownEndsElapsedMs += ms;
         ExceptionActiveSinceElapsedMs += ms;
         GraceFloorElapsedMs += ms;
+        LastGraceElapsedMs += ms;
         PendingDetectedElapsedMs += ms;
         RestartRequestedElapsedMs += ms;
         RetryNotBeforeElapsedMs += ms;

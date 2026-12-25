@@ -129,9 +129,11 @@ public sealed record ClientIdentity(int ProcessId, int SessionId, string UserSid
 }
 
 /// <summary>Sliding one-minute window per client process.</summary>
-public sealed class RateLimiter(Func<int> limitPerMinute, Func<DateTime> clock)
+/// <param name="limitPerMinute">Read again for every request.</param>
+/// <param name="clock">A time that only goes forward.</param>
+public sealed class RateLimiter(Func<int> limitPerMinute, Func<TimeSpan> clock)
 {
-    private readonly Dictionary<int, Queue<DateTime>> _hits = [];
+    private readonly Dictionary<int, Queue<TimeSpan>> _hits = [];
     private readonly object _gate = new();
 
     public bool Allow(int processId)
@@ -146,7 +148,7 @@ public sealed class RateLimiter(Func<int> limitPerMinute, Func<DateTime> clock)
                     _hits.Clear();
                 }
 
-                _hits[processId] = q = new Queue<DateTime>();
+                _hits[processId] = q = new Queue<TimeSpan>();
             }
 
             while (q.Count > 0 && now - q.Peek() > TimeSpan.FromMinutes(1))

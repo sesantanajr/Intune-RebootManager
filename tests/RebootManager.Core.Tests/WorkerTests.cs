@@ -66,6 +66,22 @@ public sealed class WorkerTests
     }
 
     [Fact]
+    public async Task What_a_new_policy_needs_is_fetched_at_once()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        pc.Policy["DetectPendingRestart"] = 0;
+        await using var service = new Running(pc);
+        pc.Policy["DetectPendingRestart"] = 1;
+        await service.SettleAsync();
+        Assert.Equal(0, pc.PendingReads);
+
+        pc.Pass(TimeSpan.FromSeconds(10));
+        await service.EvaluateAsync(); // the policy is complete, and the next evaluation may be hours away
+
+        Assert.True(SpinWait.SpinUntil(() => pc.PendingReads == 1, 3_000));
+    }
+
+    [Fact]
     public async Task Agent_learns_that_other_people_are_signed_in()
     {
         using var pc = new Computer(uptimeHours: 130);
@@ -250,11 +266,256 @@ public sealed class WorkerTests
         using var pc = new Computer(uptimeHours: 200) { SessionList = [] };
         await using (var service = new Running(pc))
         {
+            await service.UsePolicyAsync();
+        }
+
+        pc.Pass(TimeSpan.FromHours(1));
+        pc.Policy["MaximumUptimeHours"] = 150;
+        await using (var service = new Running(pc))
+        {
             await service.SettleAsync();
             Assert.Empty(pc.Restarts); // nobody is signed in and the restart is due, but the policy could be incomplete
 
             await service.UsePolicyAsync();
             Assert.Single(pc.Restarts);
+        }
+    }
+
+    /// <summary>The company allows 720 h. Whoever writes the policy again begins with the values that allow the restart.</summary>
+    [Fact]
+    public async Task Half_a_policy_does_not_count_as_complete_when_the_service_starts_twice()
+    {
+        using var pc = new Computer(uptimeHours: 300) { SessionList = [] };
+        pc.Policy["MaximumUptimeHours"] = 720;
+        await using (var service = new Running(pc))
+        {
+            await service.UsePolicyAsync();
+        }
+
+        pc.Pass(TimeSpan.FromHours(1)); // the reminders have begun
+        pc.Policy.Remove("MaximumUptimeHours"); // now 168 h are allowed
+        for (var start = 0; start < 3; start++)
+        {
+            pc.Pass(TimeSpan.FromSeconds(2));
+            await using var service = new Running(pc);
+        }
+
+        Assert.Empty(pc.Restarts);
+        await using (var service = new Running(pc))
+        {
+            await service.UsePolicyAsync(); // nobody writes any more: this is the policy
+        }
+
+        Assert.Single(pc.Restarts);
+    }
+
+    [Fact]
+    public async Task Agent_that_ended_is_started_again_after_the_clock_was_set_back()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+        Assert.Equal(1, pc.AgentsStarted);
+
+        pc.MoveClock(TimeSpan.FromHours(-10));
+        pc.AgentRunning = false;
+        pc.Pass(TimeSpan.FromMinutes(3));
+        await service.EvaluateAsync();
+
+        Assert.Equal(2, pc.AgentsStarted);
+    }
+
+    /// <summary>What the agent of a session told about it counts for three minutes, whatever happens to the clock.</summary>
+    [Theory]
+    [InlineData(-10)]
+    [InlineData(10)]
+    public async Task Presentation_that_an_agent_reported_counts_for_three_minutes(int hours)
+    {
+        using var pc = new Computer(uptimeHours: 167.74); // the final countdown begins at 167.75 h
+        pc.Policy["DeadlinePrecedence"] = 1; // exceptions first
+        await using var service = new Running(pc);
+        async Task<string> State() => (await service.AskAsync(IpcCommand.GetStatus)).Status!.State;
+        Assert.True((await service.SendAsync(new IpcRequest { Command = IpcCommand.ReportSignals, Signals = new ClientSignals { PresentationMode = true } })).Ok);
+        pc.Pass(TimeSpan.FromMinutes(1));
+        await service.SettleAsync();
+        Assert.Equal("DeferredByException", await State());
+
+        pc.MoveClock(TimeSpan.FromHours(hours));
+        pc.Pass(TimeSpan.FromMinutes(1));
+        await service.SettleAsync();
+        Assert.Equal("DeferredByException", await State());
+
+        pc.Pass(TimeSpan.FromMinutes(2));
+        await service.SettleAsync();
+        Assert.Equal("FinalWarning", await State());
+    }
+
+    [Fact]
+    public async Task Limit_of_requests_counts_minutes_and_not_the_clock()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        pc.Policy["IpcMaxRequestsPerMinute"] = 10;
+        await using var service = new Running(pc);
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.True((await service.AskAsync(IpcCommand.GetStatus)).Ok);
+        }
+
+        pc.MoveClock(TimeSpan.FromHours(3));
+        Assert.Equal("RateLimited", (await service.AskAsync(IpcCommand.GetStatus)).Code);
+
+        pc.MoveClock(TimeSpan.FromHours(-6));
+        pc.Pass(TimeSpan.FromSeconds(61));
+        Assert.True((await service.AskAsync(IpcCommand.GetStatus)).Ok);
+    }
+
+    /// <summary>Whoever writes the policy sleeps with the computer: eight hours of sleep do not make half a policy a whole one.</summary>
+    [Fact]
+    public async Task Sleep_does_not_make_a_policy_complete()
+    {
+        using var pc = new Computer(uptimeHours: 300) { SessionList = [] };
+        pc.Policy["MaximumUptimeHours"] = 720;
+        await using var service = new Running(pc);
+        await service.UsePolicyAsync();
+        pc.Pass(TimeSpan.FromHours(1)); // the reminders have begun
+
+        pc.Policy["MaximumUptimeHours"] = 168;
+        await service.SettleAsync();
+        pc.Pass(TimeSpan.FromHours(8), asleep: true);
+        await service.SettleAsync();
+        Assert.True((await service.AskAsync(IpcCommand.GetStatus)).Status!.DeadlineUtc > pc.UtcNow.AddHours(400)); // still the policy of 720 h
+
+        await service.UsePolicyAsync();
+        pc.Pass(TimeSpan.FromMinutes(31)); // the grace period after the resume
+        await service.SettleAsync();
+        Assert.Single(pc.Restarts);
+    }
+
+    [Fact]
+    public async Task Pending_updates_are_asked_for_again_after_the_clock_was_set_back()
+    {
+        using var pc = new Computer(uptimeHours: 20);
+        await using var service = new Running(pc);
+        var asked = pc.PendingReads;
+
+        pc.MoveClock(TimeSpan.FromMinutes(-4));
+        pc.Pass(TimeSpan.FromMinutes(6));
+        await service.EvaluateAsync();
+
+        Assert.Equal(asked + 1, pc.PendingReads);
+    }
+
+    /// <summary>The Windows Update Agent can take minutes. Nobody waits for it: neither the user who clicks nor the restart.</summary>
+    [Fact]
+    public async Task Question_about_updates_that_takes_long_does_not_stop_the_service()
+    {
+        using var pc = new Computer(uptimeHours: 167.6);
+        await using var service = new Running(pc);
+        using var free = new ManualResetEventSlim();
+        pc.WhenPendingIsAsked = () => free.Wait(60_000);
+        pc.Pass(TimeSpan.FromMinutes(6));
+        try
+        {
+            service.Wake();
+            Assert.True(SpinWait.SpinUntil(() => pc.PendingReads > 1, 10_000));
+            var click = Stopwatch.StartNew();
+            Assert.True((await service.SendAsync(new IpcRequest { Command = IpcCommand.ReportNotification, Report = "Closed", Channel = "dialog" })).Ok);
+            Assert.InRange(click.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
+
+            for (var i = 0; i < 60 && pc.Restarts.Count == 0; i++)
+            {
+                pc.Pass(TimeSpan.FromMinutes(1));
+                await service.EvaluateAsync(resume: false);
+            }
+
+            Assert.Single(pc.Restarts);
+            Assert.Equal(2, pc.PendingReads); // the question that waits is not asked again
+        }
+        finally
+        {
+            free.Set();
+        }
+    }
+
+    [Fact]
+    public async Task Answer_about_updates_that_comes_late_is_used_at_once()
+    {
+        using var pc = new Computer(uptimeHours: 20);
+        using var free = new ManualResetEventSlim();
+        pc.Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []);
+        pc.WhenPendingIsAsked = () => free.Wait(60_000);
+        await using var service = new Running(pc, patienceMs: 30_000);
+        Assert.False((await service.AskAsync(IpcCommand.GetStatus)).Status!.PendingUpdateRestart);
+
+        free.Set();
+
+        Assert.True(SpinWait.SpinUntil(() => service.AskAsync(IpcCommand.GetStatus).GetAwaiter().GetResult().Status!.PendingUpdateRestart, 5_000));
+    }
+
+    [Fact]
+    public async Task Policy_that_forbids_the_restart_during_the_question_about_updates_is_obeyed()
+    {
+        using var pc = new Computer(uptimeHours: 160) { SessionList = [] };
+        await using var service = new Running(pc);
+        await service.UsePolicyAsync();
+        pc.Pass(TimeSpan.FromHours(8.5)); // due, and nobody is signed in
+        pc.WhenPendingIsAsked = () => pc.Policy["AuditMode"] = 1;
+
+        await service.EvaluateAsync(resume: false);
+
+        Assert.Empty(pc.Restarts);
+    }
+
+    /// <summary>The agent gives up after some seconds and tells the user that the service does not answer. Then nothing may happen later.</summary>
+    [Fact]
+    public async Task Click_that_cannot_be_carried_out_in_time_is_not_carried_out_later()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+        using var free = new ManualResetEventSlim();
+        using var busy = new ManualResetEventSlim();
+        pc.WhenSessionsAreAsked = () =>
+        {
+            busy.Set();
+            free.Wait(60_000);
+        };
+        service.Wake();
+        Assert.True(busy.Wait(10_000));
+
+        var r = await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.RestartNow }, TimeSpan.FromSeconds(15), CancellationToken.None, pc.PipeName, Computer.Session);
+
+        pc.WhenSessionsAreAsked = null;
+        free.Set();
+        Assert.False(r.Ok);
+        Assert.Equal("Busy", r.Code);
+        await service.SettleAsync();
+        Assert.Empty(pc.Restarts);
+    }
+
+    [Fact]
+    public async Task Status_while_the_service_starts_does_not_call_a_valid_policy_invalid()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        using var free = new ManualResetEventSlim();
+        using var busy = new ManualResetEventSlim();
+        pc.WhenSessionsAreAsked = () =>
+        {
+            busy.Set();
+            free.Wait(60_000);
+        };
+        using var stop = new CancellationTokenSource();
+        using var worker = new RebootWorker(pc);
+        var run = Task.Run(() => worker.RunAsync(stop.Token));
+        Assert.True(busy.Wait(10_000));
+        try
+        {
+            var status = (await PipeClient.SendAsync(new IpcRequest { Command = IpcCommand.GetStatus }, TimeSpan.FromSeconds(10), CancellationToken.None, pc.PipeName, Computer.Session)).Status!;
+            Assert.Equal(("Starting", true), (status.State, status.PolicyValid));
+        }
+        finally
+        {
+            free.Set();
+            stop.Cancel();
+            await run;
         }
     }
 
@@ -315,6 +576,112 @@ public sealed class WorkerTests
         Assert.Contains(UiText.DateTimeShort(end!.Value, UiText.Portuguese, TimeZoneInfo.Local), text);
         Assert.InRange(visible, TimeSpan.FromMinutes(12), TimeSpan.FromMinutes(14)); // until the end of the countdown of 15 min
         Assert.Contains(pc.Events, e => e.Id == EventIds.AgentLaunchFailed);
+    }
+
+    /// <summary>Windows does not name the sessions at all. Somebody may be there, and the message reaches them without a name.</summary>
+    [Fact]
+    public async Task Countdown_is_announced_on_the_console_when_windows_does_not_tell_who_is_signed_in()
+    {
+        using var pc = new Computer(uptimeHours: 167.6) { SessionList = [], SessionsComplete = false, ConsoleSession = 7 };
+        await using var service = new Running(pc);
+        for (var i = 0; i < 60 && pc.Restarts.Count == 0; i++)
+        {
+            pc.Pass(TimeSpan.FromMinutes(1));
+            await service.EvaluateAsync(resume: false);
+        }
+
+        Assert.Single(pc.Restarts);
+        Assert.Equal(7, Assert.Single(pc.Messages).Session);
+    }
+
+    /// <summary>The first countdown ends in a restart that Windows refuses. The next one is announced again.</summary>
+    [Fact]
+    public async Task Every_countdown_without_an_agent_is_announced_by_windows()
+    {
+        using var pc = new Computer(uptimeHours: 167.6) { Answer = new RestartOutcome(false, WindowsError.NotReady, false, "test") };
+        pc.Policy["RestartRetryLimit"] = 1;
+        await using var service = new Running(pc);
+        for (var i = 0; i < 120 && pc.Restarts.Count < 2; i++)
+        {
+            pc.Pass(TimeSpan.FromMinutes(1));
+            await service.EvaluateAsync(resume: false);
+        }
+
+        Assert.Equal((2, 2), (pc.Restarts.Count, pc.Messages.Count));
+    }
+
+    [Fact]
+    public async Task Agent_does_not_count_as_silent_while_the_computer_sleeps()
+    {
+        using var pc = new Computer(uptimeHours: 167.76);
+        pc.Policy["IpcMaxRequestsPerMinute"] = 600;
+        await using var service = new Running(pc);
+        async Task Poll() => Assert.Equal("FinalWarning", (await service.SendAsync(new IpcRequest { Command = IpcCommand.WaitForUpdate, LastSeq = 0 })).Status!.State);
+        await Poll();
+        pc.Pass(TimeSpan.FromSeconds(50));
+        await Poll();
+
+        pc.Pass(TimeSpan.FromMinutes(3), asleep: true);
+        await service.EvaluateAsync();
+
+        Assert.Empty(pc.Messages);
+        await Poll();
+    }
+
+    /// <summary>Somebody signs out and in again: the new session has the same number, and its agent has just begun.</summary>
+    [Fact]
+    public async Task Silence_of_an_agent_begins_with_the_sign_in()
+    {
+        using var pc = new Computer(uptimeHours: 167.76);
+        await using var service = new Running(pc);
+        Assert.True((await service.SendAsync(new IpcRequest { Command = IpcCommand.WaitForUpdate, LastSeq = 0 })).Ok);
+        pc.Pass(TimeSpan.FromSeconds(50));
+        service.SignOut();
+        service.SignIn();
+        pc.Pass(TimeSpan.FromSeconds(20));
+        await service.SettleAsync();
+        Assert.Empty(pc.Messages);
+
+        pc.Pass(TimeSpan.FromSeconds(61));
+        await service.SettleAsync();
+        Assert.Single(pc.Messages);
+    }
+
+    [Fact]
+    public async Task Service_that_starts_before_windows_names_the_sessions_restarts_nobody_without_a_countdown()
+    {
+        using var pc = new Computer(uptimeHours: 160);
+        await using (var before = new Running(pc))
+        {
+            await before.UsePolicyAsync(); // the reminders have begun
+        }
+
+        pc.Pass(TimeSpan.FromHours(40));
+        pc.SessionList = [];
+        pc.SessionsComplete = false;
+        await using var service = new Running(pc);
+        await service.SettleAsync();
+        Assert.Empty(pc.Restarts);
+
+        pc.SessionList = null; // now Windows names the user
+        pc.SessionsComplete = true;
+        await service.SettleAsync();
+
+        Assert.Empty(pc.Restarts);
+        Assert.NotNull((await service.AskAsync(IpcCommand.GetStatus)).Status!.CountdownEndsUtc);
+    }
+
+    /// <summary>What the user may do depends on the policy of this moment, not on the one of the last evaluation.</summary>
+    [Fact]
+    public async Task Click_reads_the_policy_before_it_acts()
+    {
+        using var pc = new Computer(uptimeHours: 130);
+        await using var service = new Running(pc);
+        pc.Policy["SnoozeEnabled"] = 0;
+        Assert.True((await service.SendAsync(new IpcRequest { Command = IpcCommand.ReportNotification, Report = "Shown", Channel = "dialog" })).Ok); // sees the change
+        pc.Pass(TimeSpan.FromSeconds(10));
+
+        Assert.False((await service.AskAsync(IpcCommand.Snooze)).Ok);
     }
 
     [Fact]
@@ -492,7 +859,12 @@ public sealed class WorkerTests
         public bool OthersSignedIn { get; set; }
         public IReadOnlyList<SessionInfo>? SessionList { get; set; }
         public bool SessionsComplete { get; set; } = true;
+        public int ConsoleSession { get; set; } = Session;
         public int BootReads { get; private set; }
+        public int PendingReads { get; private set; }
+        public PendingRestartInfo Pending { get; set; } = PendingRestartInfo.None;
+        public Action? WhenPendingIsAsked { get; set; }
+        public Action? WhenSessionsAreAsked { get; set; }
         public int FailuresLeft { get; set; }
 
         public override string PipeName { get; } = "J365RM.Test." + Guid.NewGuid().ToString("N");
@@ -509,6 +881,8 @@ public sealed class WorkerTests
             Uptime += time;
             _asleepMs += asleep ? (long)time.TotalMilliseconds : 0;
         }
+
+        public void MoveClock(TimeSpan by) => _now += by;
 
         public override void EnsureDataFolders()
         {
@@ -528,6 +902,7 @@ public sealed class WorkerTests
 
         public override SessionList Sessions()
         {
+            WhenSessionsAreAsked?.Invoke();
             if (FailuresLeft > 0)
             {
                 FailuresLeft--;
@@ -538,8 +913,16 @@ public sealed class WorkerTests
             return new SessionList(SessionList ?? (OthersSignedIn ? [alice, new SessionInfo(Session + 1, @"CONTOSO\bob", false, true, false, true)] : [alice]), SessionsComplete);
         }
 
+        public override int ConsoleSessionId() => ConsoleSession;
         public override (bool OnBattery, int? Percent) Power() => (false, null);
-        public override PendingRestartInfo PendingRestart(Action<string> log) => PendingRestartInfo.None;
+
+        public override PendingRestartInfo PendingRestart(Action<string> log)
+        {
+            PendingReads++;
+            WhenPendingIsAsked?.Invoke();
+            return Pending;
+        }
+
         public override bool WindowsInstallerBusy() => false;
         public override bool IsAgentRunning(int sessionId, string path) => AgentRunning;
 
@@ -599,17 +982,24 @@ public sealed class WorkerTests
         private readonly RebootWorker _worker;
         private readonly CancellationTokenSource _stop = new();
 
-        public Running(Computer pc)
+        public Running(Computer pc, int patienceMs = 10_000)
         {
             _pc = pc;
             _worker = new RebootWorker(pc);
             Run = Task.Run(() => _worker.RunAsync(_stop.Token));
-            Assert.True(SpinWait.SpinUntil(() => _worker.Evaluations > 0 || Run.IsCompleted, 10_000));
+            Assert.True(SpinWait.SpinUntil(() => _worker.Evaluations > 0 || Run.IsCompleted, patienceMs));
         }
 
         public Task Run { get; }
 
         public long Evaluations => _worker.Evaluations;
+
+        public void SignOut() => _worker.OnSessionChange(SessionChangeReason.SessionLogoff, Computer.Session);
+
+        public void SignIn() => _worker.OnSessionChange(SessionChangeReason.SessionLogon, Computer.Session);
+
+        /// <summary>Asks for one more pass without waiting for it.</summary>
+        public void Wake() => _worker.OnSessionChange(SessionChangeReason.SessionUnlock, Computer.Session);
 
         /// <summary>One more pass of the main loop, whether it works or fails.</summary>
         public async Task EvaluateAsync(bool resume = true)

@@ -82,30 +82,19 @@ public static class DeadlineCalculator
         return (warn, deadline);
     }
 
+    /// <summary>The first reminder comes when the final countdown should already run.</summary>
+    public static bool Overdue(PolicySettings p, long baseDeadline, long firstReminder) => firstReminder >= baseDeadline - p.FinalCountdownMs;
+
     /// <param name="p">Policy in use.</param>
     /// <param name="c">State of the cycle.</param>
     /// <param name="baseDeadline">Deadline of the policy alone.</param>
-    /// <param name="warnAt">First reminder.</param>
+    /// <param name="firstReminder">When the first reminder is expected, as long as it has not come.</param>
     /// <param name="withGrace">Include what was added after a logon or a resume.</param>
-    public static long Compute(PolicySettings p, CycleState c, long baseDeadline, long warnAt, bool withGrace = true)
+    public static long Compute(PolicySettings p, CycleState c, long baseDeadline, long firstReminder, bool withGrace = true)
     {
-        var deadline = baseDeadline;
-        if (c.FirstNotificationElapsedMs is long fn)
-        {
-            if (c.Overdue && p.OverdueBehavior == OverdueBehavior.FinalCountdownAfterGrace)
-            {
-                deadline = Math.Max(deadline, fn + Math.Max(p.PostLogonGraceMs, p.FinalCountdownMs));
-            }
-            else
-            {
-                deadline = Math.Max(deadline, fn + Math.Max(p.MinimumNoticeMs, p.FinalCountdownMs));
-            }
-        }
-        else
-        {
-            deadline = Math.Max(deadline, warnAt + Math.Max(p.MinimumNoticeMs, p.FinalCountdownMs));
-        }
-
+        var overdue = c.FirstNotificationElapsedMs is null ? Overdue(p, baseDeadline, firstReminder) : c.Overdue;
+        var notice = overdue && p.OverdueBehavior == OverdueBehavior.FinalCountdownAfterGrace ? p.PostLogonGraceMs : p.MinimumNoticeMs;
+        var deadline = Math.Max(baseDeadline, (c.FirstNotificationElapsedMs ?? firstReminder) + Math.Max(notice, p.FinalCountdownMs));
         if (c.FirstRunElapsedMs is long fr)
         {
             deadline = Math.Max(deadline, fr + p.FirstInstallGraceMs);
@@ -144,6 +133,19 @@ public static class MaintenanceCalendar
     }
 
     public static bool IsWeekend(DateTime local) => local.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+
+    /// <summary>First moment from this one on at which reminders are shown.</summary>
+    public static DateTime NextReminder(PolicySettings p, DateTime utc, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(utc, zone);
+        if (p.WeekendBehavior != WeekendBehavior.PauseReminders || !IsWeekend(local))
+        {
+            return utc;
+        }
+
+        var monday = DateTime.SpecifyKind(local.Date.AddDays(local.DayOfWeek == DayOfWeek.Saturday ? 2 : 1), DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(monday) ? monday.AddHours(1) : monday, zone);
+    }
 
     public static bool InActiveHours(PolicySettings p, DateTime local)
     {

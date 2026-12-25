@@ -143,9 +143,14 @@ public sealed record ExceptionSignals
     public static ExceptionSignals None { get; } = new();
 }
 
-public sealed record PendingRestartInfo(bool Required, IReadOnlyList<string> Sources, IReadOnlyList<string> Heuristics)
+/// <param name="Required">Updates of Windows wait for a restart.</param>
+/// <param name="Sources">Signs that say so.</param>
+/// <param name="Heuristics">Signs that prove nothing. They are only logged.</param>
+/// <param name="Known">False when Windows did not answer: what was known before still counts.</param>
+public sealed record PendingRestartInfo(bool Required, IReadOnlyList<string> Sources, IReadOnlyList<string> Heuristics, bool Known = true)
 {
     public static PendingRestartInfo None { get; } = new(false, [], []);
+    public static PendingRestartInfo Unknown { get; } = new(false, [], [], Known: false);
 }
 
 /// <summary>Boot information gathered by the platform at evaluation time.</summary>
@@ -201,7 +206,14 @@ public sealed record EvaluationContext
     public bool PolicyValid { get; init; } = true;
 }
 
-public sealed record RestartRequest(Guid Id, bool UserInitiated, bool ForceApplications, bool InstallUpdates, string Reason, bool ReopenApps = false);
+/// <param name="Id">Identity of the request in the state and in the logs.</param>
+/// <param name="UserInitiated">A user asked for this restart, now or for this time.</param>
+/// <param name="ForceApplications">Applications are closed without a question.</param>
+/// <param name="InstallUpdates">Windows installs the updates that wait for a restart.</param>
+/// <param name="Reason">For the logs of Windows and of the product.</param>
+/// <param name="ReopenApps">Windows opens the applications again that support it.</param>
+/// <param name="ReplaceScheduledShutdown">The restart takes the place of a shutdown that something else has scheduled.</param>
+public sealed record RestartRequest(Guid Id, bool UserInitiated, bool ForceApplications, bool InstallUpdates, string Reason, bool ReopenApps = false, bool ReplaceScheduledShutdown = false);
 
 /// <summary>Result of an evaluation or a user action: what the service must publish, show and do.</summary>
 public sealed record EngineDecision

@@ -9,6 +9,7 @@ internal static class Native
     public const uint SHUTDOWN_FORCE_OTHERS = 0x1;
     public const uint SHUTDOWN_FORCE_SELF = 0x2;
     public const uint SHUTDOWN_RESTART = 0x4;
+    public const uint SHUTDOWN_GRACE_OVERRIDE = 0x20;
     public const uint SHUTDOWN_INSTALL_UPDATES = 0x40;
     public const uint SHUTDOWN_RESTARTAPPS = 0x80;
     public const uint SHTDN_REASON_FLAG_PLANNED = 0x80000000;

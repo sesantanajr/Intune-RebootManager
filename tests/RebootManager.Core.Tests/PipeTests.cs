@@ -217,7 +217,7 @@ public sealed class PipeTests
         public static Host Start(Func<IpcRequest, ClientIdentity, IpcResponse> handler, string? name = null, TimeSpan? ioTimeout = null, int maxPerSession = 16, int rateLimit = 1000, TimeSpan? retryDelay = null)
         {
             var host = new Host { Name = name ?? NewName() };
-            var server = new PipeServer((r, who, _) => Task.FromResult(handler(r, who)), new RateLimiter(() => rateLimit, () => DateTime.UtcNow), host.Add)
+            var server = new PipeServer((r, who, _) => Task.FromResult(handler(r, who)), new RateLimiter(() => rateLimit, () => DateTime.UtcNow.TimeOfDay), host.Add)
             {
                 PipeName = host.Name,
                 MaxPerSession = maxPerSession,

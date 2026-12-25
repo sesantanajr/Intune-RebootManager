@@ -27,10 +27,10 @@ public enum RestartApi
 }
 
 /// <summary>One call to Windows.</summary>
-public sealed record RestartStep(RestartCaller Caller, RestartApi Api, bool Force, bool InstallUpdates, bool ReopenApps)
+public sealed record RestartStep(RestartCaller Caller, RestartApi Api, bool Force, bool InstallUpdates, bool ReopenApps, bool ReplaceScheduledShutdown = false)
 {
     public override string ToString() =>
-        $"{Api} as {(Caller == RestartCaller.Service ? "service" : "signed-in user")}{(Force ? ", force apps" : "")}{(InstallUpdates ? ", install updates" : "")}{(ReopenApps ? ", reopen apps" : "")}";
+        $"{Api} as {(Caller == RestartCaller.Service ? "service" : "signed-in user")}{(Force ? ", force apps" : "")}{(InstallUpdates ? ", install updates" : "")}{(ReopenApps ? ", reopen apps" : "")}{(ReplaceScheduledShutdown ? ", replace the scheduled shutdown" : "")}";
 }
 
 /// <param name="Accepted">Windows is shutting down: because of this request, or of one it had already received.</param>
@@ -43,19 +43,26 @@ public sealed record RestartOutcome(bool Accepted, int Error, bool AlreadyUnderW
 /// somebody other than the caller is signed in, and a service is always "other" than the user. So the graceful request is made on
 /// behalf of the signed-in user, which lets applications ask about unsaved work, and InitiateSystemShutdownEx, which accepts a service
 /// as the caller but no options, is the last resort. Applications are only forced to close when the request says so. A shutdown that
-/// somebody scheduled for later (error 1190) is not a restart: it may be days away. It is left alone and the request counts as refused.</summary>
+/// somebody scheduled for later (error 1190) is not a restart: it may be a year away. The request counts as refused, or takes the place of
+/// that shutdown when it says so. Windows refuses only the service this way: the only signed-in user may always restart.</summary>
 public static class RestartPlan
 {
     public static RestartOutcome Execute(RestartRequest request, bool userSignedIn, Func<RestartStep, int> call)
     {
         var trace = new List<string>();
-        var first = new RestartStep(request.ForceApplications || !userSignedIn ? RestartCaller.Service : RestartCaller.SignedInUser,
+        var step = new RestartStep(request.ForceApplications || !userSignedIn ? RestartCaller.Service : RestartCaller.SignedInUser,
             RestartApi.InitiateShutdown, request.ForceApplications, request.InstallUpdates, request.ReopenApps && userSignedIn);
 
-        var error = Try(first);
-        if (error == WindowsError.InvalidParameter && (first.InstallUpdates || first.ReopenApps))
+        var error = Try(step);
+        if (error == WindowsError.InvalidParameter && (step.InstallUpdates || step.ReopenApps))
         {
-            error = Try(first with { InstallUpdates = false, ReopenApps = false });
+            step = step with { InstallUpdates = false, ReopenApps = false };
+            error = Try(step);
+        }
+
+        if (error == WindowsError.ShutdownIsScheduled && request.ReplaceScheduledShutdown)
+        {
+            error = Try(step with { ReplaceScheduledShutdown = true });
         }
 
         if (error is not (0 or WindowsError.ShutdownInProgress or WindowsError.ShutdownIsScheduled))
@@ -65,10 +72,10 @@ public static class RestartPlan
 
         return new RestartOutcome(error is 0 or WindowsError.ShutdownInProgress, error, error == WindowsError.ShutdownInProgress, string.Join("; ", trace));
 
-        int Try(RestartStep step)
+        int Try(RestartStep next)
         {
-            var code = call(step);
-            trace.Add($"{step}: {(code == 0 ? "accepted" : "error " + code)}");
+            var code = call(next);
+            trace.Add($"{next}: {(code == 0 ? "accepted" : "error " + code)}");
             return code;
         }
     }

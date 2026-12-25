@@ -26,6 +26,14 @@ public sealed class RebootEngine(DeviceState state)
     /// <summary>A countdown is evaluated at least this often, so a longer silence means that nobody was showing it.</summary>
     public const long CountdownHeartbeatMs = 60_000;
 
+    /// <summary>For so long, on a running computer, a countdown gets that least time after every interruption. Later a minute has to do for
+    /// somebody who comes back: a computer that is interrupted all the time restarts in the end.</summary>
+    public const long InterruptionPatienceMs = 60 * 60_000;
+
+    /// <summary>A shutdown that something else has scheduled is waited for, but not for longer. Everybody who is signed in can schedule one for
+    /// next year, and until it comes Windows refuses every request that does not replace it.</summary>
+    public const long ScheduledShutdownPatienceMs = 24 * 60 * 60_000;
+
     private readonly List<EngineEvent> _actionEvents = [];
     private bool _bootInconclusive;
 
@@ -123,6 +131,7 @@ public sealed class RebootEngine(DeviceState state)
         if (State.Cycle is { RestartAttempts: > 0 } or { AutomaticRestartSuspended: true })
         {
             State.Cycle.StartOver();
+            State.Cycle.ClearRequest();
             _actionEvents.Add(new EngineEvent(EventIds.ApplicationUpdated, EventLevel.Information,
                 "The restarts that the previous version could not make are forgotten; the reminders of this cycle start over with the minimum notice of the policy."));
         }
@@ -147,7 +156,12 @@ public sealed class RebootEngine(DeviceState state)
             reject = ActionCode.CountdownActive;
             message = "The final countdown cannot be snoozed.";
         }
-        else if (c.SnoozeUntilElapsedMs is long su && before.ElapsedMs < su)
+        else if (c.ScheduledRestartElapsedMs is not null)
+        {
+            reject = ActionCode.NotAllowed;
+            message = "A restart is scheduled: there is nothing to postpone.";
+        }
+        else if (c.SnoozeRunning(before.ElapsedMs))
         {
             reject = ActionCode.AlreadySnoozed;
             message = "A snooze is already running.";
@@ -218,8 +232,6 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         c.ScheduledRestartElapsedMs = c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs) + lead;
-        c.SnoozeUntilElapsedMs = null;
-        c.NextNotificationElapsedMs = before.ElapsedMs + Math.Max(0, lead - p.FinalCountdownMs);
         _actionEvents.Add(new EngineEvent(EventIds.RestartScheduledByUser, EventLevel.Information, $"Restart scheduled by {actor} for {atUtc.ToUniversalTime():O}."));
         return Finish(ActionCode.Accepted, "Restart scheduled.", before, p, ctx);
     }
@@ -236,6 +248,7 @@ public sealed class RebootEngine(DeviceState state)
         var c = State.Cycle!;
         c.ScheduledRestartElapsedMs = null;
         c.ClearRestart();
+        c.LastNotificationElapsedMs = before.ElapsedMs; // whoever cancels has the window in front of them
         c.NextNotificationElapsedMs = before.ElapsedMs + p.NotificationRepeatMs;
         _actionEvents.Add(new EngineEvent(EventIds.ScheduleCancelled, EventLevel.Information, $"Scheduled restart cancelled by {actor}."));
         return Finish(ActionCode.Accepted, "Scheduled restart cancelled.", before, p, ctx);
@@ -294,6 +307,15 @@ public sealed class RebootEngine(DeviceState state)
             return;
         }
 
+        if (!temporary)
+        {
+            c.ShutdownScheduledSinceMs = null;
+        }
+        else if (!c.RestartRequestUserInitiated)
+        {
+            c.ShutdownScheduledSinceMs ??= c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs);
+        }
+
         if (success)
         {
             _actionEvents.Add(new EngineEvent(EventIds.RestartRequested, EventLevel.Information, $"Restart {requestId} accepted by Windows."));
@@ -301,8 +323,12 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var elapsed = c.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs);
-        HandleRestartFailure(p, c, elapsed, ResolveMode(p), $"Windows did not accept the request: {error}", refused: true, temporary);
+        HandleRestartFailure(p, c, elapsed, ResolveMode(p), $"Windows did not accept the request: {error}", refused: true, temporary && !WaitedForScheduledShutdown(c, ctx));
     }
+
+    /// <summary>Windows has refused every automatic restart for a day because of a shutdown that did not come.</summary>
+    private static bool WaitedForScheduledShutdown(CycleState c, EvaluationContext ctx) =>
+        c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs) - c.ShutdownScheduledSinceMs >= ScheduledShutdownPatienceMs;
 
     private EngineDecision Core(PolicySettings p, EvaluationContext ctx, bool planNotifications)
     {
@@ -311,13 +337,20 @@ public sealed class RebootEngine(DeviceState state)
         var boot = BootTracker.Update(State, ctx, p, ev);
         var c = State.Cycle!;
         var mode = ResolveMode(p);
-        if (State.LastMode != mode)
+        if (State.LastMode != mode && (ctx.PolicySettled || IsAutomaticRestartMode(mode))) // a part of a policy often means audit mode
         {
-            ev.Add(new EngineEvent(EventIds.ModeChanged, EventLevel.Information, $"Effective mode: {mode}."));
+            // Nobody was told so far that the computer restarts by itself: the notice of the policy begins now.
+            var announced = State.LastMode is not EffectiveMode last || IsAutomaticRestartMode(last) || !IsAutomaticRestartMode(mode) || c.FirstNotificationElapsedMs is null;
+            if (!announced)
+            {
+                c.StartOver();
+            }
+
+            ev.Add(new EngineEvent(EventIds.ModeChanged, EventLevel.Information, $"Effective mode: {mode}.{(announced ? "" : " The reminders start over with the minimum notice of the policy.")}"));
             State.LastMode = mode;
             c.ForgetAttempts(); // the ones that failed say nothing about another restart behavior
         }
-        else if (c.AutomaticRestartSuspended && c.RestartAttempts < AllowedAttempts(p, mode, refused: false))
+        else if (c.AutomaticRestartSuspended && c.RestartAttempts < AllowedAttempts(p, mode, c.SuspendedByRefusal))
         {
             c.AutomaticRestartSuspended = false; // the policy allows more attempts now
         }
@@ -336,9 +369,15 @@ public sealed class RebootEngine(DeviceState state)
             c.MoveTimers(elapsed - c.ElapsedMs(clock, ctx.BiasedMs, ctx.UnbiasedMs));
         }
 
+        if (c.Clock is null)
+        {
+            // Version 1.0 kept the time that the user chose on the clock of the uptime.
+            c.ScheduledRestartElapsedMs += c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs) - elapsed;
+        }
+
         c.Clock = p.UptimeCalculation;
         var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(ctx.UtcNow, DateTimeKind.Utc), ctx.TimeZone);
-        var pending = p.DetectPendingRestart && ctx.Pending.Required;
+        var pending = p.DetectPendingRestart && (ctx.Pending.Known ? ctx.Pending.Required : c.PendingDetectedElapsedMs is not null);
         if (pending)
         {
             c.PendingDetectedElapsedMs ??= elapsed;
@@ -349,6 +388,11 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var (warnAt, baseDeadline) = DeadlineCalculator.Thresholds(p, c, pending && p.PendingRestartNotification == PendingRestartNotification.AdvanceCycle);
+
+        // The first reminder, and with it the minimum notice, waits for the end of a weekend without reminders.
+        var threshold = Math.Max(warnAt, elapsed);
+        var thresholdUtc = DateTime.SpecifyKind(ctx.UtcNow, DateTimeKind.Utc).AddMilliseconds(threshold - elapsed);
+        var firstReminder = threshold + (long)Math.Ceiling((MaintenanceCalendar.NextReminder(p, thresholdUtc, ctx.TimeZone) - thresholdUtc).TotalMilliseconds);
         var compliance = elapsed < p.WarningThresholdMs ? ComplianceStatus.Compliant : elapsed < p.MaximumUptimeMs ? ComplianceStatus.WarningPeriod : ComplianceStatus.Overdue;
 
         if (c.RestartRequestId is not null && c.RestartRequestedElapsedMs is long req && elapsed - req > ConfirmationTimeout(c))
@@ -358,19 +402,17 @@ public sealed class RebootEngine(DeviceState state)
             _actionEvents.Clear();
         }
 
-        var b = new Builder(this, p, ctx, c, mode, elapsed, warnAt, compliance, pending, ev);
+        var b = new Builder(this, p, ctx, c, mode, elapsed, warnAt, firstReminder, compliance, pending, ev);
 
         if (mode == EffectiveMode.Disabled)
         {
-            CancelCountdown(c, ev, "the solution is disabled by policy");
-            c.ScheduledRestartElapsedMs = null;
+            CancelRestart("the solution is disabled by policy");
             return b.Done(EngineState.Disabled, Stage.None, null);
         }
 
         if (mode == EffectiveMode.AuditOnly)
         {
-            CancelCountdown(c, ev, "audit mode is active");
-            c.ScheduledRestartElapsedMs = null;
+            CancelRestart("audit mode is active");
             var projected = DeadlineCalculator.Compute(p, c, baseDeadline, warnAt);
             if (elapsed >= warnAt && !c.AuditWarningLogged)
             {
@@ -387,7 +429,7 @@ public sealed class RebootEngine(DeviceState state)
             return b.Done(EngineState.AuditOnly, Stage.None, projected);
         }
 
-        if (elapsed < warnAt && c.FirstNotificationElapsedMs is not null && c.ScheduledRestartElapsedMs is null && !c.CountdownUserScheduled && c.RestartRequestId is null)
+        if (elapsed < warnAt && c.FirstNotificationElapsedMs is not null && !RestartIsChosen())
         {
             // The policy gives more time, or no update waits for a restart any more: the reminders start over at the new threshold.
             CancelCountdown(c, ev, "the restart is not due any more");
@@ -395,63 +437,76 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var canAuto = IsAutomaticRestartMode(mode) && ctx.PolicyValid && !boot.Inconclusive;
-        var inWarning = elapsed >= warnAt || c.CountdownEndsElapsedMs is not null || c.ScheduledRestartElapsedMs is not null || c.RestartRequestId is not null;
-        if (!inWarning)
+        c.Overdue &= DeadlineCalculator.Overdue(p, baseDeadline, c.FirstNotificationElapsedMs ?? firstReminder); // the policy may give more time now
+        var limit = SnoozeCalculator.Limit(p);
+        var snoozeStrategy = p.SnoozeEnabled && p.SnoozeStrategy is SnoozeStrategy.Progressive or SnoozeStrategy.Fixed or SnoozeStrategy.DeadlineOnly;
+        var exhausted = snoozeStrategy && limit is int lim && c.SnoozesUsed >= lim && c.SnoozesUsed > 0;
+
+        // The restart follows the last snooze. The notice and the grace periods of the policy are kept in any case.
+        var restartBase = exhausted && IsAutomaticRestartMode(mode) ? Math.Min(baseDeadline, (c.SnoozeUntilElapsedMs ?? 0) + p.FinalCountdownMs) : baseDeadline;
+        if (c.CountdownEndsElapsedMs is long end && !c.CountdownUserScheduled && end < DeadlineCalculator.Compute(p, c, restartBase, firstReminder, withGrace: false))
         {
-            return b.Done(ctx.PolicyValid ? EngineState.Monitoring : EngineState.PolicyError, Stage.None, DeadlineCalculator.Compute(p, c, baseDeadline, warnAt));
+            CancelCountdown(c, ev, "the restart is not due any more"); // a countdown never ends before the deadline
         }
 
-        if (c.FirstNotificationElapsedMs is null)
+        var deadline = DeadlineCalculator.Compute(p, c, restartBase, firstReminder);
+        var somebodyIsBack = boot.Resumed;
+        if (boot.Resumed)
         {
-            c.FirstNotificationElapsedMs = elapsed;
+            ApplyGrace(p, c, elapsed, deadline, elapsed + p.PostResumeGraceMs, "resume", ev);
+        }
+
+        if (ctx.LastLogonUtc is DateTime logon && logon != c.LastLogonHandledUtc)
+        {
+            c.LastLogonHandledUtc = logon;
+            // Not compared with the date of the boot or of the logon before: the clock may have been corrected since then.
+            var age = (long)Math.Max(0, (ctx.UtcNow - logon).TotalMilliseconds);
+            if (age < c.ElapsedMs(UptimeCalculation.IncludeSleep, ctx.BiasedMs, ctx.UnbiasedMs))
+            {
+                ApplyGrace(p, c, elapsed, deadline, elapsed - age + p.PostLogonGraceMs, "logon", ev);
+                somebodyIsBack = true;
+            } // else it belongs to the cycle before a Fast Startup boot
+        }
+
+        if (somebodyIsBack || boot.SinceLastSeenMs > 2 * CountdownHeartbeatMs)
+        {
+            EnsureVisibleCountdown(c, elapsed, c.ElapsedMs(UptimeCalculation.ExcludeSleep, ctx.BiasedMs, ctx.UnbiasedMs), somebodyIsBack, ev);
+        }
+
+        deadline = DeadlineCalculator.Compute(p, c, restartBase, firstReminder);
+        if (canAuto && ctx.PolicySettled && !c.AutomaticRestartSuspended && b.ScheduledAt > Math.Max(deadline, elapsed + p.FinalCountdownMs))
+        {
+            c.ScheduledRestartElapsedMs = null;
+            c.NextNotificationElapsedMs = elapsed;
+            ev.Add(new EngineEvent(EventIds.ScheduleCancelled, EventLevel.Information, "Scheduled restart cancelled: the deadline comes before it now."));
+        }
+
+        // No reminder comes while a restart is under way or the user has chosen its time, so the notice of the policy does not count either.
+        if (c.FirstNotificationElapsedMs is null && elapsed >= firstReminder && !RestartIsChosen())
+        {
+            c.FirstNotificationElapsedMs = c.NextNotificationElapsedMs = elapsed;
             c.FirstNotificationUtc = ctx.UtcNow;
-            c.Overdue = elapsed >= baseDeadline - p.FinalCountdownMs;
+            c.Overdue = DeadlineCalculator.Overdue(p, baseDeadline, elapsed);
             ev.Add(new EngineEvent(EventIds.WarningThresholdReached, EventLevel.Information,
                 $"Warning phase started at {elapsed / 3_600_000.0:F1} h of uptime{(c.Overdue ? " (deadline already expired: overdue handling applies)" : "")}{(pending ? "; Windows Update restart pending" : "")}."));
         }
 
-        var limit = SnoozeCalculator.Limit(p);
-        var snoozeStrategy = p.SnoozeEnabled && p.SnoozeStrategy is SnoozeStrategy.Progressive or SnoozeStrategy.Fixed or SnoozeStrategy.DeadlineOnly;
-        var exhausted = snoozeStrategy && limit is int lim && c.SnoozesUsed >= lim && c.SnoozesUsed > 0;
-        if (c.CountdownEndsElapsedMs is long end && !c.CountdownUserScheduled && !exhausted && end < DeadlineCalculator.Compute(p, c, baseDeadline, warnAt, withGrace: false))
+        if (c.FirstNotificationElapsedMs is null && c.CountdownEndsElapsedMs is null && c.ScheduledRestartElapsedMs is null && c.RestartRequestId is null)
         {
-            CancelCountdown(c, ev, "the restart is not due any more"); // a countdown for the deadline never ends before it
+            return b.Done(ctx.PolicyValid ? EngineState.Monitoring : EngineState.PolicyError, Stage.None, deadline);
         }
 
-        var deadline = DeadlineCalculator.Compute(p, c, baseDeadline, warnAt);
-        var interrupted = boot.Resumed || boot.SinceLastSeenMs > 2 * CountdownHeartbeatMs;
-        if (boot.Resumed)
-        {
-            ApplyGrace(p, c, deadline, elapsed + p.PostResumeGraceMs, "resume", ev);
-        }
-
-        if (ctx.LastLogonUtc is DateTime logon && logon > (c.LastLogonHandledUtc ?? c.ValidBootUtc))
-        {
-            c.LastLogonHandledUtc = logon;
-            var logonElapsed = elapsed - (long)Math.Max(0, (ctx.UtcNow - logon).TotalMilliseconds);
-            ApplyGrace(p, c, deadline, logonElapsed + p.PostLogonGraceMs, "logon", ev);
-            interrupted = true;
-        }
-
-        if (interrupted)
-        {
-            EnsureVisibleCountdown(c, elapsed, ev);
-        }
-
-        deadline = DeadlineCalculator.Compute(p, c, baseDeadline, warnAt);
         b.Deadline = deadline;
+        b.UptimeDeadline = DeadlineCalculator.Compute(p, c, baseDeadline, firstReminder);
 
-        var snoozeRunning = c.SnoozeUntilElapsedMs is long until && elapsed < until;
-        var absoluteDue = elapsed >= deadline - p.FinalCountdownMs;
-        var finalDue = absoluteDue || (exhausted && !snoozeRunning && c.ScheduledRestartElapsedMs is null); // a time chosen by the user is never after the deadline
+        var reminded = c.FirstNotificationElapsedMs is not null;
+        var absoluteDue = reminded && elapsed >= b.UptimeDeadline - p.FinalCountdownMs;
+        var finalDue = reminded && elapsed >= deadline - p.FinalCountdownMs;
         if (absoluteDue && !c.DeadlineLogged)
         {
             c.DeadlineLogged = true;
             ev.Add(new EngineEvent(EventIds.DeadlineReached, EventLevel.Warning, $"Deadline reached at {elapsed / 3_600_000.0:F1} h of uptime (mode {mode})."));
         }
-
-        b.Exhausted = exhausted;
-        b.FinalDue = finalDue;
 
         if (c.CountdownEndsElapsedMs is not null && !c.CountdownUserScheduled && !canAuto)
         {
@@ -477,6 +532,7 @@ public sealed class RebootEngine(DeviceState state)
             else if (c.CountdownUserScheduled)
             {
                 b.Restart = CreateRequest(p, ctx, c, elapsed, userInitiated: true, "Restart scheduled by the user");
+                c.ClearCountdown();
                 st = EngineState.RestartInitiated;
             }
             else if (!ctx.PolicySettled)
@@ -516,7 +572,8 @@ public sealed class RebootEngine(DeviceState state)
             }
             else if (!HasUserSession(ctx))
             {
-                b.Restart = ctx.PolicySettled ? CreateRequest(p, ctx, c, elapsed, userInitiated: false, "Deadline reached with no user signed in") : null;
+                // No countdown, because nobody would see it. Somebody who signs in before the deadline still gets one.
+                b.Restart = ctx.PolicySettled && elapsed >= deadline ? CreateRequest(p, ctx, c, elapsed, userInitiated: false, "Deadline reached with no user signed in") : null;
                 st = b.Restart is null ? EngineState.RestartPending : EngineState.RestartInitiated;
             }
             else
@@ -529,7 +586,7 @@ public sealed class RebootEngine(DeviceState state)
         {
             st = EngineState.RestartPending;
         }
-        else if (snoozeRunning)
+        else if (c.SnoozeRunning(elapsed))
         {
             st = EngineState.Snoozed;
         }
@@ -555,25 +612,49 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         return b.Done(st, stage, deadline);
+
+        bool RestartIsChosen() => c.ScheduledRestartElapsedMs is not null || c.CountdownUserScheduled || c.RestartRequestId is not null;
+
+        void CancelRestart(string reason)
+        {
+            if (ctx.PolicySettled)
+            {
+                CancelCountdown(c, ev, reason);
+                c.ScheduledRestartElapsedMs = null;
+            }
+        }
     }
 
     private void PlanNotification(PolicySettings p, CycleState c, EngineState st, Stage stage, DateTime local, long elapsed, Builder b)
     {
-        var eligible = st is EngineState.Warning or EngineState.DeferredByException or EngineState.RestartPending or EngineState.PolicyError or EngineState.FinalWarning;
-        if (!eligible)
+        var countdown = st == EngineState.FinalWarning;
+        if (!countdown && st is not (EngineState.Warning or EngineState.DeferredByException or EngineState.RestartPending or EngineState.PolicyError))
         {
             return;
         }
 
-        if (st != EngineState.FinalWarning && p.WeekendBehavior == WeekendBehavior.PauseReminders && MaintenanceCalendar.IsWeekend(local))
+        if (!countdown && c.ScheduledRestartElapsedMs is not null)
+        {
+            return; // the user has already chosen the time: the next thing to show is its countdown
+        }
+
+        if (!countdown && p.WeekendBehavior == WeekendBehavior.PauseReminders && MaintenanceCalendar.IsWeekend(local))
         {
             return;
         }
 
         // Every countdown is shown, also one that began while a message of an agent was handled: nothing is planned there.
-        var countdownNotShown = st == EngineState.FinalWarning && c.CountdownStartedElapsedMs is long started && !(c.LastNotificationElapsedMs >= started);
-        if (countdownNotShown || c.NextNotificationElapsedMs is null || elapsed >= c.NextNotificationElapsedMs)
+        var countdownNotShown = countdown && !c.CountdownAnnounced;
+        if (c.NextNotificationElapsedMs - elapsed > p.NotificationRepeatMs)
         {
+            c.NextNotificationElapsedMs = elapsed + p.NotificationRepeatMs; // it was planned with the longer pause of another policy
+        }
+
+        // A snooze ends with a reminder, whatever was shown and planned in the meantime.
+        var snoozeEnded = !countdown && elapsed >= c.SnoozeUntilElapsedMs && c.LastNotificationElapsedMs < c.SnoozeUntilElapsedMs;
+        if (countdownNotShown || snoozeEnded || c.LastNotificationElapsedMs is null || elapsed >= c.NextNotificationElapsedMs)
+        {
+            c.CountdownAnnounced = countdown;
             State.NotificationSeq++;
             State.NotificationStage = stage;
             c.LastNotificationElapsedMs = elapsed;
@@ -679,16 +760,18 @@ public sealed class RebootEngine(DeviceState state)
         }
 
         var force = !userInitiated && ResolveMode(p) == EffectiveMode.ForceRestartAfterCountdown;
-        var request = new RestartRequest(Guid.NewGuid(), userInitiated, force, p.CoordinateRestartRequests && p.DetectPendingRestart && ctx.Pending.Required, reason, p.ReopenAppsAfterRestart);
+        // The restart in the Start menu does not wait for another scheduled shutdown either.
+        var request = new RestartRequest(Guid.NewGuid(), userInitiated, force, p.CoordinateRestartRequests && c.PendingDetectedElapsedMs is not null, reason,
+            p.ReopenAppsAfterRestart, ReplaceScheduledShutdown: userInitiated || WaitedForScheduledShutdown(c, ctx));
         c.RestartRequestId = request.Id;
         c.RestartRequestUserInitiated = userInitiated;
         c.RestartRequestedUtc = ctx.UtcNow;
         c.RestartRequestedElapsedMs = elapsed;
         c.RestartAttempts += userInitiated ? 0 : 1;
-        if (!userInitiated || c.CountdownUserScheduled)
+        if (!userInitiated)
         {
             c.ClearCountdown();
-        } // else the mandatory countdown goes on: an application that blocks the restart of the user must not put it off
+        } // else a countdown goes on: an application that blocks "Restart now" must not put off the restart that comes anyway
         State.RestartHistory.Add(new RestartRecord { Id = request.Id, RequestedUtc = ctx.UtcNow, ElapsedAtRequestMs = elapsed, UserInitiated = userInitiated });
         if (State.RestartHistory.Count > 50)
         {
@@ -734,6 +817,7 @@ public sealed class RebootEngine(DeviceState state)
         else if (c.RestartAttempts >= allowed)
         {
             c.AutomaticRestartSuspended = true;
+            c.SuspendedByRefusal = refused;
             next = $"automatic restarts suspended for this cycle after {c.RestartAttempts} attempt(s); critical reminders continue";
         }
         else
@@ -750,19 +834,22 @@ public sealed class RebootEngine(DeviceState state)
         c.CountdownStartedElapsedMs = elapsed;
         c.CountdownEndsElapsedMs = ends;
         c.CountdownUserScheduled = userScheduled;
+        c.CountdownAnnounced = false;
         c.CountdownProlonged = false;
-        c.SnoozeUntilElapsedMs = null;
+        c.CountdownInterruptedAwakeMs = null;
         ev.Add(new EngineEvent(EventIds.CountdownStarted, EventLevel.Warning,
             $"Final countdown started ({(ends - elapsed) / 60000.0:F0} min){(userScheduled ? " for the restart scheduled by the user" : "")}."));
     }
 
-    private static void EnsureVisibleCountdown(CycleState c, long elapsed, List<EngineEvent> ev)
+    private static void EnsureVisibleCountdown(CycleState c, long elapsed, long awake, bool somebodyIsBack, List<EngineEvent> ev)
     {
-        if (c.CountdownEndsElapsedMs is long ends && ends < elapsed + MinimumCountdownMs)
+        var least = !(awake - c.CountdownInterruptedAwakeMs >= InterruptionPatienceMs) ? MinimumCountdownMs : somebodyIsBack ? CountdownHeartbeatMs : 0;
+        if (c.CountdownEndsElapsedMs is long ends && ends < elapsed + least)
         {
-            c.CountdownEndsElapsedMs = elapsed + MinimumCountdownMs;
+            c.CountdownEndsElapsedMs = elapsed + least;
+            c.CountdownInterruptedAwakeMs ??= awake;
             ev.Add(new EngineEvent(EventIds.CountdownStarted, EventLevel.Information,
-                $"Final countdown shown again for {MinimumCountdownMs / 60000} min: it could not be seen while the device was asleep, signed out or without the service."));
+                $"Final countdown shown again for {least / 60000} min: it could not be seen while the device was asleep, signed out or without the service."));
         }
     }
 
@@ -777,17 +864,30 @@ public sealed class RebootEngine(DeviceState state)
         ev.Add(new EngineEvent(EventIds.CountdownCancelled, EventLevel.Information, $"Final countdown cancelled: {reason}."));
     }
 
-    private static void ApplyGrace(PolicySettings p, CycleState c, long deadline, long floor, string what, List<EngineEvent> ev)
+    /// <summary>Somebody is back at the device: no automatic restart before <paramref name="floor"/>. It counts as an extension, and
+    /// their number is limited, only when it puts the restart off. A resume and the sign-in right after it are one return.</summary>
+    private static void ApplyGrace(PolicySettings p, CycleState c, long elapsed, long deadline, long floor, string what, List<EngineEvent> ev)
     {
-        var restartAt = c.CountdownEndsElapsedMs ?? deadline;
-        if (restartAt >= floor || c.GraceExtensions >= MaxGraceExtensions)
+        var sameReturn = elapsed - c.LastGraceElapsedMs < MinimumCountdownMs;
+        if (c.GraceExtensions >= MaxGraceExtensions && !sameReturn)
         {
             return;
         }
 
-        c.GraceExtensions++;
         c.GraceFloorElapsedMs = Math.Max(c.GraceFloorElapsedMs ?? 0, floor);
-        if (c.CountdownEndsElapsedMs is long ends && ends < floor)
+        var countdown = c.CountdownUserScheduled ? null : c.CountdownEndsElapsedMs;
+        if ((countdown ?? deadline) >= floor)
+        {
+            return;
+        }
+
+        if (!sameReturn)
+        {
+            c.GraceExtensions++;
+            c.LastGraceElapsedMs = elapsed;
+        }
+
+        if (countdown is not null)
         {
             c.CountdownEndsElapsedMs = floor;
         }
@@ -798,12 +898,14 @@ public sealed class RebootEngine(DeviceState state)
 
     /// <summary>Collects the decision fields while the state machine runs.</summary>
     private sealed class Builder(RebootEngine engine, PolicySettings p, EvaluationContext ctx, CycleState c, EffectiveMode mode, long elapsed,
-        long warnAt, ComplianceStatus compliance, bool pending, List<EngineEvent> events)
+        long warnAt, long firstReminder, ComplianceStatus compliance, bool pending, List<EngineEvent> events)
     {
         public List<EngineEvent> Events { get; } = events;
+        /// <summary>Moment of the automatic restart.</summary>
         public long? Deadline { get; set; }
-        public bool Exhausted { get; set; }
-        public bool FinalDue { get; set; }
+
+        /// <summary>The same without the snoozes: nothing comes later than this.</summary>
+        public long? UptimeDeadline { get; set; }
         public RestartRequest? Restart { get; set; }
         public string? Deferral { get; set; }
         public IReadOnlyList<string> ActiveExceptions { get; set; } = [];
@@ -830,8 +932,9 @@ public sealed class RebootEngine(DeviceState state)
             var snooze = interactive && Deadline is not null ? SnoozeCalculator.Compute(p, c, elapsed, dl) : SnoozeInfo.None(0);
             var countdown = c.CountdownEndsElapsedMs is not null;
             var busy = countdown || c.RestartRequestId is not null || Restart is not null;
-            var snoozeRunning = c.SnoozeUntilElapsedMs is long su && elapsed < su;
-            var inPhase = st is not (EngineState.Monitoring or EngineState.Disabled or EngineState.AuditOnly);
+            var snoozeRunning = c.SnoozeRunning(elapsed);
+            var reminded = c.FirstNotificationElapsedMs is not null;
+            var chosen = countdown ? null : ScheduledAt; // a mandatory countdown ends before a time that the user chose later
 
             return new EngineDecision
             {
@@ -843,18 +946,18 @@ public sealed class RebootEngine(DeviceState state)
                 LastValidBootUtc = c.ValidBootUtc,
                 LastValidBootKind = c.ValidBootKind.ToString(),
                 WarningUtc = ToUtc(warnAt),
-                DeadlineUtc = ToUtc(dl),
+                DeadlineUtc = ToUtc(c.CountdownEndsElapsedMs is long ends && !c.CountdownUserScheduled ? ends : dl),
                 SnoozesUsed = c.SnoozesUsed,
                 SnoozesRemaining = snooze.Remaining ?? (SnoozeCalculator.Limit(p) is null && p.SnoozeEnabled ? null : 0),
                 NextSnoozeMs = snooze.Available ? snooze.DurationMs : null,
                 SnoozeOptionsMinutes = snooze.OptionsMinutes,
-                CanSnooze = interactive && inPhase && snooze.Available && !busy && !snoozeRunning,
-                CanSchedule = interactive && inPhase && p.AllowUserScheduledRestart && !busy && dl - elapsed > MinimumScheduleLeadMs + 60_000,
-                CanCancelSchedule = interactive && c.RestartRequestId is null && Restart is null && (c.ScheduledRestartElapsedMs is not null || c.CountdownUserScheduled),
+                CanSnooze = interactive && reminded && snooze.Available && !busy && !snoozeRunning && c.ScheduledRestartElapsedMs is null,
+                CanSchedule = interactive && reminded && p.AllowUserScheduledRestart && !busy && dl - elapsed > MinimumScheduleLeadMs + 60_000,
+                CanCancelSchedule = interactive && c.RestartRequestId is null && Restart is null && (chosen is not null || c.CountdownUserScheduled),
                 CanRestartNow = interactive && c.RestartRequestId is null && Restart is null,
                 SnoozeUntilUtc = snoozeRunning ? ToUtc(c.SnoozeUntilElapsedMs!.Value) : null,
                 CountdownEndsUtc = c.CountdownEndsElapsedMs is long e && st != EngineState.RestartInitiated ? ToUtc(e) : null,
-                ScheduledRestartUtc = ScheduledAt is long s ? ToUtc(s) : null,
+                ScheduledRestartUtc = chosen is long s ? ToUtc(s) : null,
                 NotificationDue = NotificationDue,
                 NotificationSeq = engine.State.NotificationSeq,
                 Restart = Restart,
@@ -874,7 +977,7 @@ public sealed class RebootEngine(DeviceState state)
             var max = p.EvaluationIntervalMinutes * PolicySettings.MinuteMs;
             var candidates = new List<long?>
             {
-                warnAt, deadline - p.FinalCountdownMs, deadline, c.SnoozeUntilElapsedMs, c.NextNotificationElapsedMs, c.CountdownEndsElapsedMs,
+                warnAt, firstReminder, deadline - p.FinalCountdownMs, deadline, UptimeDeadline - p.FinalCountdownMs, c.SnoozeUntilElapsedMs, c.NextNotificationElapsedMs, c.CountdownEndsElapsedMs,
                 ScheduledAt - p.FinalCountdownMs, c.RetryNotBeforeElapsedMs, c.RestartRequestedElapsedMs + ConfirmationTimeout(c) + 1000,
             };
             var next = max;

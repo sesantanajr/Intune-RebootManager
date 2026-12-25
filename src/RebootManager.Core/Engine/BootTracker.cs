@@ -44,7 +44,7 @@ public static class BootTracker
             s.FirstSeenUtc ??= ctx.UtcNow;
             ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
                 $"First observation of this device. Kernel boot {kernelBoot:O}; cycle {c.CycleId} starts at that boot."));
-            AcceptHybridBoot(s, ctx, p, kernelBoot, tol, ev);
+            AcceptHybridBoot(s, ctx, p, kernelBoot, ev);
             return new BootUpdate(true, false, !ctx.Boot.Available);
         }
 
@@ -67,7 +67,9 @@ public static class BootTracker
                 }
 
                 var prev = c;
+                AddEndedKernel(prev, kernelBoot);
                 s.Cycle = c = NewCycle(kernelBoot, kernelBoot, kind, 0, 0, ctx);
+                KeepFirstRun(prev, c, p, ctx);
                 c.State = prev.RestartRequestId is not null ? EngineState.RestartCompleted : EngineState.Monitoring;
                 ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
                     $"Valid boot ({kind}) at {kernelBoot:O}. Previous cycle {prev.CycleId} closed; new cycle {c.CycleId}."));
@@ -75,13 +77,20 @@ public static class BootTracker
             }
 
             // Boot not accepted (full shutdown while AcceptFullShutdown is disabled): uptime keeps accumulating.
-            c.AccumulatedBiasedMs += Math.Max(0, c.LastSeenBiasedMs - c.AnchorBiasedMs) + (long)Math.Max(0, (kernelBoot - c.LastSeenUtc).TotalMilliseconds);
-            c.AccumulatedUnbiasedMs += Math.Max(0, c.LastSeenUnbiasedMs - c.AnchorUnbiasedMs);
-            c.AnchorBiasedMs = 0;
-            c.AnchorUnbiasedMs = 0;
+            if (c.CountdownUserScheduled)
+            {
+                // The user still wants this restart: it goes back from its countdown to the time of day that they chose.
+                c.ScheduledRestartElapsedMs = c.CountdownEndsElapsedMs + c.ElapsedMs(UptimeCalculation.IncludeSleep, c.LastSeenBiasedMs, c.LastSeenUnbiasedMs)
+                    - c.ElapsedMs(c.Clock ?? p.UptimeCalculation, c.LastSeenBiasedMs, c.LastSeenUnbiasedMs);
+            }
+
+            if (c.RestartRequestId is not null && !c.RestartRequestUserInitiated)
+            {
+                c.RestartAttempts = Math.Max(0, c.RestartAttempts - 1); // nothing stopped that restart, so it is not a failed attempt
+            }
+
+            AddEndedKernel(c, kernelBoot);
             c.KernelBootUtc = kernelBoot;
-            c.LastHybridHandledUtc = null;
-            c.LastHibernateHandledUtc = null;
             c.KernelSessionId = null;
             c.ClearRestart();
             Touch(c, ctx);
@@ -98,7 +107,7 @@ public static class BootTracker
             c.KernelBootUtc = kernelBoot;
         }
 
-        if (AcceptHybridBoot(s, ctx, p, kernelBoot, tol, ev))
+        if (AcceptHybridBoot(s, ctx, p, kernelBoot, ev))
         {
             return new BootUpdate(true, true, !ctx.Boot.Available);
         }
@@ -112,7 +121,7 @@ public static class BootTracker
                 $"Resume detected: the device was asleep, hibernated or in Fast Startup for {slept / 60000.0:F0} min. The cycle continues."));
         }
 
-        if (ctx.Boot.LastHibernateResumeUtc is DateTime hr && hr > (c.LastHibernateHandledUtc ?? c.KernelBootUtc))
+        if (ctx.Boot.LastHibernateResumeUtc is DateTime hr && hr != c.LastHibernateHandledUtc)
         {
             c.LastHibernateHandledUtc = hr;
             resumed = true;
@@ -125,10 +134,12 @@ public static class BootTracker
 
     /// <summary>Handles a Fast Startup boot that was not seen before.</summary>
     /// <returns>True when the policy accepts it and a new cycle began at that boot.</returns>
-    private static bool AcceptHybridBoot(DeviceState s, EvaluationContext ctx, PolicySettings p, DateTime kernelBoot, long tol, List<EngineEvent> ev)
+    private static bool AcceptHybridBoot(DeviceState s, EvaluationContext ctx, PolicySettings p, DateTime kernelBoot, List<EngineEvent> ev)
     {
         var c = s.Cycle!;
-        if (ctx.Boot.LastHybridBootUtc is not DateTime hb || hb <= c.KernelBootUtc.AddMilliseconds(tol) || hb <= (c.LastHybridHandledUtc ?? DateTime.MinValue))
+        // It belongs to the running kernel. It is another one when its time is another one, also an earlier one, even earlier than the
+        // start of the kernel: the clock may have been set.
+        if (ctx.Boot.LastHybridBootUtc is not DateTime hb || hb == c.LastHybridHandledUtc)
         {
             return false;
         }
@@ -144,13 +155,7 @@ public static class BootTracker
         var since = (long)Math.Max(0, (ctx.UtcNow - hb).TotalMilliseconds);
         var next = NewCycle(kernelBoot, hb, BootKind.HybridBoot, Math.Max(0, ctx.BiasedMs - since), Math.Max(0, ctx.UnbiasedMs - since), ctx);
         next.LastHybridHandledUtc = hb;
-        var sinceFirstRun = c.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs) - c.FirstRunElapsedMs;
-        if (sinceFirstRun < since)
-        {
-            // The boot is older than the first run: it does not end the grace period of the installation.
-            next.FirstRunElapsedMs = next.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs) - sinceFirstRun;
-        }
-
+        KeepFirstRun(c, next, p, ctx);
         s.Cycle = next;
         ev.Add(new EngineEvent(EventIds.BootValidated, EventLevel.Information,
             $"Fast Startup boot at {hb:O} accepted by policy. Previous cycle {c.CycleId} closed; new cycle {next.CycleId}."));
@@ -176,6 +181,20 @@ public static class BootTracker
         return wallSinceSeen > ctx.BiasedMs + tol && (kernelBoot - c.KernelBootUtc).TotalMilliseconds > tol;
     }
 
+    /// <summary>Adds the kernel session that ended, and the time without one, to the time of the cycle.</summary>
+    private static void AddEndedKernel(CycleState c, DateTime kernelBoot)
+    {
+        c.AccumulatedBiasedMs += Math.Max(0, c.LastSeenBiasedMs - c.AnchorBiasedMs) + (long)Math.Max(0, (kernelBoot - c.LastSeenUtc).TotalMilliseconds);
+        c.AccumulatedUnbiasedMs += Math.Max(0, c.LastSeenUnbiasedMs - c.AnchorUnbiasedMs);
+        c.AnchorBiasedMs = 0;
+        c.AnchorUnbiasedMs = 0;
+    }
+
+    /// <summary>A boot does not end the grace period of the installation: the first run stays where it was, also before the cycle.</summary>
+    private static void KeepFirstRun(CycleState from, CycleState to, PolicySettings p, EvaluationContext ctx) =>
+        to.FirstRunElapsedMs = from.FirstRunElapsedMs - from.ElapsedMs(from.Clock ?? p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs) +
+            to.ElapsedMs(p.UptimeCalculation, ctx.BiasedMs, ctx.UnbiasedMs);
+
     internal static CycleState NewCycle(DateTime kernelBoot, DateTime validBoot, BootKind kind, long anchorBiased, long anchorUnbiased, EvaluationContext ctx)
     {
         var c = new CycleState
@@ -185,6 +204,7 @@ public static class BootTracker
             ValidBootKind = kind,
             AnchorBiasedMs = anchorBiased,
             AnchorUnbiasedMs = anchorUnbiased,
+            LastHibernateHandledUtc = ctx.Boot.LastHibernateResumeUtc,
             LastTransitionUtc = ctx.UtcNow,
         };
         Touch(c, ctx);

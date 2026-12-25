@@ -115,6 +115,19 @@ public sealed class DueRestartTests
     }
 
     [Fact]
+    public void Countdown_that_begins_in_the_moment_of_another_reminder_is_shown_too()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { DeadlinePrecedence = DeadlinePrecedence.WindowsAndExceptionsFirst, DeferDuringFullScreen = true }), TimeSpan.FromHours(167));
+        m.Signals = new ExceptionSignals { FullScreen = true };
+        m.RunUntil(x => x.State == EngineState.DeferredByException && x.NotificationDue, TimeSpan.FromHours(3));
+
+        m.Signals = ExceptionSignals.None; // the user leaves the full screen to close the reminder
+        Assert.Equal(EngineState.FinalWarning, Send(m, "Closed").Decision.State);
+
+        Assert.True(m.Eval().NotificationDue);
+    }
+
+    [Fact]
     public void Log_names_the_reminder_that_was_shown_and_not_the_stage_of_this_moment()
     {
         var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(160));
@@ -165,7 +178,7 @@ public sealed class DueRestartTests
     [Fact]
     public void Reminders_start_over_when_the_policy_moves_their_threshold_past_the_uptime()
     {
-        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MaximumSnoozes = 1, SnoozeSequence = "30" }), TimeSpan.FromHours(121));
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MaximumSnoozes = 1, SnoozeSequence = "30", MinimumNoticeHours = 0 }), TimeSpan.FromHours(121));
         m.Eval();
         Assert.True(Send(m, "Snooze").Accepted);
         m.RunUntil(x => x.State == EngineState.FinalWarning, TimeSpan.FromHours(1)); // no snooze left
@@ -214,10 +227,131 @@ public sealed class DueRestartTests
         Assert.Equal(behavior == RestartBehavior.ForceAppsAfterCountdown, m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(1)).Restart!.ForceApplications);
     }
 
+    /// <summary>A refused request never reached the applications: the graceful mode may repeat it as often as the others.</summary>
+    [Fact]
+    public void Graceful_restarts_that_windows_refused_go_on_when_the_policy_allows_more_attempts()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { RestartBehavior = RestartBehavior.Graceful, RestartRetryLimit = 1 }), TimeSpan.FromHours(167));
+        while (!m.State.Cycle!.AutomaticRestartSuspended)
+        {
+            var d = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2));
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart!.Id, false, "not ready (21)");
+        }
+
+        m.Policy = m.Policy with { RestartRetryLimit = 2 };
+
+        Assert.Equal(EngineState.FinalWarning, m.Eval().State);
+    }
+
+    /// <summary>Until then the reminders asked for a restart, or there were none. Nobody was told that the computer restarts by itself.</summary>
+    [Theory]
+    [InlineData("Disabled")]
+    [InlineData("Audit")]
+    [InlineData("NotifyOnly")]
+    [InlineData("MandatoryRestart = 0")]
+    public void Notice_counts_again_when_the_policy_begins_to_restart_the_computer(string before)
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(121));
+        m.Eval();
+        Assert.True(Send(m, "Snooze").Accepted);
+        var enforce = m.Policy;
+        m.Policy = before switch
+        {
+            "Disabled" => enforce with { Enabled = false },
+            "Audit" => enforce with { AuditMode = true },
+            "NotifyOnly" => enforce with { ManagementMode = ManagementMode.NotifyOnly },
+            _ => enforce with { MandatoryRestart = false },
+        };
+        m.RunUntil(_ => m.UptimeHours > 200, TimeSpan.FromHours(100));
+
+        m.Policy = enforce;
+
+        var due = m.Now.AddHours(enforce.MinimumNoticeHours);
+        var d = m.Eval();
+        Assert.True(d.NotificationDue);
+        Assert.Equal(due, d.DeadlineUtc!.Value, Second);
+        m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(6));
+        Assert.Equal(due, m.Now, Second);
+    }
+
+    /// <summary>An application holds up the restart that the user asked for, and the policy changes in that moment.</summary>
+    [Fact]
+    public void Restart_under_way_is_not_forgotten_when_the_policy_begins_to_restart_the_computer()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MandatoryRestart = false }), TimeSpan.FromHours(125));
+        m.Kernel = "first";
+        m.Eval();
+        var request = m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision.Restart!;
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, request.Id, true, null);
+
+        m.Policy = m.Policy with { MandatoryRestart = true };
+
+        Assert.Equal(EngineState.RestartInitiated, m.Eval().State);
+        m.Reboot(ShutdownKind.Restart, TimeSpan.FromMinutes(1));
+        Assert.Contains(m.Eval().Events, e => e.Id == EventIds.RestartConfirmed);
+    }
+
+    /// <summary>The user has chosen a time, so no reminder says that the policy restarts the computer now.</summary>
+    [Theory]
+    [InlineData(120)]
+    [InlineData(170)] // during its countdown
+    public void Notice_does_not_count_while_a_restart_of_the_user_is_scheduled(int minutes)
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MandatoryRestart = false }), TimeSpan.FromHours(160));
+        m.Eval();
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(3), "alice").Accepted);
+        m.Policy = m.Policy with { MandatoryRestart = true, MaximumUptimeHours = 130 };
+        Assert.False(m.Eval().NotificationDue);
+        m.RunUntil(_ => m.UptimeHours * 60 >= (160 * 60) + minutes, TimeSpan.FromHours(3));
+
+        m.Engine.CancelSchedule(m.Policy, m.Ctx, "alice");
+
+        var d = m.Eval();
+        Assert.True(d.NotificationDue);
+        Assert.Equal(m.Now.AddHours(m.Policy.MinimumNoticeHours), d.DeadlineUtc!.Value, Second);
+    }
+
+    /// <summary>A service that starts while the policy is written may see a part of it at first.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Part_of_a_policy_changes_nothing_for_the_user(bool chosenByUser)
+    {
+        var m = chosenByUser ? TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(125)) : Counting();
+        var at = m.Now.AddHours(3);
+        Assert.Equal(chosenByUser, m.Engine.ScheduleRestart(m.Policy, m.Ctx, at, "alice").Accepted);
+        var before = m.Eval();
+        var whole = m.Policy;
+        m.Policy = PolicySettings.Default;
+        m.PolicySettled = false;
+        Assert.Equal(EngineState.AuditOnly, m.Eval().State);
+        m.Advance(Second);
+
+        m.Policy = whole;
+        m.PolicySettled = true;
+
+        var d = m.Eval();
+        Assert.Equal((before.State, before.SnoozesUsed), (d.State, d.SnoozesUsed));
+        Assert.Equal(before.DeadlineUtc!.Value, d.DeadlineUtc!.Value, Second);
+        Assert.Equal(chosenByUser ? at : null, d.ScheduledRestartUtc);
+        Assert.DoesNotContain(d.Events, e => e.Id == EventIds.ModeChanged);
+    }
+
+    [Fact]
+    public void Snoozes_come_back_when_the_policy_gives_a_late_computer_more_time()
+    {
+        var m = new TestMachine(TestMachine.Enforce(p => p with { OverdueBehavior = OverdueBehavior.FinalCountdownAfterGrace }), TimeSpan.FromHours(200));
+        Assert.False(m.Eval().CanSnooze);
+
+        m.Policy = m.Policy with { MaximumUptimeHours = 400 };
+
+        Assert.True(m.Eval().CanSnooze);
+    }
+
     [Fact]
     public void Countdown_ends_when_the_policy_gives_more_snoozes()
     {
-        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MaximumSnoozes = 1, SnoozeSequence = "30" }), TimeSpan.FromHours(121));
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MaximumSnoozes = 1, SnoozeSequence = "30", MinimumNoticeHours = 0 }), TimeSpan.FromHours(121));
         m.Eval();
         Assert.True(Send(m, "Snooze").Accepted);
         m.RunUntil(x => x.State == EngineState.FinalWarning, TimeSpan.FromHours(1));
@@ -242,6 +376,24 @@ public sealed class DueRestartTests
         Assert.Null(m.Eval().CountdownEndsUtc);
         m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(200));
         Assert.InRange(m.UptimeHours, 167.9, 168.1);
+    }
+
+    /// <summary>The Windows Update Agent does not always answer. That says nothing about the updates.</summary>
+    [Fact]
+    public void Question_about_updates_without_an_answer_changes_nothing()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { PendingRestartNotification = PendingRestartNotification.AdvanceCycle, PendingRestartDeadlineHours = 4, MinimumNoticeHours = 0 }), TimeSpan.FromHours(20));
+        m.Pending = PendingRestartInfo.Unknown;
+        Assert.False(m.Eval().PendingUpdateRestart);
+        m.Pending = new PendingRestartInfo(true, ["WindowsUpdateAgent"], []);
+        var ends = m.RunUntil(x => x.State == EngineState.FinalWarning, TimeSpan.FromHours(10)).CountdownEndsUtc;
+
+        m.Pending = PendingRestartInfo.Unknown;
+        m.Advance(Minute);
+
+        var d = m.Eval();
+        Assert.Equal((ends, true), (d.CountdownEndsUtc, d.PendingUpdateRestart));
+        Assert.True(m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(1)).Restart!.InstallUpdates);
     }
 
     [Theory]
@@ -352,12 +504,18 @@ public sealed class DueRestartTests
     [Fact]
     public void Cancelling_a_schedule_after_the_last_snooze_starts_the_countdown()
     {
-        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MaximumSnoozes = 1, SnoozeSequence = "480" }), TimeSpan.FromHours(121));
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { MaximumSnoozes = 1, SnoozeSequence = "480", FinalCountdownMinutes = 60 }), TimeSpan.FromHours(121));
         m.Eval();
         Assert.True(Send(m, "Snooze").Accepted);
-        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(6), "alice").Accepted);
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(8.5), "alice").Accepted);
+        m.Advance(TimeSpan.FromHours(8.25)); // the snooze is over and the countdown of the chosen time runs
+        Assert.True(m.Eval().CanCancelSchedule);
 
-        Assert.Equal(EngineState.FinalWarning, Send(m, "CancelSchedule").Decision.State);
+        var d = Send(m, "CancelSchedule").Decision;
+
+        Assert.Equal((EngineState.FinalWarning, false), (d.State, d.CanCancelSchedule));
+        Assert.Equal(m.Now.AddHours(1), d.CountdownEndsUtc!.Value, Second);
+        Assert.True(m.Eval().NotificationDue);
     }
 
     [Theory]
@@ -513,5 +671,134 @@ public sealed class DueRestartTests
         var failed = m.Eval().Events.Single(e => e.Id == EventIds.RestartFailed);
         Assert.Contains("(1190)", failed.Message);
         Assert.Contains("30 min", failed.Message);
+    }
+
+    /// <summary>Everybody who is signed in can schedule a shutdown for next year, and until then Windows refuses every other request.</summary>
+    [Fact]
+    public void Another_scheduled_shutdown_is_replaced_when_it_does_not_come_within_a_day()
+    {
+        var m = Counting();
+        var first = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2));
+        var since = m.Now;
+        var request = first.Restart!;
+        while (!request.ReplaceScheduledShutdown)
+        {
+            Assert.True(m.Now < since.AddHours(25), "not replaced after a day");
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, request.Id, false, "(1190)", temporary: true);
+            request = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2)).Restart!;
+        }
+
+        Assert.True(m.Now >= since.AddHours(24), $"already replaced after {m.Now - since}");
+    }
+
+    /// <summary>What was scheduled when the user pressed the button may be long over: the automatic restart waits for what is scheduled now.</summary>
+    [Fact]
+    public void Day_of_waiting_begins_with_the_first_automatic_request()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(20));
+        var request = m.Engine.RestartNow(m.Policy, m.Ctx, "alice").Decision.Restart!;
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, request.Id, false, "(1190)", temporary: true);
+
+        var first = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(200)).Restart!;
+
+        Assert.False(first.UserInitiated);
+        Assert.False(first.ReplaceScheduledShutdown);
+    }
+
+    /// <summary>While several people are signed in Windows has no graceful call that replaces a shutdown. The countdowns that promise a restart
+    /// must end at some point.</summary>
+    [Fact]
+    public void Shutdown_that_cannot_be_replaced_uses_up_the_attempts()
+    {
+        var m = Counting(p => p with { RestartRetryLimit = 2 });
+        var since = m.Now;
+        var replacing = 0;
+        while (!m.State.Cycle!.AutomaticRestartSuspended)
+        {
+            Assert.True(m.Now < since.AddHours(30), "never suspended");
+            var request = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2)).Restart!;
+            replacing += request.ReplaceScheduledShutdown ? 1 : 0;
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, request.Id, false, "(1190)", temporary: true);
+        }
+
+        Assert.Equal(3, replacing);
+        Assert.Equal(EngineState.RestartPending, m.Eval().State);
+    }
+
+    [Fact]
+    public void Day_of_waiting_begins_again_when_windows_gives_another_answer()
+    {
+        var m = Counting(p => p with { RestartRetryLimit = 10 });
+        var since = m.Now;
+        for (var i = 1; m.Now < since.AddHours(30); i++)
+        {
+            var d = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2));
+            Assert.False(d.Restart!.ReplaceScheduledShutdown);
+            var scheduled = i % 10 != 0; // now and then the other shutdown is gone, and another one comes
+            m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, d.Restart.Id, false, scheduled ? "(1190)" : "(21)", temporary: scheduled);
+        }
+    }
+
+    /// <summary>As with the restart in the Start menu, somebody who asks for a restart gets it although another one is scheduled.</summary>
+    [Fact]
+    public void Restart_that_the_user_wants_replaces_another_scheduled_shutdown_at_once()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(125));
+        m.Eval();
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(1), "alice").Accepted);
+        Assert.True(m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(2)).Restart!.ReplaceScheduledShutdown);
+        m.RunUntil(x => x.CanRestartNow, TimeSpan.FromHours(1));
+
+        Assert.True(Send(m, "RestartNow").Decision.Restart!.ReplaceScheduledShutdown);
+    }
+
+    /// <summary>Whoever cancels has the window in front of them and needs no other one at once.</summary>
+    [Theory]
+    [InlineData(7, 60)] // the postponement still runs
+    [InlineData(9, 30)] // it ended while the restart was scheduled
+    public void Next_reminder_after_a_cancelled_schedule_does_not_come_at_once(int hours, int minutes)
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(120));
+        Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted); // 8 hours
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddHours(12), "alice").Accepted);
+        var cancelled = m.Now.AddHours(hours);
+        m.RunUntil(_ => m.Now >= cancelled, TimeSpan.FromHours(hours + 1));
+        Assert.True(m.Engine.CancelSchedule(m.Policy, m.Ctx, "alice").Accepted);
+
+        m.RunUntil(x => x.NotificationDue, TimeSpan.FromHours(2));
+
+        Assert.Equal(cancelled.AddMinutes(minutes), m.Now, TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public void Postponement_that_ends_during_a_countdown_does_not_announce_it_again()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(120));
+        Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted); // 8 hours
+        Assert.True(m.Engine.ScheduleRestart(m.Policy, m.Ctx, m.Now.AddMinutes(485), "alice").Accepted);
+
+        var announced = 0;
+        m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(9), x => announced += x.NotificationDue ? 1 : 0);
+
+        Assert.Equal(1, announced);
+    }
+
+    /// <summary>Another policy interrupted the postponement, with reminders of its own. They do not put off the one that the user expects.</summary>
+    [Fact]
+    public void Postponement_ends_with_a_reminder_whatever_was_planned_in_between()
+    {
+        var policy = TestMachine.Enforce(p => p with { NotificationRepeatMinutes = 360 });
+        var m = TestMachine.WarmedUp(policy, TimeSpan.FromHours(120));
+        Assert.True(m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Accepted);
+        var end = m.Now.AddMinutes(480);
+        m.Policy = policy with { MaximumUptimeHours = 121 };
+        var due = m.RunUntil(x => x.Restart is not null, TimeSpan.FromHours(5));
+        m.Engine.OnRestartRequestResult(m.Policy, m.Ctx, due.Restart!.Id, false, "refused");
+        Assert.True(m.Eval().NotificationDue);
+        m.Policy = policy;
+        Assert.Equal(EngineState.Snoozed, m.Eval().State);
+
+        Assert.True(m.RunUntil(x => x.State != EngineState.Snoozed, TimeSpan.FromHours(5)).NotificationDue);
+        Assert.Equal(end, m.Now, TimeSpan.FromSeconds(1));
     }
 }

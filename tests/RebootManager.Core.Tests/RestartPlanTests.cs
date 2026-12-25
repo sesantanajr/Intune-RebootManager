@@ -2,7 +2,7 @@ using RebootManager.Core.Engine;
 
 namespace RebootManager.Core.Tests;
 
-/// <summary>The fake answers what Windows Server 2025 (x64) and Windows 11 (ARM64) answered to the same calls made as SYSTEM.</summary>
+/// <summary>The fake answers what Windows Server 2022 and 2025 (x64) and Windows 11 (ARM64) answered to the same calls made as SYSTEM.</summary>
 public sealed class RestartPlanTests
 {
     private sealed class FakeWindows(int users)
@@ -10,6 +10,9 @@ public sealed class RestartPlanTests
         public List<RestartStep> Calls { get; } = [];
         public bool RejectsOptions { get; init; }
         public int Always { get; init; }
+
+        /// <summary>Something else has scheduled a restart or a power-off for next year.</summary>
+        public bool AnotherIsScheduled { get; init; }
 
         public int Call(RestartStep s)
         {
@@ -22,11 +25,12 @@ public sealed class RestartPlanTests
             var others = s.Caller == RestartCaller.Service ? users : users - 1;
             return s.Api == RestartApi.InitiateShutdown && !s.Force && others > 0 ? WindowsError.ShutdownUsersLoggedOn
                 : RejectsOptions && (s.InstallUpdates || s.ReopenApps) ? WindowsError.InvalidParameter
+                : AnotherIsScheduled && s.Caller == RestartCaller.Service && !s.ReplaceScheduledShutdown ? WindowsError.ShutdownIsScheduled
                 : 0;
         }
     }
 
-    private static RestartRequest Request(bool force = false, bool updates = true, bool reopen = true) => new(Guid.NewGuid(), false, force, updates, "Deadline", reopen);
+    private static RestartRequest Request(bool force = false, bool updates = true, bool reopen = true, bool replace = false) => new(Guid.NewGuid(), false, force, updates, "Deadline", reopen, replace);
 
     [Fact]
     public void Service_alone_cannot_restart_gracefully_with_a_user_signed_in()
@@ -101,6 +105,47 @@ public sealed class RestartPlanTests
         Assert.Equal(begun, o.AlreadyUnderWay);
         Assert.Equal(code, o.Error);
         Assert.Single(windows.Calls);
+    }
+
+    /// <summary>A shutdown for next year: Windows refuses the service until it comes, unless the request takes its place.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(3, true)]
+    public void Another_scheduled_shutdown_is_replaced_when_the_request_says_so(int users, bool force)
+    {
+        var waits = RestartPlan.Execute(Request(force), users > 0, new FakeWindows(users) { AnotherIsScheduled = true }.Call);
+        Assert.Equal((false, WindowsError.ShutdownIsScheduled), (waits.Accepted, waits.Error));
+
+        var windows = new FakeWindows(users) { AnotherIsScheduled = true };
+        var o = RestartPlan.Execute(Request(force, replace: true), users > 0, windows.Call);
+
+        Assert.True(o.Accepted);
+        Assert.False(windows.Calls[0].ReplaceScheduledShutdown); // Windows is asked without it first
+        Assert.Equal(windows.Calls[0] with { ReplaceScheduledShutdown = true }, windows.Calls.Last());
+        Assert.Contains("replace the scheduled shutdown", o.Trace);
+    }
+
+    /// <summary>Windows itself lets the only signed-in user restart although something else is scheduled.</summary>
+    [Fact]
+    public void Only_user_restarts_whatever_else_is_scheduled()
+    {
+        var windows = new FakeWindows(users: 1) { AnotherIsScheduled = true };
+
+        Assert.True(RestartPlan.Execute(Request(), userSignedIn: true, windows.Call).Accepted);
+        Assert.Single(windows.Calls);
+    }
+
+    /// <summary>There is no graceful call that replaces a shutdown while several users are signed in, and nobody is forced instead.</summary>
+    [Fact]
+    public void Several_users_wait_for_another_shutdown_rather_than_lose_work()
+    {
+        var windows = new FakeWindows(users: 2) { AnotherIsScheduled = true };
+
+        var o = RestartPlan.Execute(Request(replace: true), userSignedIn: true, windows.Call);
+
+        Assert.Equal((false, WindowsError.ShutdownIsScheduled), (o.Accepted, o.Error));
+        Assert.All(windows.Calls, c => Assert.False(c.Force));
     }
 
     [Fact]

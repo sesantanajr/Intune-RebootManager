@@ -36,6 +36,9 @@ internal class ServiceEnvironment
 
     public virtual SessionList Sessions() => WtsSessions.Enumerate();
 
+    /// <summary>Session of the screen and the keyboard of the computer, whether somebody is signed in or not.</summary>
+    public virtual int ConsoleSessionId() => (int)Native.WTSGetActiveConsoleSessionId();
+
     public virtual (bool OnBattery, int? Percent) Power() => HostSignals.Power();
 
     public virtual PendingRestartInfo PendingRestart(Action<string> log) => PendingRestartDetector.Detect(log);

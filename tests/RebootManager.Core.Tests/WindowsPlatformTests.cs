@@ -115,8 +115,10 @@ public sealed class WindowsPlatformTests
         var found = PendingRestartDetector.Detect(problems.Add, () => throw new FileNotFoundException("wuapi.dll"));
 
         Assert.DoesNotContain("WindowsUpdateAgent", found.Sources);
+        Assert.Equal(found.Required, found.Known); // another sign is certain, no sign is not
         Assert.Contains("wuapi.dll", Assert.Single(problems));
         Assert.Contains("WindowsUpdateAgent", PendingRestartDetector.Detect(problems.Add, () => true).Sources);
+        Assert.True(PendingRestartDetector.Detect(problems.Add, () => false).Known);
     }
 
     [Fact]

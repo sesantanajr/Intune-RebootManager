@@ -102,7 +102,7 @@ public sealed class AgentTests
     [InlineData("pt-BR")]
     public void Every_answer_of_the_service_is_explained_in_the_language_of_the_user(string language)
     {
-        foreach (var code in Enum.GetNames(typeof(ActionCode)).Where(c => c != nameof(ActionCode.Accepted)).Concat(["RateLimited", "Denied"]))
+        foreach (var code in Enum.GetNames(typeof(ActionCode)).Where(c => c != nameof(ActionCode.Accepted)).Concat(["RateLimited", "Busy", "Denied"]))
         {
             var text = AgentController.Describe(new IpcResponse { Ok = false, Code = code, Message = "internal English text" }, "Result.Snoozed", language);
 

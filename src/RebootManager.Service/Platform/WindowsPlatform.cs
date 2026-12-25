@@ -422,6 +422,7 @@ internal static class RestartExecutor
         flags |= step.Force ? Native.SHUTDOWN_FORCE_OTHERS | Native.SHUTDOWN_FORCE_SELF : 0;
         flags |= step.InstallUpdates ? Native.SHUTDOWN_INSTALL_UPDATES : 0;
         flags |= step.ReopenApps ? Native.SHUTDOWN_RESTARTAPPS : 0;
+        flags |= step.ReplaceScheduledShutdown ? Native.SHUTDOWN_GRACE_OVERRIDE : 0;
         return (int)Native.InitiateShutdownW(null, message, 0, flags, Reason);
     }
 
@@ -496,6 +497,7 @@ internal static class PendingRestartDetector
     {
         var sources = new List<string>();
         var heuristics = new List<string>();
+        var answered = true;
         try
         {
             if ((windowsUpdateAgent ?? WindowsUpdateAgent)())
@@ -506,6 +508,7 @@ internal static class PendingRestartDetector
         catch (Exception ex)
         {
             // The agent is a component of Windows that can be damaged in any way. The other signs below do not need it.
+            answered = false;
             log("Windows Update Agent query failed: " + ex.GetBaseException().Message);
         }
 
@@ -534,7 +537,7 @@ internal static class PendingRestartDetector
             }
         }
 
-        return new PendingRestartInfo(sources.Count > 0, sources, heuristics);
+        return new PendingRestartInfo(sources.Count > 0, sources, heuristics, Known: answered || sources.Count > 0);
     }
 
     private static bool WindowsUpdateAgent()

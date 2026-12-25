@@ -87,6 +87,7 @@ public static class UiText
             "Este horário não está mais disponível. Escolha um horário a pelo menos 15 minutos de agora e antes do prazo."),
         ["Rejected.CountdownActive"] = ("The restart can no longer be postponed. Save your work now.", "A reinicialização não pode mais ser adiada. Salve seu trabalho agora."),
         ["Rejected.RateLimited"] = ("Too many requests in a short time. Wait a minute and try again.", "Muitas solicitações em pouco tempo. Aguarde um minuto e tente de novo."),
+        ["Rejected.Busy"] = ("The service is busy and did nothing. Try again in a minute.", "O serviço está ocupado e não fez nada. Tente de novo em um minuto."),
         ["Rejected.Denied"] = ("This session cannot control the restart of this computer.", "Esta sessão não pode controlar a reinicialização deste computador."),
         ["Rejected.RestartRefused"] = (
             "Windows did not accept the restart: {0}. Save your work and restart from the Start menu.",

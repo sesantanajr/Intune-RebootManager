@@ -221,12 +221,12 @@ public class IpcTests
         Assert.True(new ClientIdentity(1, 2, "S-1-5-21-1", "ana", false, false, true).CanAct);
         Assert.False(new ClientIdentity(1, 2, "S-1-5-21-1", "ana", false, false, true).CanAdminister);
         Assert.False(new ClientIdentity(1, 2, "S-1-5-21-1", "svc", false, false, false).CanAct);
-        var now = DateTime.UtcNow;
+        var now = TimeSpan.FromHours(5);
         var rl = new RateLimiter(() => 3, () => now);
         Assert.True(rl.Allow(10) && rl.Allow(10) && rl.Allow(10));
         Assert.False(rl.Allow(10));
         Assert.True(rl.Allow(11));
-        now = now.AddMinutes(2);
+        now += TimeSpan.FromMinutes(2);
         Assert.True(rl.Allow(10));
     }
 }

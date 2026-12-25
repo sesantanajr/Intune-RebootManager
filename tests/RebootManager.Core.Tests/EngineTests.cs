@@ -37,7 +37,7 @@ public class EngineTests
     [Fact]
     public void Progressive_snoozes_follow_sequence_then_final_countdown_and_restart()
     {
-        var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(120));
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(), TimeSpan.FromHours(119));
         var granted = new List<long>();
         EngineDecision d;
         for (var i = 0; i < 5; i++)
@@ -269,6 +269,29 @@ public class EngineTests
     }
 
     [Fact]
+    public void Service_wakes_up_for_the_next_reminder_and_for_the_end_of_a_snooze()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { EvaluationIntervalMinutes = 240, NotificationRepeatMinutes = 60, SnoozeSequence = "30" }), TimeSpan.FromHours(121));
+
+        Assert.Equal(TimeSpan.FromMinutes(60), m.Eval().NextEvaluation);
+        Assert.Equal(TimeSpan.FromMinutes(30), m.Engine.Snooze(m.Policy, m.Ctx, null, "alice").Decision.NextEvaluation);
+    }
+
+    /// <summary>The next reminder was planned with the pause of the policy that is not used any more.</summary>
+    [Fact]
+    public void Shorter_pause_between_reminders_is_used_at_once()
+    {
+        var m = TestMachine.WarmedUp(TestMachine.Enforce(p => p with { NotificationRepeatMinutes = 240 }), TimeSpan.FromHours(119));
+        m.RunUntil(x => x.NotificationDue, TimeSpan.FromHours(2));
+        m.Policy = m.Policy with { NotificationRepeatMinutes = 15 };
+        var since = m.Now;
+
+        m.RunUntil(x => x.NotificationDue, TimeSpan.FromHours(4));
+
+        Assert.True(m.Now - since <= TimeSpan.FromMinutes(31), $"the next reminder after {m.Now - since}");
+    }
+
+    [Fact]
     public void Device_off_past_deadline_gets_post_resume_grace_before_restart()
     {
         var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
@@ -303,7 +326,7 @@ public class EngineTests
         var m = new TestMachine(TestMachine.Enforce(), TimeSpan.FromHours(121));
         m.Sessions.Clear();
         var d = m.RunUntil(x => x.Restart is not null, 60 * H);
-        Assert.InRange(m.UptimeHours, 167.7, 168.01);
+        Assert.InRange(m.UptimeHours, 168, 168.01);
         Assert.Null(m.State.Cycle!.CountdownStartedElapsedMs);
     }
 
@@ -459,6 +482,8 @@ public class EngineTests
         {
             SnoozeSequence = "30",
             MaximumSnoozes = 1,
+            MinimumNoticeHours = 0,
+            FirstInstallGraceHours = 0,
             DeferOnBattery = true,
             DeferDuringRdp = true,
             DeferDuringCriticalApps = true,
