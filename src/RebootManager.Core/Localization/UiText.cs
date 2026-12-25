@@ -45,6 +45,9 @@ public static class UiText
         ["Label.Countdown"] = ("Restarting in", "Reiniciando em"),
         ["Label.SnoozedUntil"] = ("Postponed until {0}", "Adiado até {0}"),
         ["Label.ScheduledFor"] = ("Restart scheduled for {0}", "Reinicialização agendada para {0}"),
+        ["Label.LastSnooze"] = (
+            "This is the last postponement. When it ends, your computer restarts after a countdown.",
+            "Este é o último adiamento. Quando ele terminar, o computador será reiniciado após uma contagem regressiva."),
         ["Label.PendingUpdates"] = ("Windows updates are waiting for this restart.", "Atualizações do Windows aguardam esta reinicialização."),
         ["Label.Deferred"] = ("Automatic restart on hold: {0}", "Reinicialização automática em espera: {0}"),
         ["Label.Contact"] = ("Support: {0}", "Suporte: {0}"),

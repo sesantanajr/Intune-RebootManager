@@ -21,6 +21,9 @@ internal sealed class ReminderText
     public string? Countdown { get; init; }
     public string? CountdownSpoken { get; init; }
     public required string Note { get; init; }
+
+    /// <summary>Told as long as the last postponement is offered: with the click the restart moves closer.</summary>
+    public required string LastSnooze { get; init; }
     public required string Footer { get; init; }
     public required string RestartLabel { get; init; }
     public required string SnoozeLabel { get; init; }
@@ -86,6 +89,12 @@ internal sealed class ReminderText
             notes.Add(UiText.Format("Label.SnoozedUntil", language, UiText.DateTimeShort(until, language, zone)));
         }
 
+        var lastSnooze = automatic && s.CanSnooze && s.SnoozesRemaining == 1 ? UiText.Get("Label.LastSnooze", language) : "";
+        if (lastSnooze.Length > 0)
+        {
+            notes.Add(lastSnooze);
+        }
+
         if (s.PendingUpdateRestart)
         {
             notes.Add(UiText.Get("Label.PendingUpdates", language));
@@ -110,6 +119,7 @@ internal sealed class ReminderText
             Countdown = countdownLeft is not null && stage == Stage.FinalCountdown ? countdown : null,
             CountdownSpoken = countdownLeft is TimeSpan l ? UiText.Duration(TimeSpan.FromMinutes(Math.Ceiling(l.TotalMinutes)), language) : null,
             Note = string.Join(Environment.NewLine, notes),
+            LastSnooze = lastSnooze,
             Footer = string.IsNullOrWhiteSpace(ui.FooterMessage) ? "" : MessageTemplate.Render(ui.FooterMessage, vars),
             RestartLabel = Label(ui.RestartNowButtonText, "Button.RestartNow", language, vars),
             SnoozeLabel = Label(ui.SnoozeButtonText, s.NextSnoozeMinutes is null ? "Button.Snooze" : "Button.SnoozeFor", language, vars, nextSnooze),

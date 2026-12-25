@@ -46,6 +46,7 @@ scripts were corrected and rewritten where necessary. The rules of the product a
 
 * Setting *Reopen Applications After Restart* (`ReopenAppsAfterRestart`, on by default): Windows opens the apps again that support it.
 * Users can cancel a restart that they scheduled, until it begins.
+* As long as the last postponement is offered, the window and the notification say that the restart follows it.
 * When the reminder program does not answer during the final countdown, for example because other software blocks it, Windows itself
   shows the user a message with the time of the restart.
 * A shutdown that somebody else has scheduled (error 1190) does not use up an attempt. The service waits for it, but no longer than 24
@@ -87,8 +88,8 @@ Restart
 * When a program ended right after it had connected to the service, the name of the pipe was free for a moment.
 * Boots were recognized twice or not at all in some cases, for example after the clock had been set back, and a boot that does not count
   could be reported as "restart confirmed". An attempt that ended because the computer was shut down counted as a failed one.
-* A countdown that ran while the computer was asleep or while nobody was signed in could be too short to be seen. It is now shown again
-  for at least five minutes.
+* A countdown that ran while the computer was asleep or while nobody was signed in could be too short to be seen. It is now shown again,
+  normally for at least five minutes.
 
 Reminders
 

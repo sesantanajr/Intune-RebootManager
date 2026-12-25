@@ -158,6 +158,11 @@ internal sealed class ToastService(Action<string, string> log, string appId = Pr
         sb.Append("<visual><binding template=\"ToastGeneric\">");
         sb.Append("<text>").Append(E(t.ToastTitle)).Append("</text>");
         sb.Append("<text>").Append(E(t.Message)).Append("</text>");
+        if (canSnooze && t.LastSnooze.Length > 0)
+        {
+            sb.Append("<text>").Append(E(t.LastSnooze)).Append("</text>");
+        }
+
         if (t.Company.Length > 0)
         {
             sb.Append("<text placement=\"attribution\">").Append(E(t.Company)).Append("</text>");

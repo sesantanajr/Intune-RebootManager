@@ -140,6 +140,26 @@ public sealed class AgentTests
     }
 
     [Theory]
+    [InlineData(nameof(EffectiveMode.MandatoryRestart), 1, true, true)]
+    [InlineData(nameof(EffectiveMode.GracefulRestart), 1, true, true)]
+    [InlineData(nameof(EffectiveMode.MandatoryRestart), 2, true, false)]
+    [InlineData(nameof(EffectiveMode.MandatoryRestart), 1, false, false)] // it is not offered now
+    [InlineData(nameof(EffectiveMode.NotifyOnly), 1, true, false)] // nothing follows it
+    public void Reminder_says_before_the_click_that_the_restart_follows_the_last_postponement(string mode, int left, bool offered, bool expected)
+    {
+        var now = DateTime.UtcNow;
+        var status = PreviewMode.SampleStatus(Stage.Warning, now) with { Mode = mode, SnoozesRemaining = left, CanSnooze = offered };
+        foreach (var language in new[] { UiText.English, UiText.Portuguese })
+        {
+            var text = ReminderText.Build(status, now, language, TimeZoneInfo.Utc);
+            var toast = ToastService.BuildXml(text, Stage.Warning, null, "Default", "Normal", offered, language, urgentSupported: true);
+
+            Assert.Equal(expected, text.Note.Contains(UiText.Get("Label.LastSnooze", language)));
+            Assert.Equal(expected, toast.Contains($"<text>{UiText.Get("Label.LastSnooze", language)}</text>"));
+        }
+    }
+
+    [Theory]
     [InlineData(30, "30 hours")]
     [InlineData(47, "47 hours")]
     [InlineData(48, "2 days")]

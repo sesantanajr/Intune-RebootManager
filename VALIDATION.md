@@ -6,8 +6,8 @@ In short:
 
 * Every change is installed, broken, repaired, upgraded from version 1.0.0 and removed on three versions of Windows, with reminders in the
   session of a real signed-in user.
-* Real restarts were carried out on disposable machines: automatic, by a click, with unsaved work, by force, with two people signed in, and
-  with the reminder program missing.
+* Real restarts were carried out on disposable machines: automatic, by a click, with unsaved work, by force, with two people signed in,
+  without the reminder program, and with another shutdown scheduled.
 * **Not done yet:** delivery through Intune to a device, an import of the new ADMX in a tenant, and a pilot on Windows 10 or 11 on x64.
   Do these with your pilot group ([before production](#before-production)).
 
@@ -25,7 +25,7 @@ In short:
 | Area | Check | Environment | Status |
 |---|---|---|---|
 | Build | All projects, warnings are errors; one package for x64 and ARM64; the same files are tested and published | CI | PASSED |
-| Rules | 521 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
+| Rules | 526 unit tests: restart cycle, deadlines, postponements, calendar, exceptions, boot detection, state file, policy, images, pipe, service, reminder window | CI, developer PC | PASSED |
 | Rules | 400 simulated computers with random policies, users and accidents live through 3 to 22 days each. Every step is compared with what the documentation promises | CI, developer PC; 50,000 computers on the developer PC before the release | PASSED |
 | Policies | ADMX and ADML: structure, equal in both languages, value names and types of version 1.0 unchanged, limits of Intune, every value is used by the code | CI | PASSED |
 | Policies | Import of the new ADMX in Intune, next to the old one | – | NOT TESTED. The ADMX of version 1.0.0, with the same structure, was imported and used in a profile ([pictures 01 to 11](docs/images/intune)) |
@@ -66,8 +66,9 @@ on disposable machines: first the calls to Windows alone
 ([first](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51696566545),
 [unsaved work](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51698015198),
 [two people](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51702118357),
-[last](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51706349933)). GitHub shows these runs as cancelled or failed,
-because a machine that restarts never reports back. The proof is what each machine had sent before.
+[without the reminder program](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51726573426),
+[last, with all situations](https://github.com/sesantanajr/Intune-RebootManager/actions/runs/51760531692)). GitHub shows these runs as
+cancelled or failed, because a machine that restarts never reports back. The proof is what each machine had sent before.
 
 | Situation | Systems | What happened |
 |---|---|---|
@@ -76,6 +77,8 @@ because a machine that restarts never reports back. The proof is what each machi
 | Deadline, app with unsaved work, `RestartBehavior` 0 and 1 | Windows Server 2025, Windows 11 for ARM64 | Accepted. The app was asked and could say no. Windows recorded a planned restart by the service on behalf of the user (event 1074) |
 | Deadline, app with unsaved work, `RestartBehavior` 2 | Windows Server 2025, Windows 11 for ARM64 | Accepted. The app was told that the session ends |
 | Deadline, two people signed in | Windows Server 2022, Windows Server 2025 | Both saw the notification and the countdown. The first call was refused with 1191, the second one was accepted |
+| Deadline, the reminder program is missing | Windows Server 2025, Windows 11 for ARM64 | After one minute Windows itself showed the time of the restart (event 2101). Accepted at that time |
+| Deadline, another program has scheduled a shutdown in a year, `RestartBehavior` 2 | Windows Server 2025, Windows 11 for ARM64 | Refused with 1190, not counted as an attempt, new countdown. After the 24 hours of waiting, which the test had moved forward, the restart took the place of that shutdown: accepted |
 
 The log of the last situation, with the name of the computer removed:
 
