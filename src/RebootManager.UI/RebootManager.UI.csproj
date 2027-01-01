@@ -13,7 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Windows Runtime metadata (toast notifications). It only adds references: Windows provides the implementation. -->
-    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.28000.3231" />
   </ItemGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
